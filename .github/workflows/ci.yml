@@ -107,15 +107,27 @@ jobs:
             docker compose --env-file .env logs --no-color proxy api
             exit 1
           fi
-          curl --silent --show-error --insecure --fail https://127.0.0.1:8443/health/ready
-          curl --silent --show-error --insecure --fail https://127.0.0.1:8443/ | grep -q 'Industrial Digital Twin Platform'
+          curl --silent --show-error --insecure --fail --max-time 15 https://127.0.0.1:8443/health/ready
+
+          root_body="$RUNNER_TEMP/idtp-root-response.txt"
+          root_status="$(curl --silent --show-error --insecure --output "$root_body" --write-out '%{http_code}' --max-time 15 https://127.0.0.1:8443/)"
+          echo "Root endpoint HTTP status: $root_status"
+          head -c 1000 "$root_body" || true
+          test "$root_status" = "200"
+          grep -q 'Industrial Digital Twin Platform' "$root_body"
+
           setup_token="$(docker compose --env-file .env exec --no-TTY api python -m app.cli issue-setup-token | tail -n 1)"
           test -n "$setup_token"
-          curl --silent --show-error --insecure --fail \
+          setup_body="$RUNNER_TEMP/idtp-setup-response.json"
+          setup_status="$(curl --silent --show-error --insecure --output "$setup_body" --write-out '%{http_code}' --max-time 30 \
             -H 'Content-Type: application/json' \
             -H "X-Setup-Token: $setup_token" \
             -d '{"organization_name":"CI Org","organization_slug":"ci-org","admin_name":"CI Admin","admin_email":"admin@ci.example","password":"CI-Admin-Strong-Password-2026"}' \
-            https://127.0.0.1:8443/api/v1/setup/initial-admin | grep -q 'ci-org'
+            https://127.0.0.1:8443/api/v1/setup/initial-admin)"
+          echo "Initial-admin endpoint HTTP status: $setup_status"
+          cat "$setup_body"
+          test "$setup_status" = "201"
+          python -c 'import json,sys; assert json.load(open(sys.argv[1]))["organization_slug"] == "ci-org"' "$setup_body"
       - name: Export and verify offline image bundle
         run: |
           sh scripts/export-offline-images.sh "$RUNNER_TEMP/idtp-offline-images"
