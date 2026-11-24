@@ -1,113 +1,52 @@
 # Industrial Digital Twin Platform
 
-M0a foundation: local identity, organization/factory isolation, administration governance, PostgreSQL role separation, audit foundation, and an offline-capable deployment scaffold.
+Private GitHub repository for the Industrial Digital Twin Platform.
 
-> **Product boundary:** this release is a digital production-line model foundation for later analytics and simulation. It is not connected to real machine controllers and does not issue equipment control commands. No industrial KPI, import engine, model-versioning workflow, job queue, or simulation engine is implemented in M0a.
+## Repository bootstrap status
 
-## Current status
+**This repository is not yet populated with the application source baseline.** The current default branch contains only this bootstrap README. The source archive and its 84 files have not been imported into GitHub.
 
-- Documentary baseline: v0.5, approved by the owner on 2026-11-23.
-- Technical baseline: `DEC-M0A-01`, approved by the owner on 2026-11-23.
-- M0a: **In Progress**. Latest local suite: **34 passed, 1 skipped**. PostgreSQL integration, Docker Compose smoke, offline install, and dependency/license audit remain open.
-- M0b and later phases have not been started.
+Repository: https://github.com/kmdxl/industrial-digital-twin-platform
 
-See [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md) and [`docs/reviews/M0a-implementation-report-2026-11-23.md`](docs/reviews/M0a-implementation-report-2026-11-23.md).
+A staging branch has been created:
+- `baseline/import-reviewed-v0.5`
 
-## Local development (SQLite)
+It is based on the initial repository commit and is reserved for importing the reviewed project baseline. Do not begin M0a implementation work from this repository until the actual source tree, documentation, tests, and CI workflow have been imported and verified.
 
-Requirements: Python 3.13 and the pinned backend dependencies.
+## Project baseline to import
 
-```bash
-python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-# Linux/macOS: source .venv/bin/activate
-python -m pip install -r backend/requirements-dev.txt
-cd backend
-python -m app.cli init-dev-db
-python -m uvicorn app.main:app --reload
-```
+The reviewed project archive is:
+`industrial-digital-twin-platform-M0a-independent-review-2026-11-24.zip`
 
-The local SQLite mode is for development and unit tests only. It does not validate PostgreSQL roles, row locking, migration ownership, or Docker deployment.
+The intended import contains:
+- Backend application and Alembic migration
+- PostgreSQL role bootstrap and Docker Compose deployment
+- Frontend assets
+- Tests and host scripts
+- Approved project documentation, ADR/DEC records, and M0a review reports
+- GitHub Actions CI workflow
 
-## Local deployment (Docker Compose)
+The archive must be inspected before import. Do not include `.env`, real credentials, private TLS keys, local databases, caches, or generated runtime secrets.
 
-Requires Docker Engine and the Docker Compose plugin.
+## Engineering status (before repository import)
 
-```bash
-python scripts/init-env.py
-sh scripts/create-local-tls.sh
-# Start from the repository root
-docker compose --env-file .env up --build --detach
-# Issue the one-time first-admin setup token. Display it once and share it only with the installer.
-docker compose --env-file .env exec api python -m app.cli issue-setup-token
-```
+- M0a: **In Progress**, not Accepted.
+- Latest reported local suite: **34 passed, 1 skipped**; PostgreSQL integration was skipped because the required test database URLs were unavailable.
+- Docker Compose runtime and offline installation have not been verified.
+- SBOM, dependency vulnerability audit, and Ruff have not yet been verified.
+- A FastAPI dependency security advisory is recorded in the M0a independent engineering review and must be investigated before acceptance.
+- M0b has not started.
 
-Open `https://localhost:8443`. The generated TLS certificate is self-signed for local evaluation only. Replace it with the customer's approved certificate or internal CA chain before production use. The `.env` file contains credentials and a security pepper; do not commit, email, or place it in an unprotected shared folder.
+These are handoff facts from the pre-import review, not newly executed GitHub CI results.
 
-Only the HTTPS proxy publishes a host port. PostgreSQL, API, migration and worker services stay on the internal Compose network. Do not publish their ports directly.
+## Team workflow after import
 
-## Host-operator commands
+1. Keep `main` as the reviewed baseline branch.
+2. Implementation work takes place on dedicated branches and is submitted through Pull Requests.
+3. Do not claim CI, PostgreSQL, Docker, or offline-installation success without actual run evidence.
+4. Do not change approved architecture or scope without owner approval.
+5. Do not begin M0b before the owner accepts M0a.
 
-Run from repository root, using the `api` service container and the correct production environment:
+## Required next step
 
-```bash
-# Initial installation token (one-time, displayed once)
-docker compose --env-file .env exec api python -m app.cli issue-setup-token
-
-# Recover an existing active organization Admin; the generated temporary password is displayed once.
-docker compose --env-file .env exec api python -m app.cli reset-admin-password \
-  --organization-slug <organization-slug> --email <admin-email>
-```
-
-The recovery operation invalidates all existing sessions for the target account and forces a password change at next sign-in. Store the one-time credential using the customer's approved secure process.
-
-## Offline image preparation
-
-Run the image export script on a connected staging/build host with Docker access. It pulls/builds the images, exports them as a tar archive and writes a SHA-256 manifest:
-
-```bash
-sh scripts/export-offline-images.sh ./offline-images
-```
-
-Transfer both the archive and checksum over the customer's approved offline media process. Verify the checksum before loading images on the target host. This script prepares an image bundle; it is not, by itself, proof that an offline installation or upgrade has been tested. No automatic cloud calls, telemetry or CDN assets are part of the runtime design.
-
-## Tests
-
-```bash
-cd backend
-PYTHONPATH=. pytest -q
-python -m compileall -q app migrations tests
-node --check ../web/assets/app.js
-```
-
-The PostgreSQL integration test is skipped unless both `IDTP_POSTGRES_TEST_URL` and `IDTP_MIGRATION_DATABASE_URL` point to a dedicated disposable test database with the M0a roles and migration already provisioned. Never point concurrency tests at customer data.
-
-A GitHub Actions workflow is supplied at `.github/workflows/ci.yml`. It runs SQLite tests, dependency audit/lint, PostgreSQL role/migration/concurrency tests, and a Docker Compose smoke test when executed by a connected CI runner. The workflow file itself is not evidence of a successful CI run.
-
-## Deliberate M0a limits
-
-- No PostgreSQL Row-Level Security (RLS); tenant/factory scope is enforced by application authorization and composite foreign keys, with negative tests.
-- No real job queue until M2. The Worker process is an idle deployment placeholder in M0a.
-- No encrypted backup/restore implementation until M0b and decisions `DEC-OPS-02` / `DEC-SEC-02`.
-- No audit-retention/purge workflow until `DEC-SEC-02` is decided.
-- No industrial model, import, KPI or simulation behavior is implemented in this phase.
-- No measured/historical/manual/simulated/synthetic production data is ingested in M0a.
-
-## Source tree
-
-- `backend/app/`: application, API, security and identity services.
-- `backend/migrations/`: Alembic database migration.
-- `backend/tests/`: SQLite tests, deployment-contract checks, and PostgreSQL integration test.
-- `deploy/`: backend image, Nginx proxy and PostgreSQL role bootstrap.
-- `web/`: local Arabic/English RTL-ready frontend, no runtime CDN.
-- `scripts/`: environment, local TLS, and offline image bundle helpers.
-- `docs/`: approved product documentation, ADR/DEC records, project state and execution reports.
-
-
-## مراجعة M0a المستقلة (2026-11-24)
-
-- الحالة لا تزال `In Progress`؛ لا يوجد قبول للمرحلة ولا بدء لـ M0b.
-- أُعيد تشغيل Pytest: `34 passed, 1 skipped` (تكامل PostgreSQL متخطى لغياب قاعدة الاختبار).
-- يحتوي Compose خمسة تعريفات: أربع عمليات دائمة (`db`, `api`, `worker`, `proxy`) ومهمة `migrate` لمرة واحدة.
-- لا تتوفر Docker/PostgreSQL أو Git metadata/remote في مساحة التنفيذ الحالية؛ workflow موجود لكنه لم يُشغّل.
-- توجد مراجعة أمان مفتوحة لإصدار FastAPI 0.128.2 (`GHSA-f56c-v883-vx8r`)؛ راجع `docs/dependencies.md` وتقرير `docs/reviews/M0a-independent-engineering-review-2026-11-24.md`.
+Import and verify the full reviewed source archive. Only after the import is complete should the team establish `claude/m0a-closure` from the populated baseline and continue M0a closure work.
