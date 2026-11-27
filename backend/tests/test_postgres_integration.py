@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 from concurrent.futures import ThreadPoolExecutor
-from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -59,7 +58,12 @@ def test_postgres_roles_migrations_and_concurrent_admin_governance():
                     has_table_privilege('app_runtime', 'alembic_version', 'SELECT')
             """)).one()
             assert role_rows == (True, True, True, True, False, False, False, True, False, False, False, False, False)
-            role_flags = connection.execute(text("SELECT rolcanlogin, rolsuper FROM pg_roles WHERE rolname='app_owner'")).one()
+            role_flags = connection.execute(
+                text(
+                    "SELECT rolcanlogin, rolsuper "
+                    "FROM pg_roles WHERE rolname='app_owner'"
+                )
+            ).one()
             assert role_flags == (False, False)
             assert connection.scalar(text("SELECT pg_has_role('app_migrator', 'app_owner', 'SET')")) is True
             assert connection.scalar(text("""
@@ -126,7 +130,11 @@ def test_postgres_roles_migrations_and_concurrent_admin_governance():
         try:
             first_login = first_client.post(
                 "/api/v1/auth/login",
-                json={"organization_slug": setup_payloads[0]["organization_slug"], "email": "first-admin-1@example.test", "password": "First-Admin-Password-2026"},
+                json={
+                    "organization_slug": setup_payloads[0]["organization_slug"],
+                    "email": "first-admin-1@example.test",
+                    "password": "First-Admin-Password-2026",
+                },
             )
             # Exactly one of the two first-setup payloads won. Discover the resulting slug.
             if first_login.status_code != 200:
@@ -134,14 +142,22 @@ def test_postgres_roles_migrations_and_concurrent_admin_governance():
                 first_client = TestClient(app, base_url="https://localhost")
                 first_login = first_client.post(
                     "/api/v1/auth/login",
-                    json={"organization_slug": setup_payloads[1]["organization_slug"], "email": "first-admin-2@example.test", "password": "First-Admin-Password-2026"},
+                    json={
+                        "organization_slug": setup_payloads[1]["organization_slug"],
+                        "email": "first-admin-2@example.test",
+                        "password": "First-Admin-Password-2026",
+                    },
                 )
             assert first_login.status_code == 200
             with Session(runtime_engine) as db:
                 org_slug = db.get(Organization, organization_id).slug
             second_login = second_client.post(
                 "/api/v1/auth/login",
-                json={"organization_slug": org_slug, "email": "second-admin@example.test", "password": "Second-Admin-Password-2026"},
+                json={
+                    "organization_slug": org_slug,
+                    "email": "second-admin@example.test",
+                    "password": "Second-Admin-Password-2026",
+                },
             )
             assert second_login.status_code == 200
             first_csrf = first_login.json()["csrf_token"]
