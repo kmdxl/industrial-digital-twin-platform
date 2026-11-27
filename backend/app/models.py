@@ -108,7 +108,9 @@ class Membership(Base):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
     user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     factory_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     scope_key: Mapped[str] = mapped_column(String(36), nullable=False)
@@ -130,7 +132,9 @@ class AuthSession(Base):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
     user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     token_digest: Mapped[str] = mapped_column(String(64), nullable=False)
     csrf_digest: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -185,7 +189,9 @@ class AuditEvent(Base):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
     factory_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     actor_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     event_type: Mapped[str] = mapped_column(String(100), nullable=False)
