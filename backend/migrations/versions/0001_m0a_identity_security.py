@@ -7,8 +7,8 @@ Create Date: 2026-11-23
 from alembic import op
 from sqlalchemy import text
 
-from app.database import Base
 from app import models  # noqa: F401
+from app.database import Base
 
 revision = "0001_m0a_identity"
 down_revision = None
@@ -42,8 +42,20 @@ def upgrade() -> None:
         op.execute(text("REVOKE ALL ON TABLE alembic_version FROM app_runtime"))
         op.execute(text("REVOKE ALL ON TABLE alembic_version FROM app_backup"))
     elif bind.dialect.name == "sqlite":
-        op.execute(text("CREATE TRIGGER IF NOT EXISTS audit_log_no_update BEFORE UPDATE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END"))
-        op.execute(text("CREATE TRIGGER IF NOT EXISTS audit_log_no_delete BEFORE DELETE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END"))
+        op.execute(
+            text(
+                "CREATE TRIGGER IF NOT EXISTS audit_log_no_update "
+                "BEFORE UPDATE ON audit_log BEGIN "
+                "SELECT RAISE(ABORT, 'audit_log is append-only'); END"
+            )
+        )
+        op.execute(
+            text(
+                "CREATE TRIGGER IF NOT EXISTS audit_log_no_delete "
+                "BEFORE DELETE ON audit_log BEGIN "
+                "SELECT RAISE(ABORT, 'audit_log is append-only'); END"
+            )
+        )
 
 
 def downgrade() -> None:
