@@ -4,14 +4,13 @@ from dataclasses import dataclass
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
 from app.database import Base, build_engine, build_session_factory
 from app.main import create_app
-from app.models import Organization, User
+from app.models import User
 from app.security import hash_password
 from app.services.auth import issue_initial_setup_token
 
@@ -33,8 +32,16 @@ def system() -> TestSystem:
     engine = build_engine("sqlite://")
     Base.metadata.create_all(engine)
     with engine.begin() as connection:
-        connection.exec_driver_sql("CREATE TRIGGER audit_log_no_update BEFORE UPDATE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END")
-        connection.exec_driver_sql("CREATE TRIGGER audit_log_no_delete BEFORE DELETE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END")
+        connection.exec_driver_sql(
+            "CREATE TRIGGER audit_log_no_update "
+            "BEFORE UPDATE ON audit_log BEGIN "
+            "SELECT RAISE(ABORT, 'audit_log is append-only'); END"
+        )
+        connection.exec_driver_sql(
+            "CREATE TRIGGER audit_log_no_delete "
+            "BEFORE DELETE ON audit_log BEGIN "
+            "SELECT RAISE(ABORT, 'audit_log is append-only'); END"
+        )
     factory = build_session_factory(engine)
     settings = Settings(
         environment="test",
@@ -76,7 +83,12 @@ def bootstrap_admin(system: TestSystem, *, password: str = "A-Strong-Admin-Pass-
     return payload
 
 
-def sign_in(system: TestSystem, *, email: str = "admin@example.test", password: str = "A-Strong-Admin-Pass-2026") -> str:
+def sign_in(
+    system: TestSystem,
+    *,
+    email: str = "admin@example.test",
+    password: str = "A-Strong-Admin-Pass-2026",
+) -> str:
     response = system.client.post(
         "/api/v1/auth/login",
         json={"organization_slug": "north-plant", "email": email, "password": password},
