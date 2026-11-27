@@ -385,7 +385,13 @@ def current_context(request: Request, db: Session, settings: Settings) -> AuthCo
                 },
             )
         if not hmac.compare_digest(session.csrf_digest, sha256_digest(header_csrf)):
-            raise HTTPException(status_code=403, detail={"code": "CSRF_VALIDATION_FAILED", "message": "CSRF validation failed."})
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "CSRF_VALIDATION_FAILED",
+                    "message": "CSRF validation failed.",
+                },
+            )
 
     # Refresh the idle timeout on every authenticated request.
     session.last_seen_at = now
