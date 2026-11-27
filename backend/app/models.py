@@ -13,7 +13,6 @@ from sqlalchemy import (
     Integer,
     JSON,
     String,
-    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -49,14 +48,18 @@ class User(Base):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
     email: Mapped[str] = mapped_column(String(254), nullable=False)
     full_name: Mapped[str] = mapped_column(String(160), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(512), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     must_change_password: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
 
 
 class Factory(Base):
@@ -79,8 +82,18 @@ class Membership(Base):
     __tablename__ = "memberships"
     __table_args__ = (
         UniqueConstraint("organization_id", "user_id", "scope_key", name="uq_membership_user_scope"),
-        ForeignKeyConstraint(["user_id", "organization_id"], ["users.id", "users.organization_id"], ondelete="RESTRICT", name="fk_membership_user_org"),
-        ForeignKeyConstraint(["factory_id", "organization_id"], ["factories.id", "factories.organization_id"], ondelete="RESTRICT", name="fk_membership_factory_org"),
+        ForeignKeyConstraint(
+            ["user_id", "organization_id"],
+            ["users.id", "users.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_membership_user_org",
+        ),
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_membership_factory_org",
+        ),
         CheckConstraint(
             "(role = 'Admin' AND factory_id IS NULL AND scope_key = '__organization__') OR "
             "(role <> 'Admin' AND factory_id IS NOT NULL AND scope_key = factory_id)",
@@ -105,7 +118,12 @@ class AuthSession(Base):
     __tablename__ = "auth_sessions"
     __table_args__ = (
         UniqueConstraint("token_digest", name="uq_auth_sessions_token_digest"),
-        ForeignKeyConstraint(["user_id", "organization_id"], ["users.id", "users.organization_id"], ondelete="RESTRICT", name="fk_auth_session_user_org"),
+        ForeignKeyConstraint(
+            ["user_id", "organization_id"],
+            ["users.id", "users.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_auth_session_user_org",
+        ),
         Index("ix_auth_sessions_user_active", "organization_id", "user_id", "revoked_at"),
     )
 
@@ -148,8 +166,18 @@ class AuditEvent(Base):
     __table_args__ = (
         Index("ix_audit_org_time", "organization_id", "occurred_at"),
         Index("ix_audit_factory_time", "organization_id", "factory_id", "occurred_at"),
-        ForeignKeyConstraint(["factory_id", "organization_id"], ["factories.id", "factories.organization_id"], ondelete="RESTRICT", name="fk_audit_factory_org"),
-        ForeignKeyConstraint(["actor_user_id", "organization_id"], ["users.id", "users.organization_id"], ondelete="RESTRICT", name="fk_audit_actor_org"),
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_audit_factory_org",
+        ),
+        ForeignKeyConstraint(
+            ["actor_user_id", "organization_id"],
+            ["users.id", "users.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_audit_actor_org",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
