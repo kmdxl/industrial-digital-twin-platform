@@ -105,7 +105,11 @@ def test_factory_manager_cannot_manage_factory_memberships_or_users(system):
     user_response = system.client.post(
         "/api/v1/admin/users",
         headers=csrf_headers(admin_csrf),
-        json={"email": "manager@example.test", "full_name": "Factory Manager", "temporary_password": "Temporary-Manager-Password-2026"},
+        json={
+            "email": "manager@example.test",
+            "full_name": "Factory Manager",
+            "temporary_password": "Temporary-Manager-Password-2026",
+        },
     )
     assert user_response.status_code == 201
     manager_id = user_response.json()["user"]["id"]
@@ -117,7 +121,11 @@ def test_factory_manager_cannot_manage_factory_memberships_or_users(system):
     assert assigned.status_code == 201
     manager_login = system.client.post(
         "/api/v1/auth/login",
-        json={"organization_slug": "north-plant", "email": "manager@example.test", "password": "Temporary-Manager-Password-2026"},
+        json={
+            "organization_slug": "north-plant",
+            "email": "manager@example.test",
+            "password": "Temporary-Manager-Password-2026",
+        },
     )
     assert manager_login.status_code == 200
     assert manager_login.json()["requires_password_change"] is True
@@ -166,7 +174,12 @@ def test_last_active_admin_cannot_be_deactivated_or_demoted(system):
     with system.session_factory() as db:
         admin = db.get(User, system.admin_id)
         assert admin.is_active is True
-        assert db.scalar(select(Membership.id).where(Membership.user_id == admin.id, Membership.role == "Admin")) is not None
+        assert db.scalar(
+            select(Membership.id).where(
+                Membership.user_id == admin.id,
+                Membership.role == "Admin",
+            )
+        ) is not None
 
 
 def test_tenant_composite_foreign_keys_reject_cross_organization_membership(system):
@@ -176,10 +189,22 @@ def test_tenant_composite_foreign_keys_reject_cross_organization_membership(syst
         db.add_all([org_a, org_b])
         db.flush()
         user_a = User(organization_id=org_a.id, email="a@example.test", full_name="A", password_hash="not-a-real-hash")
-        factory_b = __import__("app.models", fromlist=["Factory"]).Factory(organization_id=org_b.id, name="Factory B", timezone="UTC")
+        factory_b = __import__("app.models", fromlist=["Factory"]).Factory(
+            organization_id=org_b.id,
+            name="Factory B",
+            timezone="UTC",
+        )
         db.add_all([user_a, factory_b])
         db.flush()
-        db.add(Membership(organization_id=org_a.id, user_id=user_a.id, factory_id=factory_b.id, scope_key=factory_b.id, role="Viewer"))
+        db.add(
+            Membership(
+                organization_id=org_a.id,
+                user_id=user_a.id,
+                factory_id=factory_b.id,
+                scope_key=factory_b.id,
+                role="Viewer",
+            )
+        )
         with pytest.raises(IntegrityError):
             db.flush()
         db.rollback()
@@ -195,7 +220,11 @@ def test_audit_log_is_append_only_and_metadata_secrets_are_redacted(system):
             organization_id=org.id,
             event_type="test.audit",
             outcome="success",
-            metadata={"password": "secret-password", "temporary_password": "temp-secret", "nested": {"csrf_token": "csrf-value", "safe": "kept"}},
+            metadata={
+                "password": "secret-password",
+                "temporary_password": "temp-secret",
+                "nested": {"csrf_token": "csrf-value", "safe": "kept"},
+            },
         )
         db.commit()
         event = db.scalar(select(AuditEvent).where(AuditEvent.event_type == "test.audit"))
@@ -222,7 +251,11 @@ def test_login_rate_limit_returns_generic_failure_and_blocks_valid_login(system)
         assert failed.json()["detail"]["message"] == "Invalid organization, email, or password."
     correct_but_locked = system.client.post(
         "/api/v1/auth/login",
-        json={"organization_slug": "north-plant", "email": "admin@example.test", "password": "A-Strong-Admin-Pass-2026"},
+        json={
+            "organization_slug": "north-plant",
+            "email": "admin@example.test",
+            "password": "A-Strong-Admin-Pass-2026",
+        },
     )
     assert correct_but_locked.status_code == 401
     with system.session_factory() as db:
@@ -273,7 +306,11 @@ def test_admin_can_remove_factory_membership_and_revokes_target_sessions(system)
     user_response = system.client.post(
         "/api/v1/admin/users",
         headers=csrf_headers(admin_csrf),
-        json={"email": "viewer@example.test", "full_name": "Factory Viewer", "temporary_password": "Temporary-Viewer-Password-2026"},
+        json={
+            "email": "viewer@example.test",
+            "full_name": "Factory Viewer",
+            "temporary_password": "Temporary-Viewer-Password-2026",
+        },
     )
     assert user_response.status_code == 201
     user_id = user_response.json()["user"]["id"]
@@ -286,7 +323,11 @@ def test_admin_can_remove_factory_membership_and_revokes_target_sessions(system)
     system.client.cookies.clear()
     viewer_login = system.client.post(
         "/api/v1/auth/login",
-        json={"organization_slug": "north-plant", "email": "viewer@example.test", "password": "Temporary-Viewer-Password-2026"},
+        json={
+            "organization_slug": "north-plant",
+            "email": "viewer@example.test",
+            "password": "Temporary-Viewer-Password-2026",
+        },
     )
     assert viewer_login.status_code == 200
     viewer_csrf = viewer_login.json()["csrf_token"]
@@ -304,8 +345,17 @@ def test_admin_can_remove_factory_membership_and_revokes_target_sessions(system)
     )
     assert revoke.status_code == 204
     with system.session_factory() as db:
-        assert db.scalar(select(Membership.id).where(Membership.user_id == user_id, Membership.factory_id == factory_id)) is None
-        assert db.scalar(select(AuditEvent.id).where(AuditEvent.event_type == "identity.factory_role_removed")) is not None
+        assert db.scalar(
+            select(Membership.id).where(
+                Membership.user_id == user_id,
+                Membership.factory_id == factory_id,
+            )
+        ) is None
+        assert db.scalar(
+            select(AuditEvent.id).where(
+                AuditEvent.event_type == "identity.factory_role_removed"
+            )
+        ) is not None
 
 
 def test_production_cookie_prefix_and_secure_flags(system):
@@ -318,8 +368,16 @@ def test_production_cookie_prefix_and_secure_flags(system):
     from app.database import Base
     Base.metadata.create_all(engine)
     with engine.begin() as connection:
-        connection.exec_driver_sql("CREATE TRIGGER audit_log_no_update BEFORE UPDATE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END")
-        connection.exec_driver_sql("CREATE TRIGGER audit_log_no_delete BEFORE DELETE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END")
+        connection.exec_driver_sql(
+            "CREATE TRIGGER audit_log_no_update "
+            "BEFORE UPDATE ON audit_log BEGIN "
+            "SELECT RAISE(ABORT, 'audit_log is append-only'); END"
+        )
+        connection.exec_driver_sql(
+            "CREATE TRIGGER audit_log_no_delete "
+            "BEFORE DELETE ON audit_log BEGIN "
+            "SELECT RAISE(ABORT, 'audit_log is append-only'); END"
+        )
     factory = build_session_factory(engine)
     settings = Settings(
         environment="production",
@@ -334,12 +392,22 @@ def test_production_cookie_prefix_and_secure_flags(system):
         boot = secure_client.post(
             "/api/v1/setup/initial-admin",
             headers={"X-Setup-Token": token},
-            json={"organization_name": "Secure Org", "organization_slug": "secure-org", "admin_name": "Secure Admin", "admin_email": "secure@example.test", "password": "Secure-Admin-Password-2026"},
+            json={
+                "organization_name": "Secure Org",
+                "organization_slug": "secure-org",
+                "admin_name": "Secure Admin",
+                "admin_email": "secure@example.test",
+                "password": "Secure-Admin-Password-2026",
+            },
         )
         assert boot.status_code == 201
         login = secure_client.post(
             "/api/v1/auth/login",
-            json={"organization_slug": "secure-org", "email": "secure@example.test", "password": "Secure-Admin-Password-2026"},
+            json={
+                "organization_slug": "secure-org",
+                "email": "secure@example.test",
+                "password": "Secure-Admin-Password-2026",
+            },
         )
         assert login.status_code == 200
         set_cookie = login.headers.get("set-cookie", "")
