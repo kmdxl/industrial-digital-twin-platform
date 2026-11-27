@@ -134,7 +134,12 @@ def _settings(request: Request) -> Settings:
 
 
 def _user_summary(db: Session, user: User) -> dict:
-    memberships = db.scalars(select(Membership).where(Membership.user_id == user.id, Membership.organization_id == user.organization_id)).all()
+    memberships = db.scalars(
+        select(Membership).where(
+            Membership.user_id == user.id,
+            Membership.organization_id == user.organization_id,
+        )
+    ).all()
     return {
         "id": user.id,
         "email": user.email,
@@ -142,7 +147,11 @@ def _user_summary(db: Session, user: User) -> dict:
         "is_active": user.is_active,
         "must_change_password": user.must_change_password,
         "memberships": [
-            {"role": item.role, "factory_id": item.factory_id, "scope": "organization" if item.factory_id is None else "factory"}
+            {
+                "role": item.role,
+                "factory_id": item.factory_id,
+                "scope": "organization" if item.factory_id is None else "factory",
+            }
             for item in memberships
         ],
     }
@@ -163,7 +172,13 @@ def setup_status(db: Annotated[Session, Depends(get_db)]) -> dict:
 def initial_admin(payload: SetupPayload, request: Request, db: Session = Depends(get_db)) -> dict:
     setup_token = request.headers.get("x-setup-token", "")
     if not setup_token:
-        raise HTTPException(status_code=403, detail={"code": "INVALID_SETUP_TOKEN", "message": "The setup token is required."})
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "INVALID_SETUP_TOKEN",
+                "message": "The setup token is required.",
+            },
+        )
     try:
         org, user = create_initial_admin(
             db,
@@ -177,7 +192,13 @@ def initial_admin(payload: SetupPayload, request: Request, db: Session = Depends
         )
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail={"code": "SETUP_CONFLICT", "message": "The initial setup conflicts with existing data."}) from exc
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "SETUP_CONFLICT",
+                "message": "The initial setup conflicts with existing data.",
+            },
+        ) from exc
     return {"organization_id": org.id, "organization_slug": org.slug, "admin": {"id": user.id, "email": user.email}}
 
 
@@ -188,7 +209,12 @@ def login(payload: LoginPayload, request: Request, response: Response, db: Sessi
     prior_token = request.cookies.get(session_cookie_name(settings))
     if prior_token:
         from app.security import sha256_digest
-        prior_session = db.scalar(select(AuthSession).where(AuthSession.token_digest == sha256_digest(prior_token), AuthSession.revoked_at.is_(None)))
+        prior_session = db.scalar(
+            select(AuthSession).where(
+                AuthSession.token_digest == sha256_digest(prior_token),
+                AuthSession.revoked_at.is_(None),
+            )
+        )
         if prior_session is not None:
             prior_session.revoked_at = utc_now()
             db.commit()
@@ -203,7 +229,11 @@ def login(payload: LoginPayload, request: Request, response: Response, db: Sessi
     _session, raw_session, raw_csrf = create_session(db, user, settings)
     attach_session_cookies(response, raw_session, raw_csrf, settings)
     db.commit()
-    return {"user": _user_summary(db, user), "csrf_token": raw_csrf, "requires_password_change": user.must_change_password}
+    return {
+        "user": _user_summary(db, user),
+        "csrf_token": raw_csrf,
+        "requires_password_change": user.must_change_password,
+    }
 
 
 @router.get("/auth/csrf")
@@ -218,7 +248,12 @@ def rotate_csrf_token(
     context.auth_session.csrf_digest = sha256_digest(raw_csrf)
     db.commit()
     settings = _settings(request)
-    common = {"secure": settings.secure_cookies, "samesite": "strict", "path": "/", "max_age": settings.session_absolute_hours * 60 * 60}
+    common = {
+        "secure": settings.secure_cookies,
+        "samesite": "strict",
+        "path": "/",
+        "max_age": settings.session_absolute_hours * 60 * 60,
+    }
     from app.services.auth import csrf_cookie_name
     response.set_cookie(csrf_cookie_name(settings), raw_csrf, httponly=True, **common)
     return {"csrf_token": raw_csrf}
@@ -226,7 +261,14 @@ def rotate_csrf_token(
 
 @router.get("/auth/me")
 def current_user(context: AuthContext = Depends(get_context), db: Session = Depends(get_db)) -> dict:
-    return {"organization": {"id": context.organization.id, "name": context.organization.name, "slug": context.organization.slug}, "user": _user_summary(db, context.user)}
+    return {
+        "organization": {
+            "id": context.organization.id,
+            "name": context.organization.name,
+            "slug": context.organization.slug,
+        },
+        "user": _user_summary(db, context.user),
+    }
 
 
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -260,14 +302,25 @@ def change_password(
     db: Session = Depends(get_db),
 ) -> Response:
     if not verify_password(context.user.password_hash, payload.current_password):
-        raise HTTPException(status_code=400, detail={"code": "CURRENT_PASSWORD_INVALID", "message": "The current password is incorrect."})
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "CURRENT_PASSWORD_INVALID",
+                "message": "The current password is incorrect.",
+            },
+        )
     try:
         validate_password_policy(payload.new_password)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail={"code": "PASSWORD_POLICY", "message": str(exc)}) from exc
     context.user.password_hash = hash_password(payload.new_password)
     context.user.must_change_password = False
-    for auth_session in db.scalars(select(AuthSession).where(AuthSession.user_id == context.user.id, AuthSession.revoked_at.is_(None))):
+    for auth_session in db.scalars(
+        select(AuthSession).where(
+            AuthSession.user_id == context.user.id,
+            AuthSession.revoked_at.is_(None),
+        )
+    ):
         auth_session.revoked_at = utc_now()
     record_event(
         db,
@@ -286,7 +339,11 @@ def change_password(
 @router.get("/admin/users")
 def list_users(context: AuthContext = Depends(get_context), db: Session = Depends(get_db)) -> dict:
     require_org_admin(db, context, "manage_users")
-    users = db.scalars(select(User).where(User.organization_id == context.organization.id).order_by(User.created_at)).all()
+    users = db.scalars(
+        select(User)
+        .where(User.organization_id == context.organization.id)
+        .order_by(User.created_at)
+    ).all()
     return {"items": [_user_summary(db, item) for item in users]}
 
 
@@ -314,7 +371,13 @@ def create_user(
         db.flush()
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail={"code": "USER_ALREADY_EXISTS", "message": "A user with this email already exists in the organization."}) from exc
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "USER_ALREADY_EXISTS",
+                "message": "A user with this email already exists in the organization.",
+            },
+        ) from exc
     record_event(
         db,
         organization_id=context.organization.id,
@@ -358,7 +421,12 @@ def admin_grant_org_admin(
     db: Session = Depends(get_db),
 ) -> dict:
     membership = grant_admin_role(db, context, user_id=user_id, source_ip=source_ip(request, _settings(request)))
-    return {"membership_id": membership.id, "user_id": membership.user_id, "role": membership.role, "scope": "organization"}
+    return {
+        "membership_id": membership.id,
+        "user_id": membership.user_id,
+        "role": membership.role,
+        "scope": "organization",
+    }
 
 
 @router.post("/admin/users/{user_id}/factory-memberships", status_code=status.HTTP_201_CREATED)
@@ -377,7 +445,12 @@ def admin_assign_factory_role(
         role=payload.role,
         source_ip=source_ip(request, _settings(request)),
     )
-    return {"membership_id": membership.id, "user_id": membership.user_id, "factory_id": membership.factory_id, "role": membership.role}
+    return {
+        "membership_id": membership.id,
+        "user_id": membership.user_id,
+        "factory_id": membership.factory_id,
+        "role": membership.role,
+    }
 
 
 @router.delete("/admin/users/{user_id}/factory-memberships/{factory_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -415,7 +488,13 @@ def admin_create_factory(
         )
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail={"code": "FACTORY_ALREADY_EXISTS", "message": "A factory with this name already exists in the organization."}) from exc
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "FACTORY_ALREADY_EXISTS",
+                "message": "A factory with this name already exists in the organization.",
+            },
+        ) from exc
     return {"id": factory.id, "name": factory.name, "timezone": factory.timezone, "status": factory.status}
 
 
@@ -427,7 +506,14 @@ def admin_archive_factory(
     db: Session = Depends(get_db),
 ) -> Response:
     require_org_admin(db, context, "archive_factory")
-    factory = db.scalar(select(Factory).where(Factory.id == factory_id, Factory.organization_id == context.organization.id).with_for_update())
+    factory = db.scalar(
+        select(Factory)
+        .where(
+            Factory.id == factory_id,
+            Factory.organization_id == context.organization.id,
+        )
+        .with_for_update()
+    )
     if factory is None:
         raise HTTPException(status_code=404, detail={"code": "FACTORY_NOT_FOUND", "message": "Factory not found."})
     factory.status = "archived"
@@ -452,7 +538,13 @@ def read_factory(
     db: Session = Depends(get_db),
 ) -> dict:
     factory, membership = require_factory_access(db, context, factory_id, "view_analytics")
-    return {"id": factory.id, "name": factory.name, "timezone": factory.timezone, "status": factory.status, "your_role": membership.role}
+    return {
+        "id": factory.id,
+        "name": factory.name,
+        "timezone": factory.timezone,
+        "status": factory.status,
+        "your_role": membership.role,
+    }
 
 
 @router.get("/audit")
@@ -469,7 +561,10 @@ def read_audit(
             query = query.where(AuditEvent.factory_id == factory_id)
     elif factory_id:
         _factory, _membership = require_factory_access(db, context, factory_id, "view_audit_factory")
-        query = select(AuditEvent).where(AuditEvent.organization_id == context.organization.id, AuditEvent.factory_id == factory_id)
+        query = select(AuditEvent).where(
+            AuditEvent.organization_id == context.organization.id,
+            AuditEvent.factory_id == factory_id,
+        )
     else:
         record_authorization_denial(
             db,
