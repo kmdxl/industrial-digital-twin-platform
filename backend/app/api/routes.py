@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import timezone
-from typing import Literal
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -25,8 +23,19 @@ from app.services.auth import (
     source_ip,
     session_cookie_name,
 )
-from app.services.authorization import record_authorization_denial, require_factory_access, require_org_admin
-from app.services.governance import assign_factory_role, create_factory, deactivate_user, grant_admin_role, remove_admin_role, remove_factory_role
+from app.services.authorization import (
+    record_authorization_denial,
+    require_factory_access,
+    require_org_admin,
+)
+from app.services.governance import (
+    assign_factory_role,
+    create_factory,
+    deactivate_user,
+    grant_admin_role,
+    remove_admin_role,
+    remove_factory_role,
+)
 from app.security import hash_password, validate_password_policy, verify_password
 
 router = APIRouter(prefix="/api/v1")
@@ -140,7 +149,7 @@ def _user_summary(db: Session, user: User) -> dict:
 
 
 @router.get("/setup/status")
-def setup_status(db: Session = Depends(get_db)) -> dict:
+def setup_status(db: Annotated[Session, Depends(get_db)]) -> dict:
     state = db.get(SetupState, 1)
     organization_exists = db.scalar(select(Organization.id).limit(1)) is not None
     return {
@@ -201,7 +210,7 @@ def login(payload: LoginPayload, request: Request, response: Response, db: Sessi
 def rotate_csrf_token(
     response: Response,
     request: Request,
-    context: AuthContext = Depends(get_context),
+    context: Annotated[AuthContext, Depends(get_context)],
     db: Session = Depends(get_db),
 ) -> dict:
     from app.security import new_secret, sha256_digest
