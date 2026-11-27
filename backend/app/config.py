@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import os
-from urllib.parse import urlsplit
 from functools import lru_cache
+from urllib.parse import urlsplit
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -35,7 +35,10 @@ class Settings(BaseModel):
             if urlsplit(self.database_url).username != "app_runtime":
                 raise ValueError("API and Worker must connect using the app_runtime database role.")
             if len(self.security_pepper) < 32 or self.security_pepper.startswith("development-only-"):
-                raise ValueError("Production requires a separately generated IDTP_SECURITY_PEPPER of at least 32 characters.")
+                raise ValueError(
+                    "Production requires a separately generated IDTP_SECURITY_PEPPER "
+                    "of at least 32 characters."
+                )
             if not self.secure_cookies:
                 raise ValueError("Secure cookies cannot be disabled in production.")
         return self
