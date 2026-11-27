@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import hmac
 
-from fastapi import HTTPException, Request, status
+from fastapi import HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -77,7 +77,12 @@ def _upsert_rate_row(db: Session, scope: str, key_digest: str, now: datetime) ->
     if statement is not None:
         db.execute(statement)
     else:
-        row = db.scalar(select(LoginRateLimit).where(LoginRateLimit.scope == scope, LoginRateLimit.key_digest == key_digest))
+        row = db.scalar(
+            select(LoginRateLimit).where(
+                LoginRateLimit.scope == scope,
+                LoginRateLimit.key_digest == key_digest,
+            )
+        )
         if row is None:
             db.add(LoginRateLimit(**values))
             db.flush()
@@ -111,7 +116,14 @@ def _record_failure(db: Session, scope: str, key_digest: str, settings: Settings
 
 
 def _clear_rate_limit(db: Session, scope: str, key_digest: str) -> None:
-    row = db.scalar(select(LoginRateLimit).where(LoginRateLimit.scope == scope, LoginRateLimit.key_digest == key_digest).with_for_update())
+    row = db.scalar(
+        select(LoginRateLimit)
+        .where(
+            LoginRateLimit.scope == scope,
+            LoginRateLimit.key_digest == key_digest,
+        )
+        .with_for_update()
+    )
     if row is not None:
         row.failed_attempts = 0
         row.lockout_level = 0
@@ -144,14 +156,26 @@ def create_initial_admin(
     if state is None or state.consumed_at is not None:
         raise HTTPException(status_code=410, detail={"code": "SETUP_CLOSED", "message": "Initial setup is closed."})
     if not hmac.compare_digest(state.token_digest, sha256_digest(token)):
-        raise HTTPException(status_code=403, detail={"code": "INVALID_SETUP_TOKEN", "message": "The setup token is invalid."})
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "INVALID_SETUP_TOKEN",
+                "message": "The setup token is invalid.",
+            },
+        )
     try:
         validate_password_policy(password)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail={"code": "PASSWORD_POLICY", "message": str(exc)}) from exc
 
     if db.scalar(select(Organization.id).limit(1)) is not None:
-        raise HTTPException(status_code=409, detail={"code": "INITIAL_SETUP_ALREADY_COMPLETED", "message": "An organization already exists."})
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "INITIAL_SETUP_ALREADY_COMPLETED",
+                "message": "An organization already exists.",
+            },
+        )
 
     org = Organization(name=organization_name.strip(), slug=organization_slug.strip().casefold())
     db.add(org)
@@ -207,7 +231,12 @@ def authenticate(
         db.commit()
         raise HTTPException(status_code=401, detail={"code": "AUTHENTICATION_FAILED", "message": GENERIC_LOGIN_ERROR})
 
-    organization = db.scalar(select(Organization).where(Organization.slug == normalized_slug, Organization.is_active.is_(True)))
+    organization = db.scalar(
+        select(Organization).where(
+            Organization.slug == normalized_slug,
+            Organization.is_active.is_(True),
+        )
+    )
     user = None
     if organization is not None:
         user = db.scalar(select(User).where(
@@ -275,8 +304,20 @@ def attach_session_cookies(response, raw_session: str, raw_csrf: str, settings: 
 
 
 def clear_session_cookies(response, settings: Settings) -> None:
-    response.delete_cookie(session_cookie_name(settings), path="/", secure=settings.secure_cookies, httponly=True, samesite="strict")
-    response.delete_cookie(csrf_cookie_name(settings), path="/", secure=settings.secure_cookies, httponly=True, samesite="strict")
+    response.delete_cookie(
+        session_cookie_name(settings),
+        path="/",
+        secure=settings.secure_cookies,
+        httponly=True,
+        samesite="strict",
+    )
+    response.delete_cookie(
+        csrf_cookie_name(settings),
+        path="/",
+        secure=settings.secure_cookies,
+        httponly=True,
+        samesite="strict",
+    )
 
 
 @dataclass(frozen=True)
@@ -289,13 +330,23 @@ class AuthContext:
 def current_context(request: Request, db: Session, settings: Settings) -> AuthContext:
     raw_session = request.cookies.get(session_cookie_name(settings))
     if not raw_session:
-        raise HTTPException(status_code=401, detail={"code": "AUTHENTICATION_REQUIRED", "message": "Sign in is required."})
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "AUTHENTICATION_REQUIRED",
+                "message": "Sign in is required.",
+            },
+        )
     session = db.scalar(select(AuthSession).where(AuthSession.token_digest == sha256_digest(raw_session)))
     if session is None or session.revoked_at is not None:
         raise HTTPException(status_code=401, detail={"code": "SESSION_INVALID", "message": "The session is invalid."})
 
     now = utc_now()
-    if now >= as_utc(session.expires_at) or now - as_utc(session.last_seen_at) >= timedelta(minutes=settings.session_idle_minutes):
+    if (
+        now >= as_utc(session.expires_at)
+        or now - as_utc(session.last_seen_at)
+        >= timedelta(minutes=settings.session_idle_minutes)
+    ):
         session.revoked_at = now
         db.commit()
         raise HTTPException(status_code=401, detail={"code": "SESSION_EXPIRED", "message": "The session has expired."})
@@ -307,14 +358,32 @@ def current_context(request: Request, db: Session, settings: Settings) -> AuthCo
         db.commit()
         raise HTTPException(status_code=401, detail={"code": "SESSION_INVALID", "message": "The session is invalid."})
 
-    if user.must_change_password and request.url.path not in {"/api/v1/auth/change-password", "/api/v1/auth/me", "/api/v1/auth/csrf", "/api/v1/auth/logout"}:
-        raise HTTPException(status_code=403, detail={"code": "PASSWORD_CHANGE_REQUIRED", "message": "Change the temporary password before using the platform."})
+    password_change_paths = {
+        "/api/v1/auth/change-password",
+        "/api/v1/auth/me",
+        "/api/v1/auth/csrf",
+        "/api/v1/auth/logout",
+    }
+    if user.must_change_password and request.url.path not in password_change_paths:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "PASSWORD_CHANGE_REQUIRED",
+                "message": "Change the temporary password before using the platform.",
+            },
+        )
 
     if request.method.upper() not in {"GET", "HEAD", "OPTIONS"}:
         cookie_csrf = request.cookies.get(csrf_cookie_name(settings), "")
         header_csrf = request.headers.get("x-csrf-token", "")
         if not cookie_csrf or not header_csrf or not hmac.compare_digest(cookie_csrf, header_csrf):
-            raise HTTPException(status_code=403, detail={"code": "CSRF_VALIDATION_FAILED", "message": "CSRF validation failed."})
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "CSRF_VALIDATION_FAILED",
+                    "message": "CSRF validation failed.",
+                },
+            )
         if not hmac.compare_digest(session.csrf_digest, sha256_digest(header_csrf)):
             raise HTTPException(status_code=403, detail={"code": "CSRF_VALIDATION_FAILED", "message": "CSRF validation failed."})
 
