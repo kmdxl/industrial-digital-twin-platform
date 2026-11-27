@@ -90,7 +90,7 @@ def test_admin_has_no_implicit_factory_data_access_until_explicit_membership(sys
     )
     assert assigned.status_code == 201
     assert system.client.get("/api/v1/auth/me").status_code == 401  # role change revokes current session
-    new_token = sign_in(system)
+    sign_in(system)
     allowed = system.client.get(f"/api/v1/factories/{factory_id}")
     assert allowed.status_code == 200
     with system.session_factory() as db:
@@ -203,10 +203,10 @@ def test_audit_log_is_append_only_and_metadata_secrets_are_redacted(system):
         assert event.metadata_json["temporary_password"] == "[REDACTED]"
         assert event.metadata_json["nested"]["csrf_token"] == "[REDACTED]"
         assert event.metadata_json["nested"]["safe"] == "kept"
-        with pytest.raises(Exception):
+        with pytest.raises(IntegrityError, match="audit_log is append-only"):
             db.execute(text("UPDATE audit_log SET outcome='tampered' WHERE event_type='test.audit'"))
         db.rollback()
-        with pytest.raises(Exception):
+        with pytest.raises(IntegrityError, match="audit_log is append-only"):
             db.execute(text("DELETE FROM audit_log WHERE event_type='test.audit'"))
         db.rollback()
 
