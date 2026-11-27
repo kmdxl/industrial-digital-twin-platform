@@ -447,7 +447,11 @@ def test_successful_login_does_not_reset_shared_ip_failure_budget(system):
 
     successful = system.client.post(
         "/api/v1/auth/login",
-        json={"organization_slug": "north-plant", "email": "admin@example.test", "password": "A-Strong-Admin-Pass-2026"},
+        json={
+            "organization_slug": "north-plant",
+            "email": "admin@example.test",
+            "password": "A-Strong-Admin-Pass-2026",
+        },
     )
     assert successful.status_code == 200
 
