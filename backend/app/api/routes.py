@@ -260,7 +260,7 @@ def rotate_csrf_token(
 
 
 @router.get("/auth/me")
-def current_user(context: AuthContext = Depends(get_context), db: Annotated[Session, Depends(get_db)]) -> dict:
+def current_user(context: Annotated[AuthContext, Depends(get_context)], db: Annotated[Session, Depends(get_db)]) -> dict:
     return {
         "organization": {
             "id": context.organization.id,
@@ -275,7 +275,7 @@ def current_user(context: AuthContext = Depends(get_context), db: Annotated[Sess
 def logout(
     request: Request,
     response: Response,
-    context: AuthContext = Depends(get_context),
+    context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     context.auth_session.revoked_at = utc_now()
@@ -298,7 +298,7 @@ def change_password(
     payload: ChangePasswordPayload,
     request: Request,
     response: Response,
-    context: AuthContext = Depends(get_context),
+    context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     if not verify_password(context.user.password_hash, payload.current_password):
@@ -337,7 +337,7 @@ def change_password(
 
 
 @router.get("/admin/users")
-def list_users(context: AuthContext = Depends(get_context), db: Annotated[Session, Depends(get_db)]) -> dict:
+def list_users(context: Annotated[AuthContext, Depends(get_context)], db: Annotated[Session, Depends(get_db)]) -> dict:
     require_org_admin(db, context, "manage_users")
     users = db.scalars(
         select(User)
@@ -351,7 +351,7 @@ def list_users(context: AuthContext = Depends(get_context), db: Annotated[Sessio
 def create_user(
     payload: UserPayload,
     request: Request,
-    context: AuthContext = Depends(get_context),
+    context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     require_org_admin(db, context, "manage_users")
@@ -395,7 +395,7 @@ def create_user(
 def admin_deactivate_user(
     user_id: str,
     request: Request,
-    context: AuthContext = Depends(get_context),
+    context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     deactivate_user(db, context, user_id=user_id, source_ip=source_ip(request, _settings(request)))
@@ -406,7 +406,7 @@ def admin_deactivate_user(
 def admin_remove_role(
     user_id: str,
     request: Request,
-    context: AuthContext = Depends(get_context),
+    context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     remove_admin_role(db, context, user_id=user_id, source_ip=source_ip(request, _settings(request)))
@@ -417,7 +417,7 @@ def admin_remove_role(
 def admin_grant_org_admin(
     user_id: str,
     request: Request,
-    context: AuthContext = Depends(get_context),
+    context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     membership = grant_admin_role(db, context, user_id=user_id, source_ip=source_ip(request, _settings(request)))
@@ -434,7 +434,7 @@ def admin_assign_factory_role(
     user_id: str,
     payload: FactoryMembershipPayload,
     request: Request,
-    context: AuthContext = Depends(get_context),
+    context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     membership = assign_factory_role(
@@ -458,7 +458,7 @@ def admin_remove_factory_role(
     user_id: str,
     factory_id: str,
     request: Request,
-    context: AuthContext = Depends(get_context),
+    context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     remove_factory_role(
@@ -475,7 +475,7 @@ def admin_remove_factory_role(
 def admin_create_factory(
     payload: FactoryPayload,
     request: Request,
-    context: AuthContext = Depends(get_context),
+    context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     try:
@@ -502,7 +502,7 @@ def admin_create_factory(
 def admin_archive_factory(
     factory_id: str,
     request: Request,
-    context: AuthContext = Depends(get_context),
+    context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     require_org_admin(db, context, "archive_factory")
@@ -534,7 +534,7 @@ def admin_archive_factory(
 @router.get("/factories/{factory_id}")
 def read_factory(
     factory_id: str,
-    context: AuthContext = Depends(get_context),
+    context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     factory, membership = require_factory_access(db, context, factory_id, "view_analytics")
@@ -551,7 +551,7 @@ def read_factory(
 def read_audit(
     request: Request,
     factory_id: str | None = None,
-    context: AuthContext = Depends(get_context),
+    context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     from app.services.authorization import get_org_admin_membership, require_factory_access
