@@ -42,9 +42,8 @@ def test_init_env_creates_private_random_credentials_without_overwrite(tmp_path,
 
 
 def test_reset_admin_password_rotates_password_revokes_sessions_and_audits(tmp_path, monkeypatch, capsys):
+    import sys
     from datetime import timedelta
-    import sys
-    import sys
 
     from sqlalchemy import select
 
