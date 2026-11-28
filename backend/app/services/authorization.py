@@ -8,9 +8,25 @@ from app.services.audit import record_event
 from app.services.auth import AuthContext
 
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
-    "Admin": frozenset({"manage_users", "manage_factory_memberships", "create_factory", "archive_factory", "view_audit_all", "manage_installation", "run_backup"}),
-    "Factory Manager": frozenset({"edit_model", "publish_model", "import_data", "view_import_results", "void_import", "run_simulation", "view_analytics", "export_data", "view_report", "view_audit_factory"}),
-    "Process Engineer / Analyst": frozenset({"edit_model", "import_data", "view_import_results", "run_simulation", "view_analytics", "export_data", "view_report"}),
+    "Admin": frozenset(
+        {
+            "manage_users", "manage_factory_memberships", "create_factory",
+            "archive_factory", "view_audit_all", "manage_installation", "run_backup",
+        }
+    ),
+    "Factory Manager": frozenset(
+        {
+            "edit_model", "publish_model", "import_data", "view_import_results",
+            "void_import", "run_simulation", "view_analytics", "export_data",
+            "view_report", "view_audit_factory",
+        }
+    ),
+    "Process Engineer / Analyst": frozenset(
+        {
+            "edit_model", "import_data", "view_import_results", "run_simulation",
+            "view_analytics", "export_data", "view_report",
+        }
+    ),
     "Data Entry": frozenset({"import_data", "view_import_results"}),
     "Viewer": frozenset({"view_analytics", "view_report"}),
 }
@@ -58,11 +74,19 @@ def require_org_admin(db: Session, context: AuthContext, action: str = "manage_u
             reason="organization_admin_required" if membership is None else "unsupported_organization_action",
         )
         from fastapi import HTTPException
-        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "The requested organization action is not permitted."})
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "FORBIDDEN",
+                "message": "The requested organization action is not permitted.",
+            },
+        )
     return membership
 
 
-def require_factory_access(db: Session, context: AuthContext, factory_id: str, action: str) -> tuple[Factory, Membership]:
+def require_factory_access(
+    db: Session, context: AuthContext, factory_id: str, action: str
+) -> tuple[Factory, Membership]:
     from fastapi import HTTPException
     factory = db.scalar(select(Factory).where(
         Factory.id == factory_id,
