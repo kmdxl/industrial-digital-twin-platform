@@ -8,8 +8,8 @@ from app.config import get_settings
 from app.database import Base, build_engine, build_session_factory
 from app.models import AuthSession, Membership, User, utc_now
 from app.security import hash_password, new_secret
-from app.services.auth import issue_initial_setup_token
 from app.services.audit import record_event
+from app.services.auth import issue_initial_setup_token
 
 
 def main() -> None:
