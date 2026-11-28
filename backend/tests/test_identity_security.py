@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-import pytest
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
