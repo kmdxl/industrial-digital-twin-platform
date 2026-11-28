@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-import pytest
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
@@ -12,6 +12,7 @@ from app.models import AuditEvent, AuthSession, LoginRateLimit, Membership, Orga
 from app.security import sha256_digest, verify_password
 from app.services.audit import record_event
 from app.services.auth import session_cookie_name
+
 from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
 
 
