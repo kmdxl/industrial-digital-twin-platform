@@ -169,7 +169,7 @@ def setup_status(db: Annotated[Session, Depends(get_db)]) -> dict:
 
 
 @router.post("/setup/initial-admin", status_code=status.HTTP_201_CREATED)
-def initial_admin(payload: SetupPayload, request: Request, db: Session = Depends(get_db)) -> dict:
+def initial_admin(payload: SetupPayload, request: Request, db: Annotated[Session, Depends(get_db)]) -> dict:
     setup_token = request.headers.get("x-setup-token", "")
     if not setup_token:
         raise HTTPException(
@@ -203,7 +203,7 @@ def initial_admin(payload: SetupPayload, request: Request, db: Session = Depends
 
 
 @router.post("/auth/login")
-def login(payload: LoginPayload, request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
+def login(payload: LoginPayload, request: Request, response: Response, db: Annotated[Session, Depends(get_db)]) -> dict:
     settings = _settings(request)
     # A fresh sign-in never reuses an existing browser session identifier.
     prior_token = request.cookies.get(session_cookie_name(settings))
@@ -241,7 +241,7 @@ def rotate_csrf_token(
     response: Response,
     request: Request,
     context: Annotated[AuthContext, Depends(get_context)],
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     from app.security import new_secret, sha256_digest
     raw_csrf = new_secret(32)
@@ -260,7 +260,7 @@ def rotate_csrf_token(
 
 
 @router.get("/auth/me")
-def current_user(context: AuthContext = Depends(get_context), db: Session = Depends(get_db)) -> dict:
+def current_user(context: AuthContext = Depends(get_context), db: Annotated[Session, Depends(get_db)]) -> dict:
     return {
         "organization": {
             "id": context.organization.id,
@@ -276,7 +276,7 @@ def logout(
     request: Request,
     response: Response,
     context: AuthContext = Depends(get_context),
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     context.auth_session.revoked_at = utc_now()
     record_event(
@@ -299,7 +299,7 @@ def change_password(
     request: Request,
     response: Response,
     context: AuthContext = Depends(get_context),
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     if not verify_password(context.user.password_hash, payload.current_password):
         raise HTTPException(
@@ -337,7 +337,7 @@ def change_password(
 
 
 @router.get("/admin/users")
-def list_users(context: AuthContext = Depends(get_context), db: Session = Depends(get_db)) -> dict:
+def list_users(context: AuthContext = Depends(get_context), db: Annotated[Session, Depends(get_db)]) -> dict:
     require_org_admin(db, context, "manage_users")
     users = db.scalars(
         select(User)
@@ -352,7 +352,7 @@ def create_user(
     payload: UserPayload,
     request: Request,
     context: AuthContext = Depends(get_context),
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     require_org_admin(db, context, "manage_users")
     try:
@@ -396,7 +396,7 @@ def admin_deactivate_user(
     user_id: str,
     request: Request,
     context: AuthContext = Depends(get_context),
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     deactivate_user(db, context, user_id=user_id, source_ip=source_ip(request, _settings(request)))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -407,7 +407,7 @@ def admin_remove_role(
     user_id: str,
     request: Request,
     context: AuthContext = Depends(get_context),
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     remove_admin_role(db, context, user_id=user_id, source_ip=source_ip(request, _settings(request)))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -418,7 +418,7 @@ def admin_grant_org_admin(
     user_id: str,
     request: Request,
     context: AuthContext = Depends(get_context),
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     membership = grant_admin_role(db, context, user_id=user_id, source_ip=source_ip(request, _settings(request)))
     return {
@@ -435,7 +435,7 @@ def admin_assign_factory_role(
     payload: FactoryMembershipPayload,
     request: Request,
     context: AuthContext = Depends(get_context),
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     membership = assign_factory_role(
         db,
@@ -459,7 +459,7 @@ def admin_remove_factory_role(
     factory_id: str,
     request: Request,
     context: AuthContext = Depends(get_context),
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     remove_factory_role(
         db,
@@ -476,7 +476,7 @@ def admin_create_factory(
     payload: FactoryPayload,
     request: Request,
     context: AuthContext = Depends(get_context),
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     try:
         factory = create_factory(
@@ -503,7 +503,7 @@ def admin_archive_factory(
     factory_id: str,
     request: Request,
     context: AuthContext = Depends(get_context),
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     require_org_admin(db, context, "archive_factory")
     factory = db.scalar(
@@ -535,7 +535,7 @@ def admin_archive_factory(
 def read_factory(
     factory_id: str,
     context: AuthContext = Depends(get_context),
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     factory, membership = require_factory_access(db, context, factory_id, "view_analytics")
     return {
@@ -552,7 +552,7 @@ def read_audit(
     request: Request,
     factory_id: str | None = None,
     context: AuthContext = Depends(get_context),
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     from app.services.authorization import get_org_admin_membership, require_factory_access
     if get_org_admin_membership(db, context) is not None:
