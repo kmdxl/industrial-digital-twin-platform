@@ -4,9 +4,10 @@ import logging
 import signal
 import threading
 
+from sqlalchemy import text
+
 from app.config import get_settings
 from app.database import build_engine
-from sqlalchemy import text
 
 
 def main() -> None:
