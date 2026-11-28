@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_context, get_db
 from app.config import Settings
-from app.models import AuthSession, AuditEvent, Factory, Membership, Organization, SetupState, User, utc_now
+from app.models import AuditEvent, AuthSession, Factory, Membership, Organization, SetupState, User, utc_now
 from app.security import hash_password, validate_password_policy, verify_password
 from app.services.audit import record_event
 from app.services.auth import (
@@ -21,8 +21,8 @@ from app.services.auth import (
     clear_session_cookies,
     create_initial_admin,
     create_session,
-    source_ip,
     session_cookie_name,
+    source_ip,
 )
 from app.services.authorization import (
     record_authorization_denial,
