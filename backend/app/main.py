@@ -40,7 +40,14 @@ def create_app(settings: Settings | None = None, engine_override: Engine | None 
     @app.exception_handler(RequestValidationError)
     async def safe_validation_error_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
         # Do not echo submitted values: validation errors can contain passwords or setup tokens.
-        safe_errors = [{"loc": item.get("loc"), "msg": item.get("msg"), "type": item.get("type")} for item in exc.errors()]
+        safe_errors = [
+            {
+                "loc": item.get("loc"),
+                "msg": item.get("msg"),
+                "type": item.get("type"),
+            }
+            for item in exc.errors()
+        ]
         return JSONResponse(status_code=422, content={"detail": safe_errors})
 
     @app.get("/health/live")
