@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import os
 from functools import lru_cache
-from urllib.parse import urlsplit
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, model_validator
 
