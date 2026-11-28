@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_context, get_db
 from app.config import Settings
 from app.models import AuthSession, AuditEvent, Factory, Membership, Organization, SetupState, User, utc_now
+from app.security import hash_password, validate_password_policy, verify_password
 from app.services.audit import record_event
 from app.services.auth import (
     AuthContext,
@@ -36,7 +37,6 @@ from app.services.governance import (
     remove_admin_role,
     remove_factory_role,
 )
-from app.security import hash_password, validate_password_policy, verify_password
 
 router = APIRouter(prefix="/api/v1")
 SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,78}[a-z0-9])?$")
@@ -260,7 +260,10 @@ def rotate_csrf_token(
 
 
 @router.get("/auth/me")
-def current_user(context: Annotated[AuthContext, Depends(get_context)], db: Annotated[Session, Depends(get_db)]) -> dict:
+def current_user(
+    context: Annotated[AuthContext, Depends(get_context)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
     return {
         "organization": {
             "id": context.organization.id,
