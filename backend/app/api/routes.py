@@ -550,9 +550,9 @@ def read_factory(
 @router.get("/audit")
 def read_audit(
     request: Request,
-    factory_id: str | None = None,
     context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
+    factory_id: str | None = None,
 ) -> dict:
     from app.services.authorization import get_org_admin_membership, require_factory_access
     if get_org_admin_membership(db, context) is not None:
