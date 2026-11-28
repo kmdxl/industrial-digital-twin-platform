@@ -422,6 +422,7 @@ def test_production_cookie_prefix_and_secure_flags(system):
 
 def test_production_settings_reject_non_runtime_database_user():
     from pydantic import ValidationError
+
     from app.config import Settings
     with pytest.raises(ValidationError):
         Settings(
