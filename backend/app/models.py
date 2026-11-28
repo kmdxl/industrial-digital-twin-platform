@@ -10,8 +10,8 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
-    JSON,
     Integer,
+    JSON,
     String,
     UniqueConstraint,
 )
