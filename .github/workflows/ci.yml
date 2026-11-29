@@ -69,6 +69,16 @@ jobs:
           IDTP_MIGRATION_DATABASE_URL: postgresql+psycopg://app_migrator:ci-migrator-password-not-for-production@127.0.0.1:5432/idtp
         working-directory: backend
         run: alembic -c alembic.ini upgrade head
+      - name: Diagnose PostgreSQL migration schema and role context
+        env:
+          PGPASSWORD: ${{ env.APP_MIGRATOR_PASSWORD }}
+        run: |
+          psql -h 127.0.0.1 -U app_migrator -d idtp -v ON_ERROR_STOP=1 <<'SQL'
+          SELECT session_user, current_user, current_schema(), current_setting('search_path');
+          SELECT schemaname, tablename
+          FROM pg_tables
+          ORDER BY schemaname, tablename;
+          SQL
       - name: Run PostgreSQL role, concurrency, and audit integration tests
         env:
           IDTP_POSTGRES_TEST_URL: postgresql+psycopg://app_runtime:ci-runtime-password-not-for-production@127.0.0.1:5432/idtp
@@ -104,7 +114,14 @@ jobs:
           done
           if [ "$ready" -ne 1 ]; then
             docker compose --env-file .env ps
-            docker compose --env-file .env logs --no-color proxy api
+            echo "=== Host TCP check for HTTPS port 8443 ==="
+            timeout 5 bash -c '</dev/tcp/127.0.0.1/8443' && echo "TCP connection succeeded" || echo "TCP connection failed"
+            echo "=== HTTPS/TLS diagnostic ==="
+            curl --verbose --insecure --max-time 10 https://127.0.0.1:8443/health/ready || true
+            echo "=== Effective Nginx configuration ==="
+            docker compose --env-file .env exec --no-TTY proxy nginx -T 2>&1 || true
+            echo "=== Proxy, API, and database logs ==="
+            docker compose --env-file .env logs --no-color proxy api db || true
             exit 1
           fi
           curl --silent --show-error --insecure --fail --max-time 15 https://127.0.0.1:8443/health/ready
