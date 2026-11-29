@@ -15,7 +15,6 @@ from app.models import AuditEvent, Membership, Organization, User
 from app.security import hash_password
 from app.services.auth import issue_initial_setup_token
 
-
 RUNTIME_URL = os.getenv("IDTP_POSTGRES_TEST_URL")
 MIGRATOR_URL = os.getenv("IDTP_MIGRATION_DATABASE_URL")
 pytestmark = pytest.mark.skipif(

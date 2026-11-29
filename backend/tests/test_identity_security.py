@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
@@ -12,8 +13,6 @@ from app.models import AuditEvent, AuthSession, LoginRateLimit, Membership, Orga
 from app.security import sha256_digest, verify_password
 from app.services.audit import record_event
 from app.services.auth import session_cookie_name
-
-from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
 
 
 def test_initial_setup_consumes_one_time_token_and_creates_first_admin(system):

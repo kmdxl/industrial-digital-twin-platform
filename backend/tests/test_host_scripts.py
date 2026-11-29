@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
 
 import pytest
-
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -20,7 +20,8 @@ def test_init_env_creates_private_random_credentials_without_overwrite(tmp_path,
 
     module.main()
     assert target.exists()
-    assert target.stat().st_mode & 0o777 == 0o600
+    if os.name == "posix":
+        assert target.stat().st_mode & 0o777 == 0o600
     content = target.read_text(encoding="utf-8")
     expected = {
         "POSTGRES_BOOTSTRAP_PASSWORD",
@@ -50,7 +51,7 @@ def test_reset_admin_password_rotates_password_revokes_sessions_and_audits(tmp_p
     import app.cli as cli
     from app.config import Settings
     from app.database import Base, build_engine, build_session_factory
-    from app.models import AuthSession, AuditEvent, Membership, Organization, User, utc_now
+    from app.models import AuditEvent, AuthSession, Membership, Organization, User, utc_now
     from app.security import hash_password, sha256_digest, verify_password
 
     database_path = tmp_path / "host-operator.sqlite3"
