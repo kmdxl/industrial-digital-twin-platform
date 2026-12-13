@@ -107,11 +107,15 @@ services:
       - /var/cache/nginx
       - /var/run
     security_opt: [no-new-privileges:true]
-    networks: [idtp-private]
+    networks:
+      - idtp-private
+      - idtp-edge
 
 networks:
   idtp-private:
     internal: true
+  idtp-edge:
+    driver: bridge
 
 volumes:
   idtp_pgdata:

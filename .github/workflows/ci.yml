@@ -101,6 +101,37 @@ jobs:
         run: docker compose --env-file .env config --quiet
       - name: Build and start all M0a services
         run: docker compose --env-file .env up --build --detach
+      - name: Verify proxy edge publication and backend isolation
+        shell: bash
+        run: |
+          proxy_id="$(docker compose --env-file .env ps -q proxy)"
+          test -n "$proxy_id"
+          proxy_networks="$(docker inspect "$proxy_id" --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}')"
+          case "$proxy_networks" in
+            *idtp-private*) ;;
+            *) echo "Proxy is missing idtp-private network"; exit 1 ;;
+          esac
+          case "$proxy_networks" in
+            *idtp-edge*) ;;
+            *) echo "Proxy is missing idtp-edge network"; exit 1 ;;
+          esac
+
+          for service in api db worker migrate; do
+            service_id="$(docker compose --env-file .env ps --all --quiet "$service")"
+            test -n "$service_id"
+            networks="$(docker inspect "$service_id" --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}')"
+            case "$networks" in
+              *idtp-private*) ;;
+              *) echo "$service is missing idtp-private network"; exit 1 ;;
+            esac
+            case "$networks" in
+              *idtp-edge*) echo "$service unexpectedly joined idtp-edge"; exit 1 ;;
+            esac
+          done
+
+          published_port="$(docker compose --env-file .env port proxy 8443)"
+          printf 'Published HTTPS endpoint(s):\n%s\n' "$published_port"
+          test -n "$published_port"
       - name: Smoke-test HTTPS, API readiness, and first-run setup
         shell: bash
         run: |
