@@ -42,6 +42,7 @@ def run_migrations_online() -> None:
         if connection.dialect.name == "postgresql":
             # The login role app_migrator is explicitly allowed to SET ROLE app_owner.
             connection.exec_driver_sql("SET ROLE app_owner")
+            connection.commit()
         context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
         with context.begin_transaction():
             context.run_migrations()

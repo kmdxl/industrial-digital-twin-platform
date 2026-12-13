@@ -178,7 +178,7 @@ def test_postgres_roles_migrations_and_concurrent_admin_governance():
                     ],
                 ))
             assert results.count(204) == 1
-            assert sorted(results)[0] in {403, 409}
+            assert sorted(results) in ([204, 403], [204, 409])
             with Session(runtime_engine) as db:
                 remaining_admins = db.scalar(
                     select(User.id)
