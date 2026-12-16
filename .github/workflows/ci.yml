@@ -47,8 +47,12 @@ jobs:
       - name: Run SQLite application and deployment-contract tests
         working-directory: backend
         run: python -m pytest -q tests/test_identity_security.py tests/test_deployment_contract.py
-      - name: Audit pinned runtime dependencies
-        run: pip-audit --strict --requirement backend/requirements.txt
+      - name: Enforce minimum patched FastAPI security version
+        run: python scripts/check_fastapi_security_floor.py
+      - name: Audit runtime dependencies against the PyPA advisory database
+        run: pip-audit --strict --vulnerability-service pypi --requirement backend/requirements.txt
+      - name: Audit runtime dependencies against OSV
+        run: pip-audit --strict --vulnerability-service osv --requirement backend/requirements.txt
       - name: Lint Python source
         working-directory: backend
         run: ruff check app migrations tests

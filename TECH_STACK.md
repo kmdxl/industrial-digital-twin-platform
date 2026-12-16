@@ -26,8 +26,8 @@ The following technologies and versions are declared in the current repository.
 | Technology | Declared version | Purpose | Status |
 |---|---:|---|---|
 | Python | 3.13.x; CI and container base use 3.13.18 | Backend language and runtime | In use |
-| FastAPI | 0.134.0 | HTTP API framework | In use |
-| Starlette | 1.3.1 | ASGI / HTTP foundation used by FastAPI | In use |
+| FastAPI | 0.168.1 | HTTP API framework | In use |
+| Starlette | 1.10.0 | ASGI / HTTP foundation used by FastAPI | In use |
 | Uvicorn | 0.48.0 | ASGI application server | In use |
 | Pydantic | 2.13.5 | Data validation and settings | In use |
 | SQLAlchemy | 2.0.50 | ORM and database access | In use |
@@ -82,11 +82,11 @@ Image tags are currently used in the repository. Pinning production images by im
 | Pytest | 9.0.2 | Python tests | In use |
 | HTTPX | 0.28.1 | HTTP-level application tests | In use |
 | Ruff | 0.14.10 | Python linting | In use |
-| pip-audit | 2.9.0 | Runtime dependency vulnerability audit | In use in CI |
+| pip-audit | 2.9.0 | Runtime dependency audits using PyPA and OSV feeds | In use in CI |
 | Git | Host-installed version | Version control | In use |
 | GitHub Actions | Hosted service | Automated validation | In use |
 
-The CI workflow is defined in `.github/workflows/ci.yml`. It covers Python compilation, application/deployment-contract tests, dependency auditing, Ruff, PostgreSQL migration and integration tests, Docker Compose smoke tests, HTTPS/API readiness, and offline image-bundle verification.
+The CI workflow is defined in `.github/workflows/ci.yml`. It covers Python compilation, application/deployment-contract tests, a FastAPI patched-version policy check, dependency audits against both the PyPA advisory database and OSV, Ruff, PostgreSQL migration and integration tests, Docker Compose smoke tests, HTTPS/API readiness, and offline image-bundle verification.
 
 ---
 
