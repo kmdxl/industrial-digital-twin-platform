@@ -115,9 +115,9 @@
 
 - رُفع FastAPI من `0.134.0` إلى `0.168.1`، وStarlette من `1.3.1` إلى `1.10.0`. يعلن FastAPI 0.168.1 متطلب Starlette `>=1.6.0`، لذا فإن الإصدار المثبت يفي بحد التوافق المعلن.
 - ينص التنبيه upstream `GHSA-f56c-v883-vx8r` على أن الإصلاح يبدأ من FastAPI `0.163.2`. الإصدار المثبت حالياً أعلى من حد الإصلاح. أضيف `scripts/check_fastapi_security_floor.py` ليفحص تطابق الإصدار المثبت مع pin الموجود في `requirements.txt`، ويمنع الرجوع دون الحد المصحح.
-- في GitHub Actions Run #71 على commit `f326fef`، نجحت وظيفة `python-quality-security`: **31 passed, 1 warning**، ونجح `compileall` وفحص الحد الأمني وRuff.
-- تدقيق `pip-audit` باستخدام مصدر PyPA وتدقيق آخر باستخدام OSV أبلغا كلاهما: **No known vulnerabilities found** لقائمة اعتماديات التشغيل التي فُحصت في هذا التشغيل.
-- لم تُكمل وظيفتا PostgreSQL وCompose في Run #71 تهيئة الصور؛ أعاد Docker Hub `429 Too Many Requests` أثناء سحب الصور. لذلك لم تُعد اختبارات PostgreSQL/Compose بعد الترقية. آخر تشغيل كامل ناجح لهذين المسارين هو Run #67 على commit `c5586af`، قبل ترقية FastAPI وStarlette.
+- في GitHub Actions Run #74 على commit `662bde0`، نجحت وظيفة `python-quality-security`: **31 passed, 1 warning**، ونجح `compileall` وفحص الحد الأمني وRuff. التحذير غير حاجب وينشأ من استخدام HTTPX مع `starlette.testclient`؛ تقترح Starlette الانتقال إلى `httpx2` لتكامل TestClient مستقبلاً، ولم نغير عميل الاختبار ضمن إصلاح الثغرة.
+- تدقيق `pip-audit` باستخدام مصدر PyPA وتدقيق آخر باستخدام OSV في Run #74 أبلغا كلاهما: **No known vulnerabilities found** لقائمة اعتماديات التشغيل التي فُحصت في هذا التشغيل.
+- لم تُكمل وظيفتا PostgreSQL وCompose في Run #74 تهيئة الصور؛ أعاد Docker Hub `429 Too Many Requests` أثناء سحب الصور. لذلك لم تُعد اختبارات PostgreSQL/Compose بعد الترقية. آخر تشغيل كامل ناجح لهذين المسارين هو Run #67 على commit `c5586af`، قبل ترقية FastAPI وStarlette.
 - هذا يعالج مانع إصدار FastAPI المحدد، لكنه لا يغلق `ADR-0013`: لا يزال SBOM الكامل، وفحص الصور والاعتماديات الانتقالية على مستوى الصورة، ومراجعة LGPL-3.0-only الخاصة بـ Psycopg، وتثبيت image digests بنحو غير قابل للتغيير، بنوداً مفتوحة.
 
 المصادر:

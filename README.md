@@ -8,13 +8,13 @@ M0a foundation: local identity, organization/factory isolation, administration g
 
 - Documentary baseline: v0.5, approved by the owner on 2026-11-23.
 - Technical baseline: `DEC-M0A-01`, approved by the owner on 2026-11-23.
-- M0a: **In Progress**; the stage has not been accepted by the owner. The last fully green pre-upgrade validation was Run #67 on `c5586af`. After the FastAPI/Starlette security update, Run #71 passed its Python/security job, while PostgreSQL and Compose jobs were blocked before application tests by Docker Hub image-pull rate limiting.
+- M0a: **In Progress**; the stage has not been accepted by the owner. The last fully green pre-upgrade validation was Run #67 on `c5586af`. After the FastAPI/Starlette security update, Run #74 passed the Python/security job (31 tests, one non-blocking Starlette deprecation warning, security-floor check, both dependency audits, and Ruff). PostgreSQL and Compose jobs were blocked before application tests by Docker Hub image-pull rate limiting.
 - M0b and later phases have not been started.
 
 ### Validation evidence (2026-12-16)
 
 - **Run #67:** all M0a CI jobs passed, including PostgreSQL roles/migrations/integration tests, Compose network isolation, HTTPS/API/first-admin smoke tests, and offline image-bundle export verification. This run predates the FastAPI/Starlette upgrade.
-- **Run #71:** the independent Python/security job passed: 31 tests, the FastAPI patched-version guard, PyPA and OSV dependency audits (both reported no known vulnerabilities), and Ruff. The PostgreSQL and Compose jobs could not start their checks because Docker Hub returned HTTP 429 while the runner attempted to pull images.
+- **Run #74:** the independent Python/security job passed: 31 tests, the FastAPI patched-version guard, PyPA and OSV dependency audits (both reported no known vulnerabilities), and Ruff. Pytest emitted one non-blocking Starlette deprecation warning about the legacy HTTPX integration in `TestClient`. The PostgreSQL and Compose jobs could not start their checks because Docker Hub returned HTTP 429 while the runner attempted to pull images.
 - A fresh fully green PostgreSQL/Compose run against the upgraded dependencies is still required. Offline installation/upgrade acceptance and the remaining SBOM/licensing work are also open.
 
 See [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md) and [`docs/reviews/M0a-implementation-report-2026-11-23.md`](docs/reviews/M0a-implementation-report-2026-11-23.md).

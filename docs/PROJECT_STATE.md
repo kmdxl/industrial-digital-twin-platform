@@ -11,8 +11,8 @@
 
 - **التقنيات المثبتة حالياً:** FastAPI `0.168.1` وStarlette `1.10.0`، بعد معالجة التنبيه `GHSA-f56c-v883-vx8r`. الإصلاح upstream يبدأ من FastAPI `0.163.2`؛ يوجد فحص CI مستقل يمنع خفض الإصدار دون هذا الحد.
 - **Run #67** على commit `c5586af`: آخر تشغيل كامل ناجح قبل تحديث الاعتماديات. نجحت وظيفتا Python/PostgreSQL وCompose Smoke، بما فيهما اختبار عزل الشبكات وHTTPS والإعداد الأولي وحزمة الصور دون اتصال.
-- **Run #71** على commit `f326fef`: نجحت وظيفة `python-quality-security` بالكامل: `31 passed, 1 warning`، فحص حد FastAPI، تدقيق PyPA وتدقيق OSV (كلاهما أبلغ عن عدم وجود ثغرات معروفة في الاعتماديات المفحوصة)، وفحص Ruff.
-- في Run #71 لم تبدأ اختبارات `postgres-integration` و`compose-smoke`؛ فشل تهيئة الصور قبل الاختبار بسبب رد Docker Hub HTTP `429 Too Many Requests` عند سحب صور PostgreSQL/Nginx. لذلك لا نعتبر التحديث متحققاً بعد على مساري PostgreSQL وCompose.
+- **Run #74** على commit `662bde0`: نجحت وظيفة `python-quality-security` بالكامل: `31 passed, 1 warning`، فحص حد FastAPI، تدقيق PyPA وتدقيق OSV (كلاهما أبلغ عن عدم وجود ثغرات معروفة في الاعتماديات المفحوصة)، وفحص Ruff. التحذير الوحيد من Starlette بخصوص تكامل HTTPX القديم في `TestClient`، ولا يفشل الاختبارات.
+- في Run #74 لم تبدأ اختبارات `postgres-integration` و`compose-smoke`؛ فشل تهيئة الصور قبل الاختبار بسبب رد Docker Hub HTTP `429 Too Many Requests` عند سحب صور PostgreSQL/Nginx. لذلك لا نعتبر التحديث متحققاً بعد على مساري PostgreSQL وCompose.
 - فحوص PyPA وOSV لا تستبدل SBOM ولا تدقيق تراخيص كامل ولا فحص صورة الحاوية ونظامها. `ADR-0013` يبقى `Proposed` بسبب هذه البنود، وبسبب مراجعة ترخيص Psycopg.
 - **الحالة تبقى M0a = In Progress**. لا يبدأ M0b ولا يصدر قبول المرحلة قبل إعادة اجتياز اختبارات PostgreSQL وCompose على الاعتماديات المحدّثة واستكمال بوابة القبول.
 
