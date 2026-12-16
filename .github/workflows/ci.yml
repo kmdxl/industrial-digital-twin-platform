@@ -37,7 +37,7 @@ jobs:
         run: pip-audit --strict --vulnerability-service osv --requirement backend/requirements.txt
       - name: Lint Python source
         working-directory: backend
-        run: ruff check app migrations tests scripts/check_fastapi_security_floor.py
+        run: ruff check app migrations tests ../scripts/check_fastapi_security_floor.py
 
   postgres-integration:
     runs-on: ubuntu-latest
