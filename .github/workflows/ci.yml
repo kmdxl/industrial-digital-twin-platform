@@ -9,7 +9,37 @@ permissions:
   contents: read
 
 jobs:
-  python-and-postgres:
+  python-quality-security:
+    runs-on: ubuntu-latest
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13.18"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install pinned Python dependencies
+        working-directory: backend
+        run: python -m pip install --requirement requirements-dev.txt
+      - name: Compile Python source
+        run: python -m compileall -q backend/app backend/migrations backend/tests scripts
+      - name: Run SQLite application and deployment-contract tests
+        working-directory: backend
+        run: python -m pytest -q tests/test_identity_security.py tests/test_deployment_contract.py
+      - name: Enforce minimum patched FastAPI security version
+        run: python scripts/check_fastapi_security_floor.py
+      - name: Audit runtime dependencies against the PyPA advisory database
+        run: pip-audit --strict --vulnerability-service pypi --requirement backend/requirements.txt
+      - name: Audit runtime dependencies against OSV
+        run: pip-audit --strict --vulnerability-service osv --requirement backend/requirements.txt
+      - name: Lint Python source
+        working-directory: backend
+        run: ruff check app migrations tests
+
+  postgres-integration:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -42,20 +72,73 @@ jobs:
       - name: Install pinned Python dependencies
         working-directory: backend
         run: python -m pip install --requirement requirements-dev.txt
-      - name: Compile Python source
-        run: python -m compileall -q backend/app backend/migrations backend/tests scripts
-      - name: Run SQLite application and deployment-contract tests
+      - name: Initialize PostgreSQL role separation
+        shell: bash
+        run: |
+          container_id="$(docker ps --filter 'ancestor=postgres:18.7-bookworm' --format '{{.ID}}' | head -n 1)"
+          test -n "$container_id"
+          docker exec -i \
+            -e APP_MIGRATOR_PASSWORD="$APP_MIGRATOR_PASSWORD" \
+            -e APP_RUNTIME_PASSWORD="$APP_RUNTIME_PASSWORD" \
+            -e APP_BACKUP_PASSWORD="$APP_BACKUP_PASSWORD" \
+            -e APP_MAINTENANCE_PASSWORD="$APP_MAINTENANCE_PASSWORD" \
+            "$container_id" \
+            psql -v ON_ERROR_STOP=1 -U idtp_bootstrap -d idtp < deploy/postgres-init/001-roles.sql
+      - name: Apply production Alembic migration as app_migrator
+        env:
+          IDTP_MIGRATION_DATABASE_URL: postgresql+psycopg://app_migrator:ci-migrator-password-not-for-production@127.0.0.1:5432/idtp
         working-directory: backend
-        run: python -m pytest -q tests/test_identity_security.py tests/test_deployment_contract.py
-      - name: Enforce minimum patched FastAPI security version
-        run: python scripts/check_fastapi_security_floor.py
-      - name: Audit runtime dependencies against the PyPA advisory database
-        run: pip-audit --strict --vulnerability-service pypi --requirement backend/requirements.txt
-      - name: Audit runtime dependencies against OSV
-        run: pip-audit --strict --vulnerability-service osv --requirement backend/requirements.txt
-      - name: Lint Python source
+        run: alembic -c alembic.ini upgrade head
+      - name: Diagnose PostgreSQL migration schema and role context
+        env:
+          PGPASSWORD: ${{ env.APP_MIGRATOR_PASSWORD }}
+        run: |
+          psql -h 127.0.0.1 -U app_migrator -d idtp -v ON_ERROR_STOP=1 <<'SQL'
+          SELECT session_user, current_user, current_schema(), current_setting('search_path');
+          SELECT schemaname, tablename
+          FROM pg_tables
+          ORDER BY schemaname, tablename;
+          SQL
+      - name: Run PostgreSQL role, concurrency, and audit integration tests
+        env:
+          IDTP_POSTGRES_TEST_URL: postgresql+psycopg://app_runtime:ci-runtime-password-not-for-production@127.0.0.1:5432/idtp
+          IDTP_MIGRATION_DATABASE_URL: postgresql+psycopg://app_migrator:ci-migrator-password-not-for-production@127.0.0.1:5432/idtp
         working-directory: backend
-        run: ruff check app migrations tests
+        run: python -m pytest -q tests/test_postgres_integration.py
+      
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.7-bookworm
+        env:
+          POSTGRES_DB: idtp
+          POSTGRES_USER: idtp_bootstrap
+          POSTGRES_PASSWORD: bootstrap-ci-password-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U idtp_bootstrap -d idtp"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      APP_MIGRATOR_PASSWORD: ci-migrator-password-not-for-production
+      APP_RUNTIME_PASSWORD: ci-runtime-password-not-for-production
+      APP_BACKUP_PASSWORD: ci-backup-password-not-for-production
+      APP_MAINTENANCE_PASSWORD: ci-maintenance-password-not-for-production
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13.18"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install pinned Python dependencies
+        working-directory: backend
+        run: python -m pip install --requirement requirements-dev.txt
       - name: Initialize PostgreSQL role separation
         shell: bash
         run: |
