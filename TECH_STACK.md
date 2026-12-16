@@ -86,7 +86,7 @@ Image tags are currently used in the repository. Pinning production images by im
 | Git | Host-installed version | Version control | In use |
 | GitHub Actions | Hosted service | Automated validation | In use |
 
-The CI workflow is defined in `.github/workflows/ci.yml`. It covers Python compilation, application/deployment-contract tests, a FastAPI patched-version policy check, dependency audits against both the PyPA advisory database and OSV, Ruff, PostgreSQL migration and integration tests, Docker Compose smoke tests, HTTPS/API readiness, and offline image-bundle verification.
+The CI workflow is defined in `.github/workflows/ci.yml`. It covers Python compilation, application/deployment-contract tests, a FastAPI patched-version policy check, dependency audits against both the PyPA advisory database and OSV, Ruff, PostgreSQL migration and integration tests, Docker Compose smoke tests, HTTPS/API readiness, and offline image-bundle verification. The two Docker-dependent CI jobs configure the Google Artifact Registry public Docker Hub cache on the GitHub-hosted Docker daemon; this is CI-only and does not change product deployment image names or require a Google Cloud account.
 
 ---
 

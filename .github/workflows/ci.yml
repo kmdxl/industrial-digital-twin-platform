@@ -41,20 +41,6 @@ jobs:
 
   postgres-integration:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18.7-bookworm
-        env:
-          POSTGRES_DB: idtp
-          POSTGRES_USER: idtp_bootstrap
-          POSTGRES_PASSWORD: bootstrap-ci-password-only
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U idtp_bootstrap -d idtp"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
     env:
       APP_MIGRATOR_PASSWORD: ci-migrator-password-not-for-production
       APP_RUNTIME_PASSWORD: ci-runtime-password-not-for-production
@@ -72,10 +58,47 @@ jobs:
       - name: Install pinned Python dependencies
         working-directory: backend
         run: python -m pip install --requirement requirements-dev.txt
+      - name: Configure Google Artifact Registry Docker Hub cache
+        run: bash scripts/configure-ci-docker-mirror.sh
+      - name: Validate Docker mirror helper shell syntax
+        run: bash -n scripts/configure-ci-docker-mirror.sh
+      - name: Start PostgreSQL service container
+        shell: bash
+        run: |
+          docker pull postgres:18.7-bookworm
+          docker run --detach --name idtp-postgres \
+            --env POSTGRES_DB=idtp \
+            --env POSTGRES_USER=idtp_bootstrap \
+            --env POSTGRES_PASSWORD=bootstrap-ci-password-only \
+            --publish 5432:5432 \
+            --health-cmd "pg_isready -U idtp_bootstrap -d idtp" \
+            --health-interval 5s \
+            --health-timeout 3s \
+            --health-retries 20 \
+            postgres:18.7-bookworm
+
+          ready=0
+          for attempt in $(seq 1 60); do
+            health="$(docker inspect --format '{{.State.Health.Status}}' idtp-postgres 2>/dev/null || true)"
+            if [ "$health" = "healthy" ]; then
+              ready=1
+              break
+            fi
+            if [ "$health" = "unhealthy" ]; then
+              docker logs idtp-postgres
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs idtp-postgres || true
+            echo "PostgreSQL did not become healthy within 120 seconds."
+            exit 1
+          fi
       - name: Initialize PostgreSQL role separation
         shell: bash
         run: |
-          container_id="$(docker ps --filter 'ancestor=postgres:18.7-bookworm' --format '{{.ID}}' | head -n 1)"
+          container_id="$(docker inspect --format '{{.Id}}' idtp-postgres)"
           test -n "$container_id"
           docker exec -i \
             -e APP_MIGRATOR_PASSWORD="$APP_MIGRATOR_PASSWORD" \
@@ -105,7 +128,10 @@ jobs:
           IDTP_MIGRATION_DATABASE_URL: postgresql+psycopg://app_migrator:ci-migrator-password-not-for-production@127.0.0.1:5432/idtp
         working-directory: backend
         run: python -m pytest -q tests/test_postgres_integration.py
-      
+      - name: Remove PostgreSQL service container
+        if: always()
+        run: docker rm --force idtp-postgres 2>/dev/null || true
+
   compose-smoke:
     runs-on: ubuntu-latest
     steps:
@@ -113,6 +139,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13.18"
+      - name: Configure Google Artifact Registry Docker Hub cache
+        run: bash scripts/configure-ci-docker-mirror.sh
+      - name: Validate Docker mirror helper shell syntax
+        run: bash -n scripts/configure-ci-docker-mirror.sh
       - name: Prepare random local credentials and TLS certificate
         run: |
           python scripts/init-env.py
