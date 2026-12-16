@@ -8,7 +8,14 @@ M0a foundation: local identity, organization/factory isolation, administration g
 
 - Documentary baseline: v0.5, approved by the owner on 2026-11-23.
 - Technical baseline: `DEC-M0A-01`, approved by the owner on 2026-11-23.
-- M0a: **In Progress**. Latest local suite: **34 passed, 1 skipped**. PostgreSQL integration, Docker Compose smoke, offline install, and dependency/license audit remain open.
+- M0a: **In Progress**; the stage has not been accepted by the owner. The last fully green pre-upgrade validation was Run #67 on `c5586af`. After the FastAPI/Starlette security update, Run #71 passed its Python/security job, while PostgreSQL and Compose jobs were blocked before application tests by Docker Hub image-pull rate limiting.
+- M0b and later phases have not been started.
+
+### Validation evidence (2026-12-16)
+
+- **Run #67:** all M0a CI jobs passed, including PostgreSQL roles/migrations/integration tests, Compose network isolation, HTTPS/API/first-admin smoke tests, and offline image-bundle export verification. This run predates the FastAPI/Starlette upgrade.
+- **Run #71:** the independent Python/security job passed: 31 tests, the FastAPI patched-version guard, PyPA and OSV dependency audits (both reported no known vulnerabilities), and Ruff. The PostgreSQL and Compose jobs could not start their checks because Docker Hub returned HTTP 429 while the runner attempted to pull images.
+- A fresh fully green PostgreSQL/Compose run against the upgraded dependencies is still required. Offline installation/upgrade acceptance and the remaining SBOM/licensing work are also open.
 - M0b and later phases have not been started.
 
 See [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md) and [`docs/reviews/M0a-implementation-report-2026-11-23.md`](docs/reviews/M0a-implementation-report-2026-11-23.md).
@@ -80,9 +87,9 @@ python -m compileall -q app migrations tests
 node --check ../web/assets/app.js
 ```
 
-The PostgreSQL integration test is skipped unless both `IDTP_POSTGRES_TEST_URL` and `IDTP_MIGRATION_DATABASE_URL` point to a dedicated disposable test database with the M0a roles and migration already provisioned. Never point concurrency tests at customer data.
+Locally, the PostgreSQL integration test is skipped unless both `IDTP_POSTGRES_TEST_URL` and `IDTP_MIGRATION_DATABASE_URL` point to a dedicated disposable test database with the M0a roles and migration already provisioned. CI provisions a disposable PostgreSQL service for this job. Never point concurrency tests at customer data.
 
-A GitHub Actions workflow is supplied at `.github/workflows/ci.yml`. It runs SQLite tests, dependency audit/lint, PostgreSQL role/migration/concurrency tests, and a Docker Compose smoke test when executed by a connected CI runner. The workflow file itself is not evidence of a successful CI run.
+A GitHub Actions workflow is supplied at `.github/workflows/ci.yml`. Python tests, security checks, and lint run in a job independent of Docker; PostgreSQL integration and Compose smoke tests run in separate container-dependent jobs. The workflow file itself is not evidence of a successful CI run; use the linked run records above.
 
 ## Deliberate M0a limits
 
@@ -104,10 +111,10 @@ A GitHub Actions workflow is supplied at `.github/workflows/ci.yml`. It runs SQL
 - `docs/`: approved product documentation, ADR/DEC records, project state and execution reports.
 
 
-## مراجعة M0a المستقلة (2026-11-24)
+## مراجعة M0a المستقلة التاريخية (2026-11-24)
 
 - الحالة لا تزال `In Progress`؛ لا يوجد قبول للمرحلة ولا بدء لـ M0b.
 - أُعيد تشغيل Pytest: `34 passed, 1 skipped` (تكامل PostgreSQL متخطى لغياب قاعدة الاختبار).
 - يحتوي Compose خمسة تعريفات: أربع عمليات دائمة (`db`, `api`, `worker`, `proxy`) ومهمة `migrate` لمرة واحدة.
 - لا تتوفر Docker/PostgreSQL أو Git metadata/remote في مساحة التنفيذ الحالية؛ workflow موجود لكنه لم يُشغّل.
-- توجد مراجعة أمان مفتوحة لإصدار FastAPI 0.128.2 (`GHSA-f56c-v883-vx8r`)؛ راجع `docs/dependencies.md` وتقرير `docs/reviews/M0a-independent-engineering-review-2026-11-24.md`.
+- في تاريخ هذه المراجعة كان FastAPI 0.128.2 ضمن نطاق التنبيه `GHSA-f56c-v883-vx8r`. عولجت هذه النقطة لاحقاً برفع FastAPI إلى 0.168.1 وStarlette إلى 1.10.0؛ راجع تحديث 2026-12-16 في `docs/dependencies.md`.
