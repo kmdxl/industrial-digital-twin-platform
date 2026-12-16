@@ -16,7 +16,6 @@ M0a foundation: local identity, organization/factory isolation, administration g
 - **Run #67:** all M0a CI jobs passed, including PostgreSQL roles/migrations/integration tests, Compose network isolation, HTTPS/API/first-admin smoke tests, and offline image-bundle export verification. This run predates the FastAPI/Starlette upgrade.
 - **Run #71:** the independent Python/security job passed: 31 tests, the FastAPI patched-version guard, PyPA and OSV dependency audits (both reported no known vulnerabilities), and Ruff. The PostgreSQL and Compose jobs could not start their checks because Docker Hub returned HTTP 429 while the runner attempted to pull images.
 - A fresh fully green PostgreSQL/Compose run against the upgraded dependencies is still required. Offline installation/upgrade acceptance and the remaining SBOM/licensing work are also open.
-- M0b and later phases have not been started.
 
 See [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md) and [`docs/reviews/M0a-implementation-report-2026-11-23.md`](docs/reviews/M0a-implementation-report-2026-11-23.md).
 
