@@ -8,16 +8,19 @@ M0a foundation: local identity, organization/factory isolation, administration g
 
 - Documentary baseline: v0.5, approved by the owner on 2026-11-23.
 - Technical baseline: `DEC-M0A-01`, approved by the owner on 2026-11-23.
-- M0a: **In Progress**; the stage has not been accepted by the owner. The last fully green pre-upgrade validation was Run #67 on `c5586af`. After the FastAPI/Starlette security update, Run #74 passed the Python/security job (31 tests, one non-blocking Starlette deprecation warning, security-floor check, both dependency audits, and Ruff). PostgreSQL and Compose jobs were blocked before application tests by Docker Hub image-pull rate limiting.
+- M0a: **In Progress**. The latest complete CI run is **Run #76**, and all three jobs passed on the upgraded FastAPI/Starlette runtime. The stage has not yet been formally accepted by the owner.
 - M0b and later phases have not been started.
 
-### Validation evidence (2026-12-16)
+### Latest CI evidence (2026-12-16)
 
-- **Run #67:** all M0a CI jobs passed, including PostgreSQL roles/migrations/integration tests, Compose network isolation, HTTPS/API/first-admin smoke tests, and offline image-bundle export verification. This run predates the FastAPI/Starlette upgrade.
-- **Run #74:** the independent Python/security job passed: 31 tests, the FastAPI patched-version guard, PyPA and OSV dependency audits (both reported no known vulnerabilities), and Ruff. Pytest emitted one non-blocking Starlette deprecation warning about the legacy HTTPX integration in `TestClient`. The PostgreSQL and Compose jobs could not start their checks because Docker Hub returned HTTP 429 while the runner attempted to pull images.
-- A fresh fully green PostgreSQL/Compose run against the upgraded dependencies is still required. Offline installation/upgrade acceptance and the remaining SBOM/licensing work are also open.
+- **Run #76** on commit `fa4cb7e`: all jobs passed.
+- **Python and security:** 31 tests passed with one non-blocking Starlette deprecation warning; the FastAPI patched-version guard, PyPA audit, OSV audit, and Ruff all passed. Both dependency audits reported no known vulnerabilities in the runtime Python dependencies examined.
+- **PostgreSQL integration:** the PostgreSQL container started successfully; role separation, Alembic migration as `app_migrator`, migration-context diagnostics, and PostgreSQL role/concurrency/audit integration tests passed.
+- **Compose smoke:** all M0a services built and started; proxy edge publication and backend network isolation passed; HTTPS readiness, API root, first-admin setup (HTTP 201), and offline image-bundle checksum/archive verification passed.
+- To avoid intermittent Docker Hub pull failures in CI, the GitHub-hosted Docker daemon now checks Google's public Docker Hub cache before falling back to Docker Hub. This is CI-only: product image references and customer deployment behavior remain unchanged.
+- The image-bundle export/checksum test does not by itself prove a complete installation on a fully disconnected host. Offline installation/upgrade acceptance remains a separate requirement.
 
-See [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md) and [`docs/reviews/M0a-implementation-report-2026-11-23.md`](docs/reviews/M0a-implementation-report-2026-11-23.md).
+See [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md), [`TECH_STACK.md`](TECH_STACK.md), and [`docs/dependencies.md`](docs/dependencies.md).
 
 ## Local development (SQLite)
 

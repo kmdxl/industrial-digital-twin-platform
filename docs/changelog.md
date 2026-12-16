@@ -1,3 +1,33 @@
+## تحديث 2026-12-16: معالجة FastAPI وإغلاق تحقق CI التقني
+
+**النطاق:** معالجة التنبيه `GHSA-f56c-v883-vx8r`، تقوية تدقيق الاعتماديات، وإزالة عائق سحب صور Docker من GitHub Actions. لا تغيير في Modular Monolith أو PostgreSQL أو نطاق المنتج أو نمط نشر العملاء.
+
+**التغييرات البرمجية وCI:**
+
+- ترقية FastAPI من `0.134.0` إلى `0.168.1` وStarlette من `1.3.1` إلى `1.10.0`. هذا يتجاوز حد الإصلاح المعلن للتنبيه FastAPI `0.163.2`.
+- إضافة `scripts/check_fastapi_security_floor.py` لفحص pin النسخة والنسخة المثبتة ومنع الرجوع دون حد الإصلاح.
+- تشغيل `pip-audit` بمصدري PyPA وOSV، وإدراج سكربت الحماية في Ruff.
+- فصل CI إلى وظائف مستقلة للأمن/Python، وتكامل PostgreSQL، وCompose Smoke.
+- إضافة `scripts/configure-ci-docker-mirror.sh` لتكوين Google Artifact Registry public cache على Docker daemon في GitHub-hosted runners فقط. أزيل بدء PostgreSQL التلقائي من `services:` وأصبحت الحاوية تبدأ بعد تهيئة المرآة. لم تتغير أسماء الصور أو بنية نشر المنتج.
+- تحديث `TECH_STACK.md` و`README.md` و`PROJECT_STATE.md` و`dependencies.md` لتسجيل الحالة والأدلة الحالية.
+
+**نتائج التحقق الفعلية:**
+
+- **Run #76** على commit `fa4cb7e`: الوظائف الثلاث جميعها **Success**.
+- Python/Security: `31 passed, 1 warning`؛ نجح فحص حد FastAPI وتدقيق PyPA وتدقيق OSV وRuff. كلا تدقيقي الاعتماديات أبلغ عن عدم وجود ثغرات معروفة في اعتماديات Python التشغيلية المفحوصة. التحذير الوحيد من Starlette حول تكامل HTTPX القديم في `TestClient`، ولا يفشل الاختبارات.
+- PostgreSQL: تهيئة الأدوار، وAlembic migration بصفة `app_migrator`، واختبارات PostgreSQL للأدوار والتزامن والتدقيق: PASS.
+- Compose: build/start، وعزل الشبكات، وHTTPS readiness، وAPI root، وإعداد أول Admin (HTTP 201)، وتصدير حزمة الصور والتحقق من checksum/archive: PASS.
+
+**حدود الاستنتاج:**
+
+- نتائج `pip-audit` تخص اعتماديات Python التشغيلية ولا تمثل SBOM كاملاً أو فحصاً لصور الحاويات ونظام التشغيل.
+- مراجعة ترخيص Psycopg `LGPL-3.0-only`، وSBOM الكامل، وفحص صور النظام، وتثبيت image digests تبقى مفتوحة ضمن ADR-0013.
+- تصدير bundle والتحقق من checksum لا يثبتان وحدهما تثبيتاً كاملاً على مضيف Air-gapped.
+
+**النتيجة:** حُققت مسارات Python والأمن وPostgreSQL وCompose على الاعتماديات الجديدة. تبقى `M0a = In Progress` حتى مراجعة جميع معايير القبول وموافقة المالك؛ لم يبدأ M0b.
+
+---
+
 ## تحديث 2026-11-23 (ب): تنفيذ واختبار M0a
 
 **سلطة التنفيذ:** التفويض الصريح من المالك في 2026-11-23 بعد اعتماد `DEC-M0A-01`. لا يتضمن هذا المدخل تفويضاً ببدء M0b أو تغييراً في الرؤية أو نطاق المنتج.
