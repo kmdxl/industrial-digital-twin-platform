@@ -8,17 +8,18 @@ M0a foundation: local identity, organization/factory isolation, administration g
 
 - Documentary baseline: v0.5, approved by the owner on 2026-11-23.
 - Technical baseline: `DEC-M0A-01`, approved by the owner on 2026-11-23.
-- M0a: **In Progress**. The latest complete CI run is **Run #76**, and all three jobs passed on the upgraded FastAPI/Starlette runtime. The stage has not yet been formally accepted by the owner.
+- M0a: **In Progress**. The latest complete CI run is **Run #78** on commit `55d3161`; all three jobs passed, including reload and deployment from the offline image bundle. The stage has not yet been formally accepted by the owner.
 - M0b and later phases have not been started.
 
-### Latest CI evidence (2026-12-16)
+### Latest CI evidence (2026-12-17)
 
-- **Run #76** on commit `fa4cb7e`: all jobs passed.
+- **Run #78** on commit `55d3161`: all three jobs passed.
 - **Python and security:** 31 tests passed with one non-blocking Starlette deprecation warning; the FastAPI patched-version guard, PyPA audit, OSV audit, and Ruff all passed. Both dependency audits reported no known vulnerabilities in the runtime Python dependencies examined.
-- **PostgreSQL integration:** the PostgreSQL container started successfully; role separation, Alembic migration as `app_migrator`, migration-context diagnostics, and PostgreSQL role/concurrency/audit integration tests passed.
-- **Compose smoke:** all M0a services built and started; proxy edge publication and backend network isolation passed; HTTPS readiness, API root, first-admin setup (HTTP 201), and offline image-bundle checksum/archive verification passed.
-- To avoid intermittent Docker Hub pull failures in CI, the GitHub-hosted Docker daemon now checks Google's public Docker Hub cache before falling back to Docker Hub. This is CI-only: product image references and customer deployment behavior remain unchanged.
-- The image-bundle export/checksum test does not by itself prove a complete installation on a fully disconnected host. Offline installation/upgrade acceptance remains a separate requirement.
+- **PostgreSQL integration:** PostgreSQL startup, role separation, Alembic migration as `app_migrator`, migration-context diagnostics, and PostgreSQL role/concurrency/audit integration test passed.
+- **Compose smoke:** all M0a services built and started; proxy edge publication and backend network isolation passed; HTTPS readiness, API root, and first-admin setup (HTTP 201) passed.
+- **Offline image-bundle deployment:** CI exported the five deployment images, verified the archive checksum, removed the image references from the Docker daemon, reloaded all five images from the TAR archive, then deployed with `docker compose up --pull never --no-build`. HTTPS readiness, the application root, and first-admin setup (HTTP 201) all passed after reloading.
+- The bundle was prepared on a connected GitHub-hosted runner. The installation stage did not pull images or rebuild Dockerfiles, but a separate run on the intended customer host with its network physically disconnected remains a final deployment validation item.
+- The GitHub-hosted Docker daemon checks Google's public Docker Hub cache before falling back to Docker Hub during the connected image-preparation phase. This is CI-only: customer deployment image references and behavior remain unchanged.
 
 See [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md), [`TECH_STACK.md`](TECH_STACK.md), and [`docs/dependencies.md`](docs/dependencies.md).
 
@@ -78,7 +79,7 @@ Run the image export script on a connected staging/build host with Docker access
 sh scripts/export-offline-images.sh ./offline-images
 ```
 
-Transfer both the archive and checksum over the customer's approved offline media process. Verify the checksum before loading images on the target host. This script prepares an image bundle; it is not, by itself, proof that an offline installation or upgrade has been tested. No automatic cloud calls, telemetry or CDN assets are part of the runtime design.
+Transfer both the archive and checksum over the customer's approved offline media process. Verify the checksum before loading images on the target host. CI now tests the subsequent installation path: it removes the exported image references, reloads the images from the archive, and starts Compose with `--pull never --no-build`, then checks readiness and first-admin setup. This validates installation from locally loaded images without registry pulls or Dockerfile builds; it does not replace a final test on the intended customer host with its network disconnected. No automatic cloud calls, telemetry or CDN assets are part of the runtime design.
 
 ## Tests
 
