@@ -7,23 +7,24 @@ M0a foundation: local identity, organization/factory isolation, administration g
 ## Current status
 
 - Documentary baseline: v0.5, approved by the owner on 2026-11-23.
-- Technical baseline: `DEC-M0A-01`, approved by the owner on 2026-11-23.
-- M0a: **In Progress**. The latest complete CI run is **Run #82** on commit `dc8e548`; all three jobs passed, including offline image reload/deployment and generation of five validated SPDX SBOMs. The stage has not yet been formally accepted by the owner.
+- Technical baseline: DEC-M0A-01, approved by the owner on 2026-11-23.
+- M0a: **In Progress**. Latest complete CI run: [Run #87](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50049216357), all three jobs passed. The run includes PostgreSQL/Compose validation, offline image reload/install, SPDX and native Syft JSON SBOMs, and Grype scanning for all five images. The stage has not been formally accepted by the owner.
 - M0b and later phases have not been started.
 
 ### Latest CI evidence (2026-12-17)
 
-- **Run #82** on commit `dc8e548`: all three jobs passed.
-- **Python and security:** 31 tests passed with one non-blocking Starlette deprecation warning; the FastAPI patched-version guard, PyPA audit, OSV audit, and Ruff all passed. Both dependency audits reported no known vulnerabilities in the runtime Python dependencies examined.
-- **PostgreSQL integration:** PostgreSQL startup, role separation, Alembic migration as `app_migrator`, migration-context diagnostics, and PostgreSQL role/concurrency/audit integration test passed.
-- **Compose smoke:** all M0a services built and started; proxy edge publication and backend network isolation passed; HTTPS readiness, API root, and first-admin setup (HTTP 201) passed.
-- **Offline image-bundle deployment:** CI exported the five deployment images, verified the archive checksum, removed the image references from the Docker daemon, reloaded all five images from the TAR archive, then deployed with `docker compose up --pull never --no-build`. HTTPS readiness, the application root, and first-admin setup (HTTP 201) all passed after reloading.
-- The bundle was prepared on a connected GitHub-hosted runner. The installation stage did not pull images or rebuild Dockerfiles, but a separate run on the intended customer host with its network physically disconnected remains a final deployment validation item.
-- **Container SBOMs:** Syft v1.57.2 generated one SPDX JSON report per deployment image (API, Migrate, Worker, Nginx, PostgreSQL), validated each report, and uploaded them with a manifest linked to the commit and image identities. The five reports contain 628 package entries in total (not necessarily unique), 599 with license metadata. The artifact is retained for 90 days; see [Run #82](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50029822487).
-- SBOM generation inventories packages and license metadata; it is not itself a vulnerability scan or a legal license opinion. The CI workflow now scans all five SPDX reports with pinned Grype v0.122.1 and uploads detailed JSON reports, database metadata, and a per-image summary. The first scan run is the baseline to review; severity-based CI blocking is deliberately not enabled until findings are triaged. The Psycopg LGPL review remains open.
-- The GitHub-hosted Docker daemon checks Google's public Docker Hub cache before falling back to Docker Hub during the connected image-preparation phase. The mirror verification script captures `docker info` before matching, avoiding a `grep -q`/`pipefail` false failure. This is CI-only: customer deployment image references and behavior remain unchanged.
+- **Run #87** on commit 13bda9e: Python/Security, PostgreSQL integration, and Compose smoke all **Success**.
+- **Python and security:** 31 tests passed with one non-blocking Starlette TestClient deprecation warning. The FastAPI patched-version guard, PyPA audit, OSV audit, and Ruff passed. Both dependency audits reported no known vulnerabilities in the runtime Python dependencies examined.
+- **PostgreSQL integration:** role separation, Alembic migration as app_migrator, migration-context diagnostics, and role/concurrency/audit integration test passed.
+- **Compose and offline install:** all services built and started; proxy publication and backend isolation passed; HTTPS readiness, homepage HTTP 200, and first-admin setup HTTP 201 passed. CI then exported the five images, removed them from the Docker daemon, reloaded them from TAR, and reinstalled with --pull never --no-build; readiness and first-admin setup passed after reload.
+- **SBOMs:** Syft v1.57.2 generated one SPDX JSON plus one native Syft JSON document for each deployment image, covering the final squashed filesystems. The SPDX reports contain 628 package entries in total (not necessarily unique), 599 with license metadata. Native Syft JSON preserves additional metadata; Go symbol capture found 2,884 symbols across four Go binaries in the PostgreSQL image.
+- **Container vulnerabilities:** Grype v0.122.1 scanned the five native Syft JSON reports using a valid v6.1.11 database. Results: 1,473 raw matches, 227 unique CVE IDs, and 718 unique package/CVE/version findings. The unique CVE severity distribution is 6 Critical, 50 High, 91 Medium, 20 Low, and 60 Negligible. This is a report-only baseline, not a clean-image assertion; 30 matches use CPE fallback and require manual review.
+- The initial SPDX-only scan reported 66 Go advisories because SPDX did not preserve Syft's Go symbol metadata. The native Syft JSON scan captured 2,884 symbols and reported zero Go-module matches; this improves matching precision but does not remediate operating-system CVEs.
+- **Artifacts:** SBOM artifact ID 17115910073 (SHA-256 b1882e2820dc5fad1a46aeae77e11043be7396edeb790d3531f8af21feb8baa9) and vulnerability reports artifact ID 17115985286 (SHA-256 1c3e01d943c715d645166c7ea1db41350ec65f361c1a678898d5784958785651). Both expire 2027-03-17.
+- **Remaining:** triage and rebuild for fixable CVEs, applicability review for unresolved findings/CPE matches, LGPL-3.0-only license review for Psycopg, immutable image digest pinning, and an installation test on the intended customer host with its network physically disconnected. M0a remains In Progress and ADR-0013 remains Proposed.
 
-See [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md), [`TECH_STACK.md`](TECH_STACK.md), and [`docs/dependencies.md`](docs/dependencies.md).
+See docs/PROJECT_STATE.md, TECH_STACK.md, docs/dependencies.md, and reviews/M0a-container-vulnerability-review-2026-12-17.md.
+
 
 ## Local development (SQLite)
 
