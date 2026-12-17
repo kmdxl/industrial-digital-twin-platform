@@ -7,13 +7,40 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_compose_pins_runtime_images_and_persists_postgres_18_data_root():
     compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
-    assert "postgres:18.7-bookworm" in compose
+    postgres_dockerfile = (ROOT / "deploy/postgres.Dockerfile").read_text(encoding="utf-8")
+    assert "idtp-postgres:18.7-bookworm-security1" in compose
+    assert "FROM postgres:18.7-bookworm" in postgres_dockerfile
     assert "nginx:1.30-alpine" in compose
     assert "idtp_pgdata:/var/lib/postgresql\n" in compose
     assert "idtp_pgdata:/var/lib/postgresql/data" not in compose
     assert "internal: true" in compose
     assert "postgresql+psycopg://app_runtime:" in compose
     assert "postgresql+psycopg://app_migrator:" in compose
+
+
+def test_postgres_security_image_updates_only_verified_packages_and_keeps_server_version():
+    dockerfile = (ROOT / "deploy/postgres.Dockerfile").read_text(encoding="utf-8")
+    assert "--only-upgrade" in dockerfile
+    assert "apt-get upgrade" not in dockerfile
+    assert "postgres --version" in dockerfile
+    required_package_floors = (
+        "libpam-modules '1.5.2-6+deb12u3'",
+        "libpam-modules-bin '1.5.2-6+deb12u3'",
+        "libpam-runtime '1.5.2-6+deb12u3'",
+        "libpam0g '1.5.2-6+deb12u3'",
+        "login '1:4.13.1+dfsg1-0+deb12u1'",
+        "passwd '1:4.13.1+dfsg1-0+deb12u1'",
+        "zlib1g '1:1.2.13.dfsg-1+deb12u1'",
+    )
+    for package_floor in required_package_floors:
+        assert package_floor in dockerfile
+
+
+def test_offline_export_pulls_registry_only_proxy_before_building_local_images():
+    exporter = (ROOT / "scripts/export-offline-images.sh").read_text(encoding="utf-8")
+    assert "docker compose --env-file .env pull proxy" in exporter
+    assert "docker compose --env-file .env pull\\n" not in exporter
+    assert "docker compose --env-file .env build" in exporter
 
 
 def test_only_proxy_publishes_a_host_port():
