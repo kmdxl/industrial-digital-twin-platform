@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+
+NGINX_BASE_DIGEST = "sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce"
+NGINX_BASE_IMAGE = f"nginx:1.30-alpine@{NGINX_BASE_DIGEST}"
+NGINX_IMAGE_TAG = "idtp-nginx:1.30-alpine-security1"
 
 
 def test_compose_pins_runtime_images_and_persists_postgres_18_data_root():
@@ -10,7 +15,7 @@ def test_compose_pins_runtime_images_and_persists_postgres_18_data_root():
     postgres_dockerfile = (ROOT / "deploy/postgres.Dockerfile").read_text(encoding="utf-8")
     assert "idtp-postgres:18.7-bookworm-security1" in compose
     assert "FROM postgres:18.7-bookworm" in postgres_dockerfile
-    assert "nginx:1.30-alpine" in compose
+    assert NGINX_IMAGE_TAG in compose
     assert "idtp_pgdata:/var/lib/postgresql\n" in compose
     assert "idtp_pgdata:/var/lib/postgresql/data" not in compose
     assert "internal: true" in compose
@@ -36,11 +41,78 @@ def test_postgres_security_image_updates_only_verified_packages_and_keeps_server
         assert package_floor in dockerfile
 
 
-def test_offline_export_pulls_registry_only_proxy_before_building_local_images():
+def test_offline_export_pulls_upstream_nginx_base_before_building_local_images():
     exporter = (ROOT / "scripts/export-offline-images.sh").read_text(encoding="utf-8")
-    assert "docker compose --env-file .env pull proxy" in exporter
-    assert "docker compose --env-file .env pull\\n" not in exporter
-    assert "docker compose --env-file .env build" in exporter
+    pull_base = 'docker pull "$NGINX_BASE_IMAGE"'
+    build_all = "docker compose --env-file .env build"
+    assert f"NGINX_BASE_IMAGE='{NGINX_BASE_IMAGE}'" in exporter
+    assert pull_base in exporter
+    assert build_all in exporter
+    assert exporter.index(pull_base) < exporter.index(build_all)
+    # The derived proxy and all other services are built locally; Compose never pulls them.
+    assert "docker compose --env-file .env pull" not in exporter
+    assert "pull proxy" not in exporter
+    # The final locally built Nginx image must be in the manifest that feeds docker save.
+    assert f"grep -Fxq '{NGINX_IMAGE_TAG}' \"$OUT/images.txt\"" in exporter
+    assert 'config --images | sort -u > "$OUT/images.txt"' in exporter
+    assert 'docker save --output "$OUT/idtp-images.tar"' in exporter
+    assert 'sha256sum "$OUT/idtp-images.tar" > "$OUT/idtp-images.tar.sha256"' in exporter
+
+
+def test_proxy_is_a_locally_built_nginx_image_with_unchanged_runtime_contract():
+    compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    start = compose.index("  proxy:\n")
+    end = compose.index("\nnetworks:\n", start)
+    proxy = compose[start:end]
+    assert f"    image: {NGINX_IMAGE_TAG}\n" in proxy
+    assert "image: nginx:1.30-alpine" not in compose
+    assert "    build:\n      context: .\n      dockerfile: deploy/nginx.Dockerfile\n" in proxy
+    assert '"${IDTP_HTTPS_PORT:-8443}:8443"' in proxy
+    assert "./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro" in proxy
+    assert "./deploy/tls:/etc/nginx/tls:ro" in proxy
+    assert "./web:/srv/web:ro" in proxy
+    assert "condition: service_healthy" in proxy
+    assert "read_only: true" in proxy
+    for tmpfs_path in ("- /tmp", "- /var/cache/nginx", "- /var/run"):
+        assert tmpfs_path in proxy
+    assert "no-new-privileges:true" in proxy
+    assert "- idtp-private" in proxy and "- idtp-edge" in proxy
+
+
+def test_nginx_security_image_pins_base_and_keeps_nginx_and_alpine_lines():
+    dockerfile = (ROOT / "deploy/nginx.Dockerfile").read_text(encoding="utf-8")
+    exporter = (ROOT / "scripts/export-offline-images.sh").read_text(encoding="utf-8")
+    from_lines = [line for line in dockerfile.splitlines() if line.startswith("FROM ")]
+    assert from_lines == [f"FROM {NGINX_BASE_IMAGE}"]
+    assert f"NGINX_BASE_IMAGE='{NGINX_BASE_IMAGE}'" in exporter
+    assert "NGINX_VERSION:-}\" = '1.30.9'" in dockerfile
+    assert "*'nginx/1.30.9'*) ;;" in dockerfile
+    assert "case \"$alpine_release\" in" in dockerfile
+    assert "3.24.*) ;;" in dockerfile
+    assert "nginx -t;" in dockerfile
+
+
+def test_nginx_security_image_upgrades_only_verified_packages_with_apk_version_floors():
+    dockerfile = (ROOT / "deploy/nginx.Dockerfile").read_text(encoding="utf-8")
+    assert "apk upgrade" not in dockerfile
+    assert "apk add --no-cache --upgrade" in dockerfile
+    start = dockerfile.index("apk add --no-cache --upgrade")
+    add_command = dockerfile[start: dockerfile.index(";", start)]
+    assert re.findall(r"'([^']+)'", add_command) == [
+        "busybox>=1.37.0-r34",
+        "busybox-binsh>=1.37.0-r34",
+        "zlib>=1.4-r0",
+    ]
+    assert "ssl_client" not in add_command
+    assert 'apk version -t "$actual" "$minimum"' in dockerfile
+    for package_floor in (
+        "check_package_version busybox '1.37.0-r34';",
+        "check_package_version busybox-binsh '1.37.0-r34';",
+        "check_package_version zlib '1.4-r0';",
+    ):
+        assert package_floor in dockerfile
+    assert "rm -rf /var/cache/apk/*" in dockerfile
+
 
 
 def test_only_proxy_publishes_a_host_port():

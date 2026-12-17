@@ -93,7 +93,10 @@ services:
     tmpfs: [/tmp]
 
   proxy:
-    image: nginx:1.30-alpine
+    image: idtp-nginx:1.30-alpine-security1
+    build:
+      context: .
+      dockerfile: deploy/nginx.Dockerfile
     restart: unless-stopped
     ports:
       - "${IDTP_HTTPS_PORT:-8443}:8443"
