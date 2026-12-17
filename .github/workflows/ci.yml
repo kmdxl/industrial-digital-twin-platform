@@ -495,7 +495,7 @@ jobs:
               raise SystemExit("The exported image list and SBOM manifest do not match.")
 
           severity_names = ("critical", "high", "medium", "low", "negligible", "unknown")
-          severity_rank = {name: rank for rank, name in enumerate(severity_names)}
+          severity_rank = {name: rank for rank, name in enumerate(reversed(severity_names))}
           total_severities = {name: 0 for name in severity_names}
           unique_vulnerabilities = {}
           unique_package_findings = set()
