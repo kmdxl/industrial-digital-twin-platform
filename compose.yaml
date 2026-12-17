@@ -14,7 +14,10 @@ x-app-env: &app-env
 
 services:
   db:
-    image: postgres:18.7-bookworm
+    image: idtp-postgres:18.7-bookworm-security1
+    build:
+      context: .
+      dockerfile: deploy/postgres.Dockerfile
     restart: unless-stopped
     environment:
       POSTGRES_DB: idtp
