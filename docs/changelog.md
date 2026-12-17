@@ -1,3 +1,14 @@
+## تحديث 2026-12-17 (و): إعادة تحقق CI بعد توثيق خط الأساس الأمني
+
+- اكتمل [Run #88](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50051982104) على commit de52e7c76dab20c97b29a590bf689a7ac1d03bf3 بنتيجة Success لجميع الوظائف الثلاث.
+- أعاد التشغيل تنفيذ فحوص Python/Security وPostgreSQL وCompose، وإعادة تثبيت Offline من الصور المحملة محلياً، وتوليد SPDX وSyft JSON، وفحص Grype.
+- أعاد Grype v0.122.1 النتائج نفسها التي ظهرت في Run #87: 1,473 مطابقة خام، و227 CVE IDs فريدة، و718 package/CVE/version findings، و6 Critical و50 High و91 Medium و20 Low و60 Negligible، وصفر Go-module matches.
+- تأكدت إعادة إنتاج تقارير SBOM وGrype بعد تعديل الوثائق. Artifacts Run #88: SBOM ID 17115954087؛ vulnerability reports ID 17115713185؛ تنتهي الصلاحية في 2027-03-17.
+
+**القرار:** لا تغيير في خط الأساس أو صور المنتج؛ يبقى M0a In Progress وADR-0013 Proposed حتى معالجة نتائج الثغرات ومراجعة التراخيص وتثبيت image digests وتجربة Offline على مضيف العميل.
+
+---
+
 ## تحديث 2026-12-17 (هـ): نتائج فحص صور الحاويات وتصحيح مطابقة Go
 
 **النطاق:** توثيق خط الأساس الأمني لصور M0a بعد نجاح فحص Grype على Syft JSON الأصلي. لا يتضمن هذا التحديث ترقية صور المنتج أو قبول M0a.

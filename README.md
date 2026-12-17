@@ -8,12 +8,12 @@ M0a foundation: local identity, organization/factory isolation, administration g
 
 - Documentary baseline: v0.5, approved by the owner on 2026-11-23.
 - Technical baseline: DEC-M0A-01, approved by the owner on 2026-11-23.
-- M0a: **In Progress**. Latest complete CI run: [Run #87](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50049216357), all three jobs passed. The run includes PostgreSQL/Compose validation, offline image reload/install, SPDX and native Syft JSON SBOMs, and Grype scanning for all five images. The stage has not been formally accepted by the owner.
+- M0a: **In Progress**. Latest complete CI revalidation: [Run #88](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50051982104), all three jobs passed. It repeated PostgreSQL/Compose validation, offline image reload/install, SPDX and native Syft JSON SBOM generation, and Grype scanning. Vulnerability counts remained identical to the Run #87 baseline. The stage has not been formally accepted by the owner.
 - M0b and later phases have not been started.
 
 ### Latest CI evidence (2026-12-17)
 
-- **Run #87** on commit 13bda9e: Python/Security, PostgreSQL integration, and Compose smoke all **Success**.
+- **Run #88** on commit de52e7c: Python/Security, PostgreSQL integration, and Compose smoke all **Success**; it reproduced the Run #87 vulnerability baseline.
 - **Python and security:** 31 tests passed with one non-blocking Starlette TestClient deprecation warning. The FastAPI patched-version guard, PyPA audit, OSV audit, and Ruff passed. Both dependency audits reported no known vulnerabilities in the runtime Python dependencies examined.
 - **PostgreSQL integration:** role separation, Alembic migration as app_migrator, migration-context diagnostics, and role/concurrency/audit integration test passed.
 - **Compose and offline install:** all services built and started; proxy publication and backend isolation passed; HTTPS readiness, homepage HTTP 200, and first-admin setup HTTP 201 passed. CI then exported the five images, removed them from the Docker daemon, reloaded them from TAR, and reinstalled with --pull never --no-build; readiness and first-admin setup passed after reload.

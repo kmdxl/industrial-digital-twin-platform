@@ -243,9 +243,9 @@
 
 **Artifacts ودليل التشغيل:**
 
-- Run #87: [M0a validation](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50049216357)، الوظائف الثلاث Success.
+- Run #87: [M0a validation](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50049216357)، الوظائف الثلاث Success، وهو تشغيل خط الأساس الذي استخرجت منه نتائج الفرز التفصيلي.\n- Run #88: [M0a validation](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50051982104)، الوظائف الثلاث Success؛ أعاد Grype النتائج نفسها وأكد التقاط 2,884 رمز Go وعدم وجود Go-module matches.
 - SBOM artifact ID 17115910073، الحجم 5,541,049 bytes، SHA-256 b1882e2820dc5fad1a46aeae77e11043be7396edeb790d3531f8af21feb8baa9.
-- Vulnerability reports artifact ID 17115985286، الحجم 556,840 bytes، SHA-256 1c3e01d943c715d645166c7ea1db41350ec65f361c1a678898d5784958785651.
+- Vulnerability reports artifact ID 17115985286، الحجم 556,840 bytes، SHA-256 1c3e01d943c715d645166c7ea1db41350ec65f361c1a678898d5784958785651. أعاد Run #88 الرفع في artifact ID 17115713185، الحجم 556,466 bytes، SHA-256 b450a5063ea4708d61a9990fdc3028d9b3303e508c5bfd652f3429ad1b9733eb.
 - تنتهي صلاحية الحزمتين في 2027-03-17.
 
 **القرار:** فحص الثغرات أصبح فعالاً ومتحققاً آلياً، لكنه لا يغلق ADR-0013. يلزم تطبيق الإصلاحات المناسبة، وفرز CPE fallback وقابلية الوصول للنتائج غير المصححة، ثم إعادة الفحص. تبقى مراجعة ترخيص Psycopg وتثبيت image digests واختبار Offline على مضيف العميل مفتوحة. يظل CI Report-only إلى أن يعتمد المالك سياسة حظر مبنية على baseline ومعالجات موثقة.
