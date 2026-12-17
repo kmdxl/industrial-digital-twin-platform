@@ -309,7 +309,7 @@ jobs:
         uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
           syft-version: v1.57.2
-      - name: Generate and validate per-image SPDX SBOMs
+      - name: Generate and validate SPDX and native Syft SBOMs
         shell: bash
         env:
           SYFT_CMD: ${{ steps.syft.outputs.cmd }}
@@ -327,9 +327,13 @@ jobs:
             [ -n "$image" ] || continue
             safe_name="$(printf '%s' "$image" | sed 's/[^A-Za-z0-9._-]/_/g')"
             sbom_file="$SBOM_DIR/$safe_name.spdx.json"
-            echo "Generating SPDX SBOM for $image"
-            "$SYFT_CMD" "$image" --scope squashed --output "spdx-json=$sbom_file"
+            syft_json_file="$SBOM_DIR/$safe_name.syft.json"
+            echo "Generating SPDX and native Syft JSON SBOMs for $image"
+            "$SYFT_CMD" "$image" --scope squashed \
+              --output "spdx-json=$sbom_file" \
+              --output "json=$syft_json_file"
             test -s "$sbom_file"
+            test -s "$syft_json_file"
           done < "$IMAGE_LIST"
 
           python - <<'PY'
@@ -369,6 +373,30 @@ jobs:
               if not isinstance(packages, list) or not packages:
                   raise SystemExit(f"SBOM contains no packages for {image}")
 
+              syft_json_path = sbom_dir / f"{safe_name}.syft.json"
+              if not syft_json_path.is_file():
+                  raise SystemExit(f"Missing native Syft JSON for image: {image}")
+              syft_document = json.loads(syft_json_path.read_text(encoding="utf-8"))
+              syft_artifacts = syft_document.get("artifacts")
+              if not isinstance(syft_artifacts, list) or not syft_artifacts:
+                  raise SystemExit(f"Native Syft JSON contains no artifacts for {image}")
+
+              go_binary_artifacts = []
+              go_symbol_artifacts = []
+              go_symbol_count = 0
+              for artifact in syft_artifacts:
+                  metadata = artifact.get("metadata") or {}
+                  if metadata.get("goCompiledVersion"):
+                      go_binary_artifacts.append(artifact)
+                      symbols = metadata.get("symbols") or {}
+                      if isinstance(symbols, dict) and symbols:
+                          go_symbol_artifacts.append(artifact)
+                          go_symbol_count += sum(
+                              len(symbol_names)
+                              for symbol_names in symbols.values()
+                              if isinstance(symbol_names, list)
+                          )
+
               inspect = subprocess.run(
                   ["docker", "image", "inspect", image],
                   check=True,
@@ -392,6 +420,12 @@ jobs:
                       "repository_digests": image_metadata.get("RepoDigests") or [],
                       "sbom_file": sbom_path.name,
                       "sbom_sha256": hashlib.sha256(sbom_path.read_bytes()).hexdigest(),
+                      "syft_json_file": syft_json_path.name,
+                      "syft_json_sha256": hashlib.sha256(syft_json_path.read_bytes()).hexdigest(),
+                      "syft_json_artifact_count": len(syft_artifacts),
+                      "go_binary_package_count": len(go_binary_artifacts),
+                      "go_symbol_package_count": len(go_symbol_artifacts),
+                      "go_symbol_count": go_symbol_count,
                       "spdx_version": document["spdxVersion"],
                       "package_count": len(packages),
                       "packages_with_license_metadata": license_metadata_packages,
@@ -404,6 +438,7 @@ jobs:
               "sbom_tool": "Anchore Syft",
               "sbom_tool_version": syft_version,
               "format": "SPDX JSON",
+              "vulnerability_scan_format": "native Syft JSON",
               "scope": "squashed final image filesystem",
               "golang_symbol_capture": os.environ.get("SYFT_GOLANG_CAPTURE_SYMBOLS", "none"),
               "images": records,
@@ -413,12 +448,15 @@ jobs:
               json.dumps(manifest, indent=2, sort_keys=True) + "\n",
               encoding="utf-8",
           )
-          print(f"Validated {len(records)} SPDX SBOMs for commit {commit}.")
+          print(f"Validated {len(records)} SPDX and native Syft JSON SBOM pairs for commit {commit}.")
           for record in records:
               print(
                   f"{record['image_reference']}: "
-                  f"{record['package_count']} packages; "
-                  f"{record['packages_with_license_metadata']} with license metadata"
+                  f"{record['package_count']} SPDX packages; "
+                  f"{record['packages_with_license_metadata']} with license metadata; "
+                  f"{record['go_binary_package_count']} Go binaries; "
+                  f"{record['go_symbol_package_count']} with captured symbols "
+                  f"({record['go_symbol_count']} symbols)"
               )
           PY
       - name: Upload container SBOM artifacts
@@ -457,11 +495,11 @@ jobs:
           while IFS= read -r image; do
             [ -n "$image" ] || continue
             safe_name="$(printf '%s' "$image" | sed 's/[^A-Za-z0-9._-]/_/g')"
-            sbom_file="$SBOM_DIR/$safe_name.spdx.json"
+            syft_json_file="$SBOM_DIR/$safe_name.syft.json"
             report_file="$VULNERABILITY_DIR/$safe_name.grype.json"
-            test -s "$sbom_file"
-            echo "Scanning SPDX SBOM for $image"
-            "$GRYPE_CMD" --output json "sbom:$sbom_file" > "$report_file"
+            test -s "$syft_json_file"
+            echo "Scanning native Syft JSON SBOM for $image"
+            "$GRYPE_CMD" --output json "sbom:$syft_json_file" > "$report_file"
             test -s "$report_file"
           done < "$IMAGE_LIST"
 
@@ -508,12 +546,16 @@ jobs:
               image = image_record["image_reference"]
               safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", image)
               sbom_path = sbom_dir / image_record["sbom_file"]
+              syft_json_path = sbom_dir / image_record["syft_json_file"]
               report_path = report_dir / f"{safe_name}.grype.json"
-              if not sbom_path.is_file() or not report_path.is_file():
-                  raise SystemExit(f"Missing SBOM or Grype report for {image}.")
+              if not sbom_path.is_file() or not syft_json_path.is_file() or not report_path.is_file():
+                  raise SystemExit(f"Missing SPDX SBOM, native Syft JSON, or Grype report for {image}.")
               sbom_sha256 = hashlib.sha256(sbom_path.read_bytes()).hexdigest()
               if sbom_sha256 != image_record.get("sbom_sha256"):
-                  raise SystemExit(f"SBOM checksum mismatch for {image}.")
+                  raise SystemExit(f"SPDX SBOM checksum mismatch for {image}.")
+              syft_json_sha256 = hashlib.sha256(syft_json_path.read_bytes()).hexdigest()
+              if syft_json_sha256 != image_record.get("syft_json_sha256"):
+                  raise SystemExit(f"Native Syft JSON checksum mismatch for {image}.")
 
               report = json.loads(report_path.read_text(encoding="utf-8"))
               matches = report.get("matches")
@@ -568,6 +610,12 @@ jobs:
                       "image_manifest_digest": target.get("manifestDigest"),
                       "sbom_file": sbom_path.name,
                       "sbom_sha256": sbom_sha256,
+                      "scan_input_format": "native Syft JSON",
+                      "scan_input_file": syft_json_path.name,
+                      "scan_input_sha256": syft_json_sha256,
+                      "go_binary_package_count": image_record.get("go_binary_package_count", 0),
+                      "go_symbol_package_count": image_record.get("go_symbol_package_count", 0),
+                      "go_symbol_count": image_record.get("go_symbol_count", 0),
                       "report_file": report_path.name,
                       "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
                       "match_count": len(matches),
@@ -595,7 +643,8 @@ jobs:
               "git_commit": commit,
               "scanner": "Anchore Grype",
               "scanner_version": grype_version,
-              "source_format": "SPDX JSON",
+              "source_format": "native Syft JSON",
+              "compliance_sbom_format": "SPDX JSON",
               "scan_policy": "report-only; no vulnerability severity threshold is configured",
               "vulnerability_database_status_file": db_status_path.name,
               "vulnerability_database_status": db_status,
@@ -638,6 +687,20 @@ jobs:
               f"Matches using CPE fallback: {matches_with_cpe_fallback}; "
               f"Go-module match records: {go_module_match_count}; "
               f"Go symbol capture: {summary['golang_symbol_capture']}"
+          )
+          print(
+              "Captured Go symbols by image: "
+              + json.dumps(
+                  {
+                      record["image_reference"]: {
+                          "go_binaries": record["go_binary_package_count"],
+                          "symbol_packages": record["go_symbol_package_count"],
+                          "symbols": record["go_symbol_count"],
+                      }
+                      for record in reports
+                  },
+                  sort_keys=True,
+              )
           )
           PY
       - name: Upload container vulnerability reports
