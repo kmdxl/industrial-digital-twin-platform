@@ -314,6 +314,7 @@ jobs:
         env:
           SYFT_CMD: ${{ steps.syft.outputs.cmd }}
           SYFT_VERSION: v1.57.2
+          SYFT_GOLANG_CAPTURE_SYMBOLS: all
           IMAGE_LIST: ${{ runner.temp }}/idtp-offline-images/images.txt
           SBOM_DIR: ${{ runner.temp }}/idtp-sbom
           GIT_COMMIT: ${{ github.sha }}
@@ -404,6 +405,7 @@ jobs:
               "sbom_tool_version": syft_version,
               "format": "SPDX JSON",
               "scope": "squashed final image filesystem",
+              "golang_symbol_capture": os.environ.get("SYFT_GOLANG_CAPTURE_SYMBOLS", "none"),
               "images": records,
           }
           manifest_path = sbom_dir / "sbom-manifest.json"
@@ -470,6 +472,7 @@ jobs:
           import json
           import os
           import re
+          from collections import Counter
           from pathlib import Path
 
           sbom_dir = Path(os.environ["SBOM_DIR"])
@@ -492,7 +495,13 @@ jobs:
               raise SystemExit("The exported image list and SBOM manifest do not match.")
 
           severity_names = ("critical", "high", "medium", "low", "negligible", "unknown")
+          severity_rank = {name: rank for rank, name in enumerate(severity_names)}
           total_severities = {name: 0 for name in severity_names}
+          unique_vulnerabilities = {}
+          unique_package_findings = set()
+          match_detail_types = Counter()
+          matches_with_cpe_fallback = 0
+          go_module_match_count = 0
           reports = []
 
           for image_record in image_records:
@@ -513,26 +522,68 @@ jobs:
                   raise SystemExit(f"Grype report has an invalid match structure for {image}.")
 
               severities = {name: 0 for name in severity_names}
+              image_vulnerability_ids = set()
               for match in matches:
                   vulnerability = match.get("vulnerability") or {}
+                  artifact = match.get("artifact") or {}
+                  vulnerability_id = str(vulnerability.get("id") or "").strip()
+                  if not vulnerability_id or not artifact.get("name") or not artifact.get("version"):
+                      raise SystemExit(f"Grype match is missing a vulnerability ID or package identity for {image}.")
+
                   severity = str(vulnerability.get("severity") or "unknown").strip().lower()
                   if severity not in severities:
                       severity = "unknown"
                   severities[severity] += 1
                   total_severities[severity] += 1
+                  image_vulnerability_ids.add(vulnerability_id)
 
+                  current = unique_vulnerabilities.get(vulnerability_id)
+                  if current is None or severity_rank[severity] > severity_rank[current]:
+                      unique_vulnerabilities[vulnerability_id] = severity
+
+                  unique_package_findings.add(
+                      (
+                          str(vulnerability.get("namespace") or ""),
+                          vulnerability_id,
+                          str(artifact.get("type") or ""),
+                          str(artifact.get("name") or ""),
+                          str(artifact.get("version") or ""),
+                      )
+                  )
+
+                  if artifact.get("type") == "go-module":
+                      go_module_match_count += 1
+
+                  match_details = match.get("matchDetails") or []
+                  for detail in match_details:
+                      detail_type = str(detail.get("type") or "unknown")
+                      match_detail_types[detail_type] += 1
+                  if any(detail.get("type") == "cpe-match" for detail in match_details):
+                      matches_with_cpe_fallback += 1
+
+              target = (report.get("source") or {}).get("target") or {}
               reports.append(
                   {
                       "image_reference": image,
+                      "image_manifest_digest": target.get("manifestDigest"),
                       "sbom_file": sbom_path.name,
                       "sbom_sha256": sbom_sha256,
                       "report_file": report_path.name,
                       "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
                       "match_count": len(matches),
+                      "unique_vulnerability_count": len(image_vulnerability_ids),
                       "matches_by_severity": severities,
                       "ignored_match_count": len(ignored_matches),
                   }
               )
+
+          unique_severities = {name: 0 for name in severity_names}
+          for severity in unique_vulnerabilities.values():
+              unique_severities[severity] += 1
+
+          unique_ids = list(unique_vulnerabilities)
+          unique_cve_count = sum(identifier.startswith("CVE-") for identifier in unique_ids)
+          unique_go_advisory_count = sum(identifier.startswith("GO-") for identifier in unique_ids)
 
           db_status_path = report_dir / "grype-db-status.json"
           version_path = report_dir / "grype-version.json"
@@ -554,6 +605,15 @@ jobs:
               "total_match_count": sum(record["match_count"] for record in reports),
               "total_ignored_match_count": sum(record["ignored_match_count"] for record in reports),
               "total_matches_by_severity": total_severities,
+              "unique_vulnerability_count": len(unique_vulnerabilities),
+              "unique_cve_count": unique_cve_count,
+              "unique_go_advisory_count": unique_go_advisory_count,
+              "unique_vulnerabilities_by_severity": unique_severities,
+              "unique_package_vulnerability_finding_count": len(unique_package_findings),
+              "match_detail_observations_by_type": dict(sorted(match_detail_types.items())),
+              "matches_with_cpe_fallback_count": matches_with_cpe_fallback,
+              "go_module_match_count": go_module_match_count,
+              "golang_symbol_capture": manifest.get("golang_symbol_capture", "not-recorded"),
               "images": reports,
           }
           summary_path = report_dir / "grype-summary.json"
@@ -568,6 +628,17 @@ jobs:
                   f"{record['matches_by_severity']}"
               )
           print(f"Total package/advisory matches across image reports: {summary['total_match_count']}")
+          print(
+              f"Unique vulnerability IDs: {summary['unique_vulnerability_count']} "
+              f"(CVE: {unique_cve_count}; Go advisories: {unique_go_advisory_count}); "
+              f"unique package findings: {summary['unique_package_vulnerability_finding_count']}"
+          )
+          print(f"Unique vulnerabilities by severity: {unique_severities}")
+          print(
+              f"Matches using CPE fallback: {matches_with_cpe_fallback}; "
+              f"Go-module match records: {go_module_match_count}; "
+              f"Go symbol capture: {summary['golang_symbol_capture']}"
+          )
           PY
       - name: Upload container vulnerability reports
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
