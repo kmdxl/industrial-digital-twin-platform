@@ -226,13 +226,84 @@ jobs:
           cat "$setup_body"
           test "$setup_status" = "201"
           python -c 'import json,sys; assert json.load(open(sys.argv[1]))["organization_slug"] == "ci-org"' "$setup_body"
-      - name: Export and verify offline image bundle
+      - name: Export, reload, and install from offline image bundle
+        shell: bash
         run: |
-          sh scripts/export-offline-images.sh "$RUNNER_TEMP/idtp-offline-images"
-          cd "$RUNNER_TEMP/idtp-offline-images"
-          sha256sum --check idtp-images.tar.sha256
-          tar -tf idtp-images.tar >/dev/null
-          test -s images.txt
+          set -euo pipefail
+          offline_dir="$RUNNER_TEMP/idtp-offline-images"
+          sh scripts/export-offline-images.sh "$offline_dir"
+
+          (
+            cd "$offline_dir"
+            sha256sum --check idtp-images.tar.sha256
+            tar -tf idtp-images.tar >/dev/null
+            test -s images.txt
+          )
+
+          echo "=== Stop the connected deployment and remove its persistent data ==="
+          docker compose --env-file .env down --volumes --remove-orphans
+
+          echo "=== Remove every exported image reference from the Docker daemon ==="
+          while IFS= read -r image; do
+            [ -n "$image" ] || continue
+            docker image rm --force "$image"
+          done < "$offline_dir/images.txt"
+
+          while IFS= read -r image; do
+            [ -n "$image" ] || continue
+            if docker image inspect "$image" >/dev/null 2>&1; then
+              echo "Image was not removed before offline reload: $image" >&2
+              exit 1
+            fi
+          done < "$offline_dir/images.txt"
+
+          echo "=== Load the deployment images only from the transferred archive ==="
+          docker load --input "$offline_dir/idtp-images.tar"
+
+          while IFS= read -r image; do
+            [ -n "$image" ] || continue
+            docker image inspect "$image" >/dev/null
+          done < "$offline_dir/images.txt"
+
+          echo "=== Reinstall without image pulls or Dockerfile builds ==="
+          docker compose --env-file .env up --detach --pull never --no-build
+
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl --silent --insecure --fail https://127.0.0.1:8443/health/ready >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker compose --env-file .env ps
+            docker compose --env-file .env logs --no-color proxy api db || true
+            echo "Offline image-bundle deployment did not become ready." >&2
+            exit 1
+          fi
+
+          curl --silent --show-error --insecure --fail --max-time 15 \
+            https://127.0.0.1:8443/health/ready
+          root_body="$RUNNER_TEMP/idtp-offline-root-response.txt"
+          root_status="$(curl --silent --show-error --insecure --output "$root_body" \
+            --write-out '%{http_code}' --max-time 15 https://127.0.0.1:8443/)"
+          test "$root_status" = "200"
+          grep -q 'Industrial Digital Twin Platform' "$root_body"
+
+          setup_token="$(docker compose --env-file .env exec --no-TTY api \
+            python -m app.cli issue-setup-token | tail -n 1)"
+          test -n "$setup_token"
+          setup_body="$RUNNER_TEMP/idtp-offline-setup-response.json"
+          setup_status="$(curl --silent --show-error --insecure --output "$setup_body" \
+            --write-out '%{http_code}' --max-time 30 \
+            -H 'Content-Type: application/json' \
+            -H "X-Setup-Token: $setup_token" \
+            -d '{"organization_name":"Offline CI Org","organization_slug":"offline-ci-org","admin_name":"Offline CI Admin","admin_email":"offline-admin@ci.example","password":"Offline-CI-Strong-Password-2026"}' \
+            https://127.0.0.1:8443/api/v1/setup/initial-admin)"
+          echo "Offline first-admin endpoint HTTP status: $setup_status"
+          test "$setup_status" = "201"
+          python -c 'import json,sys; assert json.load(open(sys.argv[1]))["organization_slug"] == "offline-ci-org"' "$setup_body"
       - name: Clean containers, volumes, and generated credentials
         if: always()
         run: |
