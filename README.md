@@ -8,17 +8,19 @@ M0a foundation: local identity, organization/factory isolation, administration g
 
 - Documentary baseline: v0.5, approved by the owner on 2026-11-23.
 - Technical baseline: `DEC-M0A-01`, approved by the owner on 2026-11-23.
-- M0a: **In Progress**. The latest complete CI run is **Run #80** on commit `7d6264a`; all three jobs passed, including reload and deployment from the offline image bundle and the corrected Docker mirror check. The stage has not yet been formally accepted by the owner.
+- M0a: **In Progress**. The latest complete CI run is **Run #82** on commit `dc8e548`; all three jobs passed, including offline image reload/deployment and generation of five validated SPDX SBOMs. The stage has not yet been formally accepted by the owner.
 - M0b and later phases have not been started.
 
 ### Latest CI evidence (2026-12-17)
 
-- **Run #80** on commit `7d6264a`: all three jobs passed.
+- **Run #82** on commit `dc8e548`: all three jobs passed.
 - **Python and security:** 31 tests passed with one non-blocking Starlette deprecation warning; the FastAPI patched-version guard, PyPA audit, OSV audit, and Ruff all passed. Both dependency audits reported no known vulnerabilities in the runtime Python dependencies examined.
 - **PostgreSQL integration:** PostgreSQL startup, role separation, Alembic migration as `app_migrator`, migration-context diagnostics, and PostgreSQL role/concurrency/audit integration test passed.
 - **Compose smoke:** all M0a services built and started; proxy edge publication and backend network isolation passed; HTTPS readiness, API root, and first-admin setup (HTTP 201) passed.
 - **Offline image-bundle deployment:** CI exported the five deployment images, verified the archive checksum, removed the image references from the Docker daemon, reloaded all five images from the TAR archive, then deployed with `docker compose up --pull never --no-build`. HTTPS readiness, the application root, and first-admin setup (HTTP 201) all passed after reloading.
 - The bundle was prepared on a connected GitHub-hosted runner. The installation stage did not pull images or rebuild Dockerfiles, but a separate run on the intended customer host with its network physically disconnected remains a final deployment validation item.
+- **Container SBOMs:** Syft v1.57.2 generated one SPDX JSON report per deployment image (API, Migrate, Worker, Nginx, PostgreSQL), validated each report, and uploaded them with a manifest linked to the commit and image identities. The five reports contain 628 package entries in total (not necessarily unique), 599 with license metadata. The artifact is retained for 90 days; see [Run #82](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50029822487).
+- SBOM generation inventories packages and license metadata; it is not a vulnerability scan or a legal license opinion. Image CVE scanning and the Psycopg LGPL review remain open.
 - The GitHub-hosted Docker daemon checks Google's public Docker Hub cache before falling back to Docker Hub during the connected image-preparation phase. The mirror verification script captures `docker info` before matching, avoiding a `grep -q`/`pipefail` false failure. This is CI-only: customer deployment image references and behavior remain unchanged.
 
 See [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md), [`TECH_STACK.md`](TECH_STACK.md), and [`docs/dependencies.md`](docs/dependencies.md).

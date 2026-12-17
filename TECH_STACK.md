@@ -83,10 +83,11 @@ Image tags are currently used in the repository. Pinning production images by im
 | HTTPX | 0.28.1 | HTTP-level application tests | In use |
 | Ruff | 0.14.10 | Python linting | In use |
 | pip-audit | 2.9.0 | Runtime dependency audits using PyPA and OSV feeds | In use in CI |
+| Syft | 1.57.2 | SPDX SBOM generation for all current Compose deployment images | In use in CI |
 | Git | Host-installed version | Version control | In use |
 | GitHub Actions | Hosted service | Automated validation | In use |
 
-The CI workflow is defined in `.github/workflows/ci.yml`. It covers Python compilation, application/deployment-contract tests, a FastAPI patched-version policy check, dependency audits against both the PyPA advisory database and OSV, Ruff, PostgreSQL migration and integration tests, Docker Compose smoke tests, HTTPS/API readiness, and offline image-bundle verification. The two Docker-dependent CI jobs configure the Google Artifact Registry public Docker Hub cache on the GitHub-hosted Docker daemon; this is CI-only and does not change product deployment image names or require a Google Cloud account.
+The CI workflow is defined in `.github/workflows/ci.yml`. It covers Python compilation, application/deployment-contract tests, a FastAPI patched-version policy check, dependency audits against both the PyPA advisory database and OSV, Ruff, PostgreSQL migration and integration tests, Docker Compose smoke tests, HTTPS/API readiness, offline image-bundle verification, and SPDX SBOM generation for the five deployment images. The two Docker-dependent CI jobs configure the Google Artifact Registry public Docker Hub cache on the GitHub-hosted Docker daemon; this is CI-only and does not change product deployment image names or require a Google Cloud account.
 
 ---
 
