@@ -426,6 +426,156 @@ jobs:
           path: ${{ runner.temp }}/idtp-sbom/
           if-no-files-found: error
           retention-days: 90
+      - name: Download pinned Grype
+        id: grype
+        # Anchore scan-action v7.4.3, pinned to its verified commit; Grype binary version is pinned separately.
+        uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6
+        with:
+          grype-version: v0.122.1
+      - name: Scan deployment SBOMs for known vulnerabilities
+        shell: bash
+        env:
+          GRYPE_CMD: ${{ steps.grype.outputs.cmd }}
+          GRYPE_VERSION: v0.122.1
+          GRYPE_DB_AUTO_UPDATE: "true"
+          GRYPE_CHECK_FOR_APP_UPDATE: "false"
+          IMAGE_LIST: ${{ runner.temp }}/idtp-offline-images/images.txt
+          SBOM_DIR: ${{ runner.temp }}/idtp-sbom
+          VULNERABILITY_DIR: ${{ runner.temp }}/idtp-vulnerability-reports
+          GIT_COMMIT: ${{ github.sha }}
+        run: |
+          set -Eeuo pipefail
+          test -x "$GRYPE_CMD"
+          test -s "$IMAGE_LIST"
+          test -s "$SBOM_DIR/sbom-manifest.json"
+          mkdir -p "$VULNERABILITY_DIR"
+
+          "$GRYPE_CMD" version --output json > "$VULNERABILITY_DIR/grype-version.json"
+
+          while IFS= read -r image; do
+            [ -n "$image" ] || continue
+            safe_name="$(printf '%s' "$image" | sed 's/[^A-Za-z0-9._-]/_/g')"
+            sbom_file="$SBOM_DIR/$safe_name.spdx.json"
+            report_file="$VULNERABILITY_DIR/$safe_name.grype.json"
+            test -s "$sbom_file"
+            echo "Scanning SPDX SBOM for $image"
+            "$GRYPE_CMD" --output json "sbom:$sbom_file" > "$report_file"
+            test -s "$report_file"
+          done < "$IMAGE_LIST"
+
+          "$GRYPE_CMD" db status --output json > "$VULNERABILITY_DIR/grype-db-status.json"
+
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          sbom_dir = Path(os.environ["SBOM_DIR"])
+          report_dir = Path(os.environ["VULNERABILITY_DIR"])
+          commit = os.environ["GIT_COMMIT"]
+          grype_version = os.environ["GRYPE_VERSION"]
+
+          manifest = json.loads((sbom_dir / "sbom-manifest.json").read_text(encoding="utf-8"))
+          image_records = manifest.get("images")
+          if not isinstance(image_records, list) or not image_records:
+              raise SystemExit("SBOM manifest has no image records.")
+
+          expected_images = [
+              line.strip()
+              for line in Path(os.environ["IMAGE_LIST"]).read_text(encoding="utf-8").splitlines()
+              if line.strip()
+          ]
+          manifest_images = [record.get("image_reference") for record in image_records]
+          if len(expected_images) != len(set(expected_images)) or set(expected_images) != set(manifest_images):
+              raise SystemExit("The exported image list and SBOM manifest do not match.")
+
+          severity_names = ("critical", "high", "medium", "low", "negligible", "unknown")
+          total_severities = {name: 0 for name in severity_names}
+          reports = []
+
+          for image_record in image_records:
+              image = image_record["image_reference"]
+              safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", image)
+              sbom_path = sbom_dir / image_record["sbom_file"]
+              report_path = report_dir / f"{safe_name}.grype.json"
+              if not sbom_path.is_file() or not report_path.is_file():
+                  raise SystemExit(f"Missing SBOM or Grype report for {image}.")
+              sbom_sha256 = hashlib.sha256(sbom_path.read_bytes()).hexdigest()
+              if sbom_sha256 != image_record.get("sbom_sha256"):
+                  raise SystemExit(f"SBOM checksum mismatch for {image}.")
+
+              report = json.loads(report_path.read_text(encoding="utf-8"))
+              matches = report.get("matches")
+              ignored_matches = report.get("ignoredMatches") or []
+              if not isinstance(matches, list) or not isinstance(ignored_matches, list):
+                  raise SystemExit(f"Grype report has an invalid match structure for {image}.")
+
+              severities = {name: 0 for name in severity_names}
+              for match in matches:
+                  vulnerability = match.get("vulnerability") or {}
+                  severity = str(vulnerability.get("severity") or "unknown").strip().lower()
+                  if severity not in severities:
+                      severity = "unknown"
+                  severities[severity] += 1
+                  total_severities[severity] += 1
+
+              reports.append(
+                  {
+                      "image_reference": image,
+                      "sbom_file": sbom_path.name,
+                      "sbom_sha256": sbom_sha256,
+                      "report_file": report_path.name,
+                      "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
+                      "match_count": len(matches),
+                      "matches_by_severity": severities,
+                      "ignored_match_count": len(ignored_matches),
+                  }
+              )
+
+          db_status_path = report_dir / "grype-db-status.json"
+          version_path = report_dir / "grype-version.json"
+          db_status = json.loads(db_status_path.read_text(encoding="utf-8"))
+          version_info = json.loads(version_path.read_text(encoding="utf-8"))
+
+          summary = {
+              "schema_version": 1,
+              "git_commit": commit,
+              "scanner": "Anchore Grype",
+              "scanner_version": grype_version,
+              "source_format": "SPDX JSON",
+              "scan_policy": "report-only; no vulnerability severity threshold is configured",
+              "vulnerability_database_status_file": db_status_path.name,
+              "vulnerability_database_status": db_status,
+              "scanner_version_file": version_path.name,
+              "scanner_version_info": version_info,
+              "image_count": len(reports),
+              "total_match_count": sum(record["match_count"] for record in reports),
+              "total_ignored_match_count": sum(record["ignored_match_count"] for record in reports),
+              "total_matches_by_severity": total_severities,
+              "images": reports,
+          }
+          summary_path = report_dir / "grype-summary.json"
+          summary_path.write_text(
+              json.dumps(summary, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          print(f"Validated {len(reports)} Grype JSON reports for commit {commit}.")
+          for record in reports:
+              print(
+                  f"{record['image_reference']}: {record['match_count']} matches; "
+                  f"{record['matches_by_severity']}"
+              )
+          print(f"Total package/advisory matches across image reports: {summary['total_match_count']}")
+          PY
+      - name: Upload container vulnerability reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: m0a-container-vulnerability-reports-${{ github.sha }}
+          path: ${{ runner.temp }}/idtp-vulnerability-reports/
+          if-no-files-found: error
+          retention-days: 90
       - name: Clean containers, volumes, and generated credentials
         if: always()
         run: |
