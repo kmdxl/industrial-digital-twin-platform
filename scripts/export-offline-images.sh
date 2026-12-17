@@ -4,7 +4,8 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 OUT=${1:-"$ROOT/offline-images"}
 mkdir -p "$OUT"
 cd "$ROOT"
-docker compose --env-file .env pull
+# Pull only the service consumed directly from a registry; the database and backend are built locally.
+docker compose --env-file .env pull proxy
 docker compose --env-file .env build
 docker compose --env-file .env config --images | sort -u > "$OUT/images.txt"
 # Docker save accepts multiple image references; the list is kept as an auditable manifest.
