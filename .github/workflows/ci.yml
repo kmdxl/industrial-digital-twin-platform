@@ -304,6 +304,128 @@ jobs:
           echo "Offline first-admin endpoint HTTP status: $setup_status"
           test "$setup_status" = "201"
           python -c 'import json,sys; assert json.load(open(sys.argv[1]))["organization_slug"] == "offline-ci-org"' "$setup_body"
+      - name: Download pinned Syft
+        id: syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56
+        with:
+          syft-version: v1.57.2
+      - name: Generate and validate per-image SPDX SBOMs
+        shell: bash
+        env:
+          SYFT_CMD: ${{ steps.syft.outputs.cmd }}
+          SYFT_VERSION: v1.57.2
+          IMAGE_LIST: ${{ runner.temp }}/idtp-offline-images/images.txt
+          SBOM_DIR: ${{ runner.temp }}/idtp-sbom
+          GIT_COMMIT: ${{ github.sha }}
+        run: |
+          set -Eeuo pipefail
+          test -s "$IMAGE_LIST"
+          mkdir -p "$SBOM_DIR"
+
+          while IFS= read -r image; do
+            [ -n "$image" ] || continue
+            safe_name="$(printf '%s' "$image" | sed 's/[^A-Za-z0-9._-]/_/g')"
+            sbom_file="$SBOM_DIR/$safe_name.spdx.json"
+            echo "Generating SPDX SBOM for $image"
+            "$SYFT_CMD" "$image" --scope squashed --output "spdx-json=$sbom_file"
+            test -s "$sbom_file"
+          done < "$IMAGE_LIST"
+
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          image_list = Path(os.environ["IMAGE_LIST"])
+          sbom_dir = Path(os.environ["SBOM_DIR"])
+          commit = os.environ["GIT_COMMIT"]
+          syft_version = os.environ["SYFT_VERSION"]
+
+          images = [
+              line.strip()
+              for line in image_list.read_text(encoding="utf-8").splitlines()
+              if line.strip()
+          ]
+          if not images:
+              raise SystemExit("No deployment images were provided for SBOM generation.")
+          if len(images) != len(set(images)):
+              raise SystemExit("The deployment image list contains duplicate references.")
+
+          records = []
+          for image in images:
+              safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", image)
+              sbom_path = sbom_dir / f"{safe_name}.spdx.json"
+              if not sbom_path.is_file():
+                  raise SystemExit(f"Missing SBOM for image: {image}")
+
+              document = json.loads(sbom_path.read_text(encoding="utf-8"))
+              packages = document.get("packages")
+              if not document.get("spdxVersion", "").startswith("SPDX-"):
+                  raise SystemExit(f"Invalid SPDX document version for {image}")
+              if not isinstance(packages, list) or not packages:
+                  raise SystemExit(f"SBOM contains no packages for {image}")
+
+              inspect = subprocess.run(
+                  ["docker", "image", "inspect", image],
+                  check=True,
+                  capture_output=True,
+                  text=True,
+              )
+              image_metadata = json.loads(inspect.stdout)[0]
+              license_metadata_packages = sum(
+                  1
+                  for package in packages
+                  if (
+                      package.get("licenseDeclared") not in (None, "", "NOASSERTION", "NONE")
+                      or package.get("licenseConcluded") not in (None, "", "NOASSERTION", "NONE")
+                      or package.get("licenseInfoInFiles")
+                  )
+              )
+              records.append(
+                  {
+                      "image_reference": image,
+                      "image_id": image_metadata["Id"],
+                      "repository_digests": image_metadata.get("RepoDigests") or [],
+                      "sbom_file": sbom_path.name,
+                      "sbom_sha256": hashlib.sha256(sbom_path.read_bytes()).hexdigest(),
+                      "spdx_version": document["spdxVersion"],
+                      "package_count": len(packages),
+                      "packages_with_license_metadata": license_metadata_packages,
+                  }
+              )
+
+          manifest = {
+              "schema_version": 1,
+              "git_commit": commit,
+              "sbom_tool": "Anchore Syft",
+              "sbom_tool_version": syft_version,
+              "format": "SPDX JSON",
+              "scope": "squashed final image filesystem",
+              "images": records,
+          }
+          manifest_path = sbom_dir / "sbom-manifest.json"
+          manifest_path.write_text(
+              json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          print(f"Validated {len(records)} SPDX SBOMs for commit {commit}.")
+          for record in records:
+              print(
+                  f"{record['image_reference']}: "
+                  f"{record['package_count']} packages; "
+                  f"{record['packages_with_license_metadata']} with license metadata"
+              )
+          PY
+      - name: Upload container SBOM artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: m0a-container-sboms-${{ github.sha }}
+          path: ${{ runner.temp }}/idtp-sbom/
+          if-no-files-found: error
+          retention-days: 90
       - name: Clean containers, volumes, and generated credentials
         if: always()
         run: |
