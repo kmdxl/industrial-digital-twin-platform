@@ -48,9 +48,10 @@ if [ "$ready" -ne 1 ]; then
     exit 1
 fi
 
-if ! docker info | grep --fixed-strings --quiet "https://mirror.gcr.io"; then
+docker_info="$(docker info)"
+if ! grep --fixed-strings --quiet "https://mirror.gcr.io" <<<"$docker_info"; then
     echo "Docker daemon does not report the Google Artifact Registry mirror." >&2
-    docker info
+    printf '%s\n' "$docker_info"
     exit 1
 fi
 
