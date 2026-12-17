@@ -250,3 +250,30 @@
 
 **القرار:** فحص الثغرات أصبح فعالاً ومتحققاً آلياً، لكنه لا يغلق ADR-0013. يلزم تطبيق الإصلاحات المناسبة، وفرز CPE fallback وقابلية الوصول للنتائج غير المصححة، ثم إعادة الفحص. تبقى مراجعة ترخيص Psycopg وتثبيت image digests واختبار Offline على مضيف العميل مفتوحة. يظل CI Report-only إلى أن يعتمد المالك سياسة حظر مبنية على baseline ومعالجات موثقة.
 
+
+
+### 8.11 معالجة صور Backend (2026-12-17)
+
+- أضيف `apt-get update` و`apt-get upgrade` في `deploy/backend.Dockerfile` لصورة `python:3.13.18-slim-bookworm`. بقي إصدار Python كما هو، وشملت المعالجة صور API وMigration وWorker المشتركة في Dockerfile.
+- اكتمل [Run #91](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50070793218) على commit `bb3d91a1c7fcbec81260a1bf96f86167dd52f1e0` بنتيجة Success للوظائف الثلاث، مع فحص SBOM وGrype بعد البناء.
+- بعد هذه الجولة كانت نتيجة الصور الخمس 1,314 مطابقة خام، و218 CVE IDs فريدة، و607 findings فريدة على مستوى namespace/CVE/نوع الحزمة/الاسم/الإصدار. التوزيع الفريد: 6 Critical و47 High و87 Medium و18 Low و60 Negligible.
+- لا يعني انخفاض النتائج إغلاق المراجعة؛ بقيت مراجعة PostgreSQL وNginx وبقية النتائج غير المصححة مطلوبة.
+
+### 8.12 معالجة صورة PostgreSQL (2026-12-17)
+
+- أضيف `deploy/postgres.Dockerfile` بصورة مشتقة من `postgres:18.7-bookworm`، وسمّيت صورة النشر المحلية `idtp-postgres:18.7-bookworm-security1`.
+- يستخدم Dockerfile `apt-get install --only-upgrade` للحزم المثبتة المستهدفة فقط، مع فحوص حد أدنى للإصدارات أثناء البناء:
+  - PAM: `libpam-modules` و`libpam-modules-bin` و`libpam-runtime` و`libpam0g`، كلها `1.5.2-6+deb12u3`.
+  - `login` و`passwd`: `1:4.13.1+dfsg1-0+deb12u1`.
+  - `zlib1g`: `1:1.2.13.dfsg-1+deb12u1`.
+- يتحقق البناء أيضاً من أن `postgres --version` ما زال PostgreSQL 18.7. ويستخدم Compose الصورة المشتقة دون تغيير volume الخاص ببيانات PostgreSQL.
+- عُدّل `scripts/export-offline-images.sh` لسحب صورة `proxy` الجاهزة فقط، ثم بناء الصور المحلية (Backend وPostgreSQL) قبل حفظ bundle؛ وبذلك لا يحاول سكربت التصدير سحب صورة PostgreSQL المشتقة من Registry غير موجودة.
+- في [Run #96](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50075607571)، أكملت الوظائف الثلاث Success. نجحت اختبارات العقود، وتكامل PostgreSQL، وCompose، وإعادة التثبيت من Offline bundle، وSBOM وGrype.
+- في صورة PostgreSQL انخفضت المطابقات من 569 إلى 557، وCVE IDs الفريدة من 204 إلى 199. أزيلت نتائج CVE-2025-6020 وCVE-2026-150246 وCVE-2026-85091؛ وبقيت 5 CVEs Critical داخل صورة PostgreSQL.
+- نتيجة الصور الخمس في Run #96: 1,302 مطابقة خام، 213 CVE IDs فريدة، و579 package/CVE/version findings فريدة. التوزيع الفريد حسب أعلى شدة: 6 Critical و44 High و85 Medium و18 Low و60 Negligible. بقيت CPE fallback matches عند 30، ولم تسجل نتائج ignored.
+- SBOM artifact: ID `17127800392`، الحجم 5,570,842 bytes، SHA-256 `3e80bb9f3139f19d0dcf559a79a0645e7dd7bdd52f0b4a1e506ba7b373386392`.
+- Grype reports artifact: ID `17127796374`، الحجم 511,908 bytes، SHA-256 `012af10eaa7119e5a040e1e9713ad885970ef3c0763e4de4f9074e03811674e2`. انتهاء صلاحية الحزمتين 2027-03-17.
+- يظل Grype Report-only، ولا تعني هذه المعالجة أن جميع الثغرات أُغلقت. النتائج الحرجة المتبقية في PostgreSQL مرتبطة بـ SQLite وPerl وglibc وlibxml2، ويجب استكمال مراجعة الانطباق ومسارات الاستخدام قبل أي استثناء.
+
+راجع `reviews/M0a-container-remediation-2026-12-17.md` لتفاصيل المقارنة والحدود، وراجع `reviews/M0a-container-vulnerability-review-2026-12-17.md` لخط الأساس الأصلي في Run #87.
+

@@ -2,7 +2,7 @@
 ## Industrial Digital Twin Platform
 
 **Last reviewed:** 2026-12-17  
-**Repository branch reviewed:** `fix/m0a-ruff`  
+**Repository branch reviewed:** `fix/m0a-postgres-debian-security`  
 **Scope:** Current M0a implementation and the documented target architecture.
 
 > This document distinguishes technologies that are present in the repository today from technologies that are planned, proposed, or still awaiting a decision. A technology appearing in the target architecture does not mean it has already been implemented.
@@ -41,7 +41,7 @@ The backend's supported Python range is `>=3.13,<3.14`, as declared in `backend/
 
 | Technology | Declared version | Purpose | Status |
 |---|---:|---|---|
-| PostgreSQL | 18.7-bookworm image | Primary relational database | In use |
+| PostgreSQL | 18.7; derived deployment image | Primary relational database | In use |
 | SQLite | Python/SQLAlchemy-supported local test mode | Local development and unit tests | In use for development/tests only |
 
 PostgreSQL is the production/deployment database. SQLite is not a substitute for PostgreSQL integration testing and does not validate PostgreSQL roles, locking, or migration ownership.
@@ -71,9 +71,9 @@ The current repository does **not** contain a React application, TypeScript buil
 | Docker Compose | Host-installed plugin version | Local multi-service deployment | In use |
 | Nginx | `nginx:1.30-alpine` | HTTPS proxy and frontend delivery | In use |
 | Python container | `python:3.13.18-slim-bookworm` | Backend image base | In use |
-| PostgreSQL container | `postgres:18.7-bookworm` | Database service image | In use |
+| PostgreSQL container | `idtp-postgres:18.7-bookworm-security1` (based on `postgres:18.7-bookworm`) | Database service image with targeted Debian security updates | In use |
 
-Image tags are currently used in the repository. Pinning production images by immutable digest remains a release-hardening task.
+The Compose database service builds `idtp-postgres:18.7-bookworm-security1` from `deploy/postgres.Dockerfile`, based on the official `postgres:18.7-bookworm` image. The Dockerfile upgrades only the verified Debian security packages and checks their minimum fixed versions while preserving PostgreSQL 18.7. Image tags are still used in the repository; pinning all production images by immutable digest remains a release-hardening task.
 
 ### Development, tests, and CI
 

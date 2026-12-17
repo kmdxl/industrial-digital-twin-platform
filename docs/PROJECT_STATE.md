@@ -135,17 +135,19 @@
 
 ### تحقق تنفيذي مكتمل في CI
 
-1. **PostgreSQL:** نجحت Migration واختبارات صلاحيات app_owner/app_migrator/app_runtime/app_backup/app_maintenance واختبارات التزامن والتدقيق في Run #87.
-2. **Compose:** نجح تشغيل الخدمات الخمس (أربع عمليات دائمة وmigrate one-shot)، والتحقق من readiness والاتصال الداخلي وعزل المنافذ والشبكات في Run #87.
-3. **Offline bundle:** نجح تصدير الصور الخمس والتحقق من checksum وإزالتها ثم docker load وإعادة تشغيل Compose دون pulls أو builds في Run #87. يظل اختبار مضيف العميل المفصول مادياً عن الشبكة مطلوباً.
-4. **CI والجودة:** نجحت وظائف Python/Security وPostgreSQL وCompose في Run #87؛ اجتازت 31 اختبارات Python وRuff وFastAPI security floor وتدقيق PyPA وOSV.
+1. **Backend:** أضيف تحديث حزم Debian أثناء بناء صورة Python، وأُعيد بناء صور API وMigration وWorker. نجح [Run #91](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50070793218).
+2. **PostgreSQL:** بُنيت الصورة المشتقة `idtp-postgres:18.7-bookworm-security1` من `postgres:18.7-bookworm`. تم تحديث حزم PAM وlogin/passwd وzlib إلى حدود الإصدارات المصححة، مع تحقق بناء يؤكد بقاء PostgreSQL 18.7. نجح [Run #96](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50075607571).
+3. **Python/Security وPostgreSQL integration:** اجتازت الوظائف اختبارات التطبيق والتدقيق الأمني وRuff، وتهيئة أدوار PostgreSQL وMigration واختبارات التكامل.
+4. **Compose وOffline bundle:** نجح بناء الصور وتشغيل الخدمات، والتحقق من الشبكات وHTTPS وreadiness وتهيئة أول Admin؛ ثم تصدير الصور الخمس وإزالتها وإعادة تحميلها من TAR وتشغيلها دون pulls أو builds.
+5. **SBOM وGrype:** أُعيد توليد SPDX وSyft JSON للصور الخمس، واكتمل Grype v0.122.1 على قاعدة v6.1.11 صالحة. النتائج الحالية: 1,302 مطابقة خام، و213 CVE IDs فريدة، و579 finding فريداً على مستوى الحزمة/CVE/الإصدار. التوزيع حسب أعلى شدة لكل CVE: 6 Critical و44 High و85 Medium و18 Low و60 Negligible.
 
 ### Blockers المتبقية
 
-1. فرز CVEs الناتجة من Run #87، ومعالجة الإصدارات التي لها fixes، ثم إعادة بناء الصور وإعادة الفحص. يجب تقييم نتائج CPE fallback والنتائج التي تتطلب مسارات تشغيلية خاصة قبل أي استثناء أو سياسة حظر.
-2. إكمال مراجعة تراخيص الاعتماديات الانتقالية، ومنها LGPL-3.0-only لـ Psycopg، وتوثيق قرار أثر التوزيع قبل اعتماد ADR-0013.
-3. تثبيت Docker image digests غير المتحركة لكل صورة إنتاجية، وتسجيل المرجع الثابت في مسار الإصدار.
-4. تنفيذ تجربة تثبيت على جهاز العميل المستهدف مع فصل الشبكة مادياً، مع حفظ دليل التنفيذ ونتيجة readiness.
+1. معالجة صورة Nginx/Alpine، خصوصاً نتائج BusyBox التي لها إصدارات إصلاح مسجلة، ثم إعادة الفحص.
+2. مراجعة انطباق النتائج الحرجة المتبقية في SQLite وPerl وglibc وlibxml2، ومراجعة نتائج CPE fallback؛ لا تُضاف استثناءات دون دليل.
+3. إكمال مراجعة تراخيص الاعتماديات الانتقالية، ومنها LGPL-3.0-only لـ Psycopg، وتوثيق قرار أثر التوزيع قبل اعتماد ADR-0013.
+4. تثبيت Docker image digests غير المتحركة لكل صورة إنتاجية، وتسجيل المراجع الثابتة في مسار الإصدار.
+5. تنفيذ تجربة تثبيت على جهاز العميل المستهدف مع فصل الشبكة مادياً، وحفظ دليل التنفيذ ونتيجة readiness.
 
 ### Important
 
@@ -161,9 +163,7 @@
 
 ## 9. الخطوة التالية المحددة
 
-معالجة CVEs التي لها إصدارات تصحيح متاحة في صور Debian/Alpine، مع إعطاء الأولوية لـ Critical ثم High، ثم إعادة بناء الصور وتشغيل Grype على SBOMs الجديدة. تُراجع نتائج CPE fallback ومسارات الوصول إلى SQLite/Perl/libxml2/glibc قبل أي قبول أو استثناء. تبقى M0a In Progress حتى إتمام مراجعة التراخيص وتثبيت image digests وتجربة Offline على مضيف العميل ومراجعة المالك للأدلة.
-
-
+المرحلة التالية هي معالجة صورة Nginx/Alpine بصورة مستقلة، مع تحديث حزم BusyBox التي لها إصلاحات موثقة، والتحقق من انطباق CVE-2026-4738 على zlib في هذه الصورة قبل تقرير القابلية. بعد ذلك تُراجع CVEs الحرجة التي لا يظهر لها إصلاح في Bookworm ونتائج CPE fallback. تبقى M0a In Progress حتى مراجعة التراخيص، وتثبيت image digests، وتجربة Offline على مضيف العميل، ومراجعة المالك للأدلة.
 
 ## 10. سجل تقدم التنفيذ (لقطة تاريخية حتى 2026-11-24)
 
@@ -196,3 +196,16 @@
 ## 12. آخر تحديث مستقل تاريخي (2026-11-24)
 
 التقرير المرجعي الحالي: `reviews/M0a-independent-engineering-review-2026-11-24.md`، ويحل محل أي افتراض بأن فحص 2026-11-23 يكفي لإغلاق الموانع. الحالة لا تزال `M0a = In Progress` ولم يصدر قبول من المالك.
+
+
+## 13. آخر تحديث أمني وتنفيذي (2026-12-17)
+
+- الفرع الحالي: `fix/m0a-postgres-debian-security`.
+- معالجة Backend موثقة في commit `bb3d91a`، ومعالجة PostgreSQL واختباراتها موثقة في commit `24ad471`.
+- [Run #96](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50075607571) اكتمل Success في الوظائف الثلاث: `python-quality-security` و`postgres-integration` و`compose-smoke`.
+- أُزيلت من نتيجة صورة PostgreSQL ثلاث CVEs بدرجة High بعد تحديث PAM وshadow-utils وzlib: CVE-2025-6020 وCVE-2026-150246 وCVE-2026-85091. بقي إصدار الخادم PostgreSQL 18.7 دون تغيير.
+- مقارنة Run #87 بخط الأساس الحالي: انخفضت المطابقات الخام من 1,473 إلى 1,302، وCVE IDs الفريدة من 227 إلى 213، وpackage/CVE/version findings من 718 إلى 579. بقيت 6 CVEs Critical؛ ولا يعني نجاح CI خلو الصور من الثغرات.
+- لا توجد ignore rules أو عتبة severity حاظرة؛ السياسة Report-only. ما زالت 30 مطابقة CPE fallback بحاجة إلى مراجعة.
+- تقرير الجولة: `reviews/M0a-container-remediation-2026-12-17.md`. نتائج الفرز الأولية محفوظة في `reviews/M0a-container-vulnerability-review-2026-12-17.md`.
+- M0a ما زالت `In Progress` وADR-0013 ما زال `Proposed`. لا يبدأ M0b.
+

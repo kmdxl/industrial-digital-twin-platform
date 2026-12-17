@@ -8,22 +8,21 @@ M0a foundation: local identity, organization/factory isolation, administration g
 
 - Documentary baseline: v0.5, approved by the owner on 2026-11-23.
 - Technical baseline: DEC-M0A-01, approved by the owner on 2026-11-23.
-- M0a: **In Progress**. Latest complete CI revalidation: [Run #88](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50051982104), all three jobs passed. It repeated PostgreSQL/Compose validation, offline image reload/install, SPDX and native Syft JSON SBOM generation, and Grype scanning. Vulnerability counts remained identical to the Run #87 baseline. The stage has not been formally accepted by the owner.
+- M0a: **In Progress**. Latest complete CI validation: [Run #96](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50075607571) on commit `24ad471`; all three jobs passed. Backend and PostgreSQL security-remediation stages are verified, but unresolved CVEs, license review, immutable image digests, and a customer-host offline installation remain open. The stage has not been formally accepted by the owner.
 - M0b and later phases have not been started.
 
 ### Latest CI evidence (2026-12-17)
 
-- **Run #88** on commit de52e7c: Python/Security, PostgreSQL integration, and Compose smoke all **Success**; it reproduced the Run #87 vulnerability baseline.
-- **Python and security:** 31 tests passed with one non-blocking Starlette TestClient deprecation warning. The FastAPI patched-version guard, PyPA audit, OSV audit, and Ruff passed. Both dependency audits reported no known vulnerabilities in the runtime Python dependencies examined.
-- **PostgreSQL integration:** role separation, Alembic migration as app_migrator, migration-context diagnostics, and role/concurrency/audit integration test passed.
-- **Compose and offline install:** all services built and started; proxy publication and backend isolation passed; HTTPS readiness, homepage HTTP 200, and first-admin setup HTTP 201 passed. CI then exported the five images, removed them from the Docker daemon, reloaded them from TAR, and reinstalled with --pull never --no-build; readiness and first-admin setup passed after reload.
-- **SBOMs:** Syft v1.57.2 generated one SPDX JSON plus one native Syft JSON document for each deployment image, covering the final squashed filesystems. The SPDX reports contain 628 package entries in total (not necessarily unique), 599 with license metadata. Native Syft JSON preserves additional metadata; Go symbol capture found 2,884 symbols across four Go binaries in the PostgreSQL image.
-- **Container vulnerabilities:** Grype v0.122.1 scanned the five native Syft JSON reports using a valid v6.1.11 database. Results: 1,473 raw matches, 227 unique CVE IDs, and 718 unique package/CVE/version findings. The unique CVE severity distribution is 6 Critical, 50 High, 91 Medium, 20 Low, and 60 Negligible. This is a report-only baseline, not a clean-image assertion; 30 matches use CPE fallback and require manual review.
-- The initial SPDX-only scan reported 66 Go advisories because SPDX did not preserve Syft's Go symbol metadata. The native Syft JSON scan captured 2,884 symbols and reported zero Go-module matches; this improves matching precision but does not remediate operating-system CVEs.
-- **Artifacts:** SBOM artifact ID 17115910073 (SHA-256 b1882e2820dc5fad1a46aeae77e11043be7396edeb790d3531f8af21feb8baa9) and vulnerability reports artifact ID 17115985286 (SHA-256 1c3e01d943c715d645166c7ea1db41350ec65f361c1a678898d5784958785651). Both expire 2027-03-17.
-- **Remaining:** triage and rebuild for fixable CVEs, applicability review for unresolved findings/CPE matches, LGPL-3.0-only license review for Psycopg, immutable image digest pinning, and an installation test on the intended customer host with its network physically disconnected. M0a remains In Progress and ADR-0013 remains Proposed.
+- **Run #96** on commit `24ad471204c22f632877694bd8f0255d47553956`: Python/Security, PostgreSQL integration, and Compose smoke all **Success**.
+- **Python and security:** compilation, application/deployment-contract tests, FastAPI security floor, PyPA audit, OSV audit, and Ruff passed.
+- **PostgreSQL integration:** service startup, role initialization, Alembic migration as `app_migrator`, migration-context diagnostics, and role/concurrency/audit integration tests passed.
+- **Compose and offline install:** the derived PostgreSQL image and other services built and started; network isolation, HTTPS readiness, homepage HTTP 200, and first-admin setup HTTP 201 passed. CI exported the five images, removed them, reloaded them from TAR, and reinstalled with `--pull never --no-build`; readiness and setup passed after reload.
+- **PostgreSQL remediation:** `idtp-postgres:18.7-bookworm-security1` is built from `postgres:18.7-bookworm`. PAM, login/passwd, and zlib were upgraded to fixed Bookworm versions. Build-time guards confirmed the minimum package versions and preserved PostgreSQL 18.7.
+- **Container vulnerabilities:** Grype v0.122.1 scanned the five native Syft JSON reports using a valid v6.1.11 database. Results: 1,302 raw matches, 213 unique CVE IDs, and 579 unique package/CVE/version findings. The unique CVE severity distribution is 6 Critical, 44 High, 85 Medium, 18 Low, and 60 Negligible. Three targeted High CVEs no longer appear in the PostgreSQL image: CVE-2025-6020, CVE-2026-150246, and CVE-2026-85091. This remains a report-only scan, not a clean-image assertion; 30 matches use CPE fallback and require manual review.
+- **Artifacts:** SBOM artifact ID 17127800392 (SHA-256 3e80bb9f3139f19d0dcf559a79a0645e7dd7bdd52f0b4a1e506ba7b373386392) and vulnerability reports artifact ID 17127796374 (SHA-256 012af10eaa7119e5a040e1e9713ad885970ef3c0763e4de4f9074e03811674e2). Both expire 2027-03-17.
+- **Remaining:** Nginx/Alpine security remediation, applicability review for remaining Critical findings and CPE matches, LGPL-3.0-only license review for Psycopg, immutable image digest pinning, and an installation test on the intended customer host with its network physically disconnected. M0a remains In Progress and ADR-0013 remains Proposed.
 
-See docs/PROJECT_STATE.md, TECH_STACK.md, docs/dependencies.md, and reviews/M0a-container-vulnerability-review-2026-12-17.md.
+See docs/PROJECT_STATE.md, TECH_STACK.md, docs/dependencies.md, reviews/M0a-container-vulnerability-review-2026-12-17.md, and reviews/M0a-container-remediation-2026-12-17.md.
 
 
 ## Local development (SQLite)

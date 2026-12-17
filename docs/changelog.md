@@ -1,3 +1,19 @@
+## تحديث 2026-12-17 (ز): معالجة Backend وPostgreSQL وإعادة فحص الصور
+
+- عولجت حزم Debian في صورة Backend عبر تحديث حزم Bookworm أثناء البناء؛ نجح [Run #91](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50070793218).
+- أضيفت صورة مشتقة `idtp-postgres:18.7-bookworm-security1` من `postgres:18.7-bookworm`، مع تحديث PAM وlogin/passwd وzlib فقط إلى حدود الإصدارات المصححة والتحقق من بقاء PostgreSQL 18.7. لم تُمس بيانات volume.
+- عُدّل سكربت Offline export لسحب Nginx فقط من Registry وبناء صور Backend وPostgreSQL محلياً قبل التصدير.
+- أضيفت اختبارات عقود لتثبيت اسم الصورة المشتقة وحدود الإصدارات وحماية مسار التصدير دون اتصال.
+- **Run #96** على commit `24ad471` اكتمل Success في الوظائف الثلاث. نجح بناء وتشغيل Compose، وفحص الشبكات وHTTPS وتهيئة Admin، وإعادة التثبيت من Offline bundle، وتوليد SBOM وGrype.
+- انخفضت نتائج الصور الخمس من 1,314 مطابقة خام و218 CVE IDs و607 package findings في Run #91 إلى 1,302 مطابقة خام و213 CVE IDs و579 package findings في Run #96.
+- اختفت من صورة PostgreSQL CVE-2025-6020 وCVE-2026-150246 وCVE-2026-85091 بعد تحديث PAM وshadow-utils وzlib.
+- بقيت 6 CVEs Critical على مستوى الصور الخمس؛ ما زال الفحص Report-only، ولم تُضف أي ignore rules.
+- **الحالة:** M0a In Progress؛ ADR-0013 Proposed. ما زالت معالجة Nginx ومراجعة الانطباق والتراخيص وتثبيت image digests وتجربة مضيف العميل Offline مفتوحة.
+
+التقرير: `reviews/M0a-container-remediation-2026-12-17.md`. الدليل: [Run #96](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50075607571).
+
+---
+
 ## تحديث 2026-12-17 (و): إعادة تحقق CI بعد توثيق خط الأساس الأمني
 
 - اكتمل [Run #88](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50051982104) على commit de52e7c76dab20c97b29a590bf689a7ac1d03bf3 بنتيجة Success لجميع الوظائف الثلاث.
