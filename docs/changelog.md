@@ -1,3 +1,17 @@
+## تحديث 2026-12-17 (ب): إصلاح فحص مرآة Docker وتأكيد CI
+
+**المشكلة:** Run #79 أخفق في خطوة إعداد مرآة Docker رغم أن `docker info` أظهر المرآة بشكل صحيح. كان السبب فحص `grep -q` داخل pipeline مع `pipefail`، ما سمح بحدوث `SIGPIPE` ونتيجة سلبية زائفة.
+
+**التغيير:** عدّل `scripts/configure-ci-docker-mirror.sh` لالتقاط مخرجات `docker info` في متغير، ثم فحص النص المخزن. لم يتغير إعداد المنتج أو أسماء الصور أو بيئة تشغيل العميل.
+
+**التحقق:** Run #80 على commit `7d6264a` اكتمل **Success** بكل الوظائف الثلاث: Python/Security وPostgreSQL وCompose. في Compose نجحت دورة تصدير الصور الخمس وإزالة مراجعها وإعادة تحميلها من TAR ثم تشغيل الخدمات باستخدام `--pull never --no-build`؛ وصلت الخدمة إلى `{"status":"ready"}` ونجحت تهيئة Admin برمز HTTP 201.
+
+**الحالة:** بقيت M0a `In Progress`. لم يتغير وضع SBOM أو فحص الصور أو تراخيص Psycopg أو تثبيت image digests؛ تظل بنوداً مفتوحة.
+
+رابط الدليل: [GitHub Actions Run #80](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50027433206)
+
+---
+
 ## تحديث 2026-12-17: اختبار دورة تثبيت حزمة الصور Offline
 
 **النطاق:** توسيع CI للتحقق من تحميل حزمة صور Docker ونشر المنصة منها دون الاعتماد على registry أو إعادة بناء الصور أثناء التثبيت. لا تغيير في معمارية Modular Monolith أو صورة الخدمات أو قاعدة البيانات أو متطلبات اتصال المنتج.
