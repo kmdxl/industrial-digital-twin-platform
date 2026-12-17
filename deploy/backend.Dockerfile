@@ -7,7 +7,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 COPY backend/requirements.txt /app/requirements.txt
-RUN python -m pip install --no-cache-dir --requirement /app/requirements.txt \
+RUN apt-get update \
+    && apt-get upgrade --yes --no-install-recommends \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip install --no-cache-dir --requirement /app/requirements.txt \
     && groupadd --system --gid 10001 idtp \
     && useradd --system --uid 10001 --gid idtp --home-dir /nonexistent --shell /usr/sbin/nologin idtp
 
