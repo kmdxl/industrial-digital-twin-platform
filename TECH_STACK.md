@@ -2,7 +2,7 @@
 ## Industrial Digital Twin Platform
 
 **Last reviewed:** 2026-12-17  
-**Repository branch reviewed:** `fix/m0a-postgres-debian-security`  
+**Repository branch reviewed:** `fix/m0a-nginx-alpine-security`  
 **Scope:** Current M0a implementation and the documented target architecture.
 
 > This document distinguishes technologies that are present in the repository today from technologies that are planned, proposed, or still awaiting a decision. A technology appearing in the target architecture does not mean it has already been implemented.
@@ -69,11 +69,11 @@ The current repository does **not** contain a React application, TypeScript buil
 |---|---|---|---|
 | Docker Engine | Host-installed version | Container runtime | In use |
 | Docker Compose | Host-installed plugin version | Local multi-service deployment | In use |
-| Nginx | `nginx:1.30-alpine` | HTTPS proxy and frontend delivery | In use |
+| Nginx | `idtp-nginx:1.30-alpine-security1` (based on `nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce`) | HTTPS proxy and frontend delivery | In use; Run #99 verified |
 | Python container | `python:3.13.18-slim-bookworm` | Backend image base | In use |
 | PostgreSQL container | `idtp-postgres:18.7-bookworm-security1` (based on `postgres:18.7-bookworm`) | Database service image with targeted Debian security updates | In use |
 
-The Compose database service builds `idtp-postgres:18.7-bookworm-security1` from `deploy/postgres.Dockerfile`, based on the official `postgres:18.7-bookworm` image. The Dockerfile upgrades only the verified Debian security packages and checks their minimum fixed versions while preserving PostgreSQL 18.7. Image tags are still used in the repository; pinning all production images by immutable digest remains a release-hardening task.
+The Compose database service builds `idtp-postgres:18.7-bookworm-security1` from `deploy/postgres.Dockerfile`, based on the official `postgres:18.7-bookworm` image. The Dockerfile upgrades only the verified Debian security packages and checks their minimum fixed versions while preserving PostgreSQL 18.7. The proxy service builds `idtp-nginx:1.30-alpine-security1` from `deploy/nginx.Dockerfile`, based on the multi-platform index digest `nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce`. Run #99 verified Nginx 1.30.9-r1 on Alpine 3.24.4-r0, BusyBox/busybox-binsh 1.37.0-r35, and zlib 1.4-r0. The upstream Nginx base is digest-pinned; the derived local Compose image tag is not itself a registry digest. Pinning the remaining production image references by immutable digest remains a release-hardening task.
 
 ### Development, tests, and CI
 

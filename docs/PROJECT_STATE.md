@@ -9,21 +9,19 @@
 
 ## 0. آخر تحقق تنفيذي (2026-12-17)
 
-- **آخر إعادة تحقق كاملة:** [Run #88](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50051982104) على commit de52e7c76dab20c97b29a590bf689a7ac1d03bf3، اكتمل Success لجميع الوظائف الثلاث: python-quality-security وpostgres-integration وcompose-smoke. هذا التشغيل أعاد نتائج خط الأساس الأمني نفسها المسجلة في Run #87 بعد تحديث الوثائق.
-- **Python/Security:** 31 passed, 1 warning. نجح compileall وفحص الحد الأمني لـ FastAPI 0.168.1 وRuff وتدقيقا pip-audit عبر PyPA وOSV؛ لم يجد التدقيقان ثغرات معروفة في اعتماديات Python التشغيلية. التحذير الوحيد غير حاجب من تكامل Starlette TestClient مع HTTPX.
-- **PostgreSQL:** نجحت تهيئة الأدوار الخمسة، وMigration بصفة app_migrator، وتشخيص سياق الدور والمخطط، واختبار التكامل الخاص بالأدوار والتزامن والتدقيق.
-- **Compose والتشغيل:** نجح بناء الصور وتشغيل الخدمات، وعزل الشبكات ونشر HTTPS، وفحوص readiness والصفحة الرئيسية وتهيئة أول Admin (HTTP 201).
-- **تثبيت Offline في CI:** صُدّرت الصور الخمس، وتحقق SHA-256، وأزيلت مراجع الصور من Docker daemon ثم أُعيد تحميلها من TAR، وأعيد تشغيل Compose باستخدام --pull never --no-build. نجحت readiness والصفحة الرئيسية وتهيئة Admin (HTTP 201) بعد إعادة التحميل. تم إعداد الحزمة على runner متصل؛ لا يزال اختبار جهاز العميل المستهدف مع فصل الشبكة مادياً مطلوباً.
-- **SBOM الصور:** أنشأ Syft v1.57.2 لكل صورة مخرجين: SPDX JSON للجرد والترخيص، وSyft JSON الأصلي لاستخدام بيانات Syft الموسعة أثناء فحص الثغرات. يغطيان الصور الخمس ضمن نطاق squashed. بلغ مجموع SPDX 628 إدخال حزمة (ليس بالضرورة مكونات فريدة)، منها 599 مع بيانات ترخيص. التقط Syft أربعة ملفات Go ثنائية و2,884 رمزاً داخل صورة PostgreSQL.
-- **فحص الحاويات:** فحص Grype v0.122.1 ملفات Syft JSON الأصلية للصور الخمس في Run #87، باستخدام قاعدة بيانات v6.1.11 الصالحة المبنية في 2026-12-17T06:19:49Z. سجّل الفحص 1,473 مطابقة خام عبر الصور، و227 CVE فريدة، و718 تركيبة فريدة من CVE والحزمة والإصدار. حسب أعلى شدة فريدة: 6 Critical و50 High و91 Medium و20 Low و60 Negligible. يوجد 30 سجل مطابقة باستخدام CPE fallback، ولم تُهمل أي مطابقة.
-- **تصحيح دقة Go:** النسخة الأولى من الفحص على SPDX فقط سجلت 66 Go advisories، لأن صيغة SPDX لا تنقل بيانات الرموز الخاصة بـ Syft. حُوّل مدخل Grype إلى Syft JSON الأصلي مع التقاط الرموز؛ اختفت مطابقة Go الـ66 والتحذير المرتبط بغياب الرموز. هذا تصحيح لطريقة المطابقة وليس معالجة للثغرات في الحزم.
-- **أهم ما بقي أمنياً:** ستة CVEs فريدة مصنفة Critical في قاعدة Grype؛ واحد منها له إصدار Alpine مصحح مسجل، والبقية تحتاج مراجعة قابلية الوصول أو انتظار إصلاح Bookworm/تقييمها. إضافة إلى ذلك، توجد 9 CVEs فريدة بدرجة High و12 Medium و4 Low و1 Negligible لها إصدارات إصلاح مسجلة. لم تُطبّق هذه الترقيات على الصور بعد. التفاصيل وسياق كل CVE في reviews/M0a-container-vulnerability-review-2026-12-17.md.
-- **سياسة الفحص:** لا تزال Report-only؛ لا توجد عتبة شدة تُفشل CI عند ظهور CVE. يبقى فشل تنزيل الأداة أو قاعدة البيانات أو التحقق من تقاريرها فشلاً تقنياً في CI. لا توجد استثناءات أو ignore rules عامة.
-- **Artifacts Run #87 baseline:** SBOM رقم 17115910073؛ وتقارير الثغرات رقم 17115985286.\n- **Artifacts إعادة التحقق Run #88:** SBOM رقم 17115954087 (5,540,393 bytes، SHA-256 6c1ae3a446856d96e901fce0bc7eb21fee0687e129a6e547c742b8088892f58a)؛ وتقارير الثغرات رقم 17115713185 (556,466 bytes، SHA-256 b450a5063ea4708d61a9990fdc3028d9b3303e508c5bfd652f3429ad1b9733eb). تنتهي صلاحية الحزمتين في 2027-03-17. أعاد Run #88 الأعداد نفسها دون أي Go-module matches.
-- **حدود الاستنتاج:** نتائج Grype هي مطابقة لحزم SBOM مع قاعدة بيانات محددة زمنياً؛ لا تثبت قابلية استغلال كل نتيجة، ولا تقيّم الوصول إلى الوظيفة المصابة وقت التشغيل. كما أن SBOM لا يشمل أدوات البناء غير الموجودة في نظام الملفات النهائي، ولا يمثل حكماً قانونياً على التراخيص.
-- **ADR-0013** يبقى Proposed: يلزم فرز CVEs ومعالجة ما له إصلاح وإعادة فحص الصور، ومراجعة LGPL-3.0-only الخاصة بـ Psycopg، وتثبيت image digests إنتاجية، وتجربة Offline على مضيف العميل المستهدف.
+- **آخر تحقق كامل:** [Run #99](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50104766374) على commit `bf0aa013f8d64d99a682c40c4aae6c5f169c02ba`، وانتهى Success للوظائف الثلاث: `python-quality-security` و`postgres-integration` و`compose-smoke`.
+- **Python/Security:** نجح compileall، واختبار التطبيق وعقود النشر، وفحص حد FastAPI الأمني، وتدقيق PyPA، وتدقيق OSV، وRuff.
+- **PostgreSQL:** نجحت تهيئة الأدوار، وAlembic migration بصفة `app_migrator`، وتشخيص سياق الدور والمخطط، واختبارات الأدوار والتزامن والتدقيق.
+- **Compose والتشغيل:** نجح بناء الصور وتشغيل الخدمات، وعزل الشبكات، وHTTPS readiness، والصفحة الرئيسية HTTP 200، وتهيئة أول Admin (HTTP 201).
+- **تثبيت Offline في CI:** صُدّرت الصور الخمس، وأزيلت مراجعها من Docker daemon، وأعيد تحميلها من TAR، ثم أعيد تشغيل Compose باستخدام `--pull never --no-build`. نجحت readiness وعمليات الفحص بعد إعادة التحميل. هذا تحقق على GitHub-hosted runner؛ لا يزال اختبار مضيف العميل المفصول مادياً عن الشبكة مطلوباً.
+- **SBOM الصور:** أنشأ Syft v1.57.2 مخرجات SPDX وSyft JSON الأصلية للصور الخمس. في صورة Nginx المشتقة سُجل Nginx `1.30.9-r1` وAlpine `3.24.4-r0` وBusyBox و`busybox-binsh` `1.37.0-r35` وzlib `1.4-r0`. وظهر `ssl_client` أيضاً بإصدار `1.37.0-r35` بعد حل التبعيات.
+- **فحص الحاويات:** فحص Grype v0.122.1 قاعدة v6.1.11 الصالحة (مبنية في 2026-12-17T06:19:49Z) سجّل 1,292 مطابقة خام، و209 CVE IDs فريدة، و569 finding فريداً على مستوى CVE والحزمة والإصدار. التوزيع الفريد بحسب أعلى شدة: 5 Critical و41 High و85 Medium و18 Low و60 Negligible. توجد 30 مطابقة CPE fallback (57 ملاحظة cpe-match)، ولم تُهمل أي مطابقة.
+- **نتيجة Nginx:** انخفضت الصورة المشتقة من 13 مطابقة خام و5 CVEs في Run #97 إلى 3 مطابقة خام وCVE واحدة في Run #99. اختفت CVE-2026-4738 (Critical) وCVE-2026-140044 وCVE-2026-38753 وCVE-2026-38754 (High). بقيت CVE-2025-60876 بدرجة Medium في ثلاث حزم مترابطة: `busybox` و`busybox-binsh` و`ssl_client`، ولا تسجل قاعدة Grype إصداراً مصححاً لها. لم تُضف ignore rules ولم يُدّع إصلاحها.
+- **النتائج الحرجة المتبقية في مجموعة الصور:** خمس CVEs Critical فريدة. يسجل تقرير PostgreSQL الخمس، كما تظهر أربع منها أيضاً في صور Backend الثلاث بسبب اشتراكها في قاعدة النظام؛ أما CVE-2026-6653 فتظهر في PostgreSQL فقط ضمن تقارير Run #99. تبقى مراجعة الانطباق ومسارات الاستخدام مطلوبة؛ لا يثبت Grype بمفرده الوصول التشغيلي أو قابلية الاستغلال.
+- **سياسة الفحص:** Report-only؛ لا توجد عتبة شدة تُفشل CI عند ظهور CVE. لم تُضف قواعد تجاهل. تبقى CPE fallback بحاجة إلى مراجعة.
+- **Artifacts Run #99:** SBOM ID `17138314084`، الحجم 5,571,917 bytes، SHA-256 `0fb9368c0b7c3173c6bba9c8fef58e1cffd3a3069c2b4341ea8090e22778487e`. تقارير Grype ID `17141650282`، الحجم 511,354 bytes، SHA-256 `b619d3db325eac0f3c6ea8769b07f46a245def8ee011550280a4af413fd06194`.
+- **ADR-0013** يبقى Proposed: ما زالت مراجعة CVE-2025-60876 ونتائج Critical وCPE fallback، وترخيص Psycopg `LGPL-3.0-only`، وتثبيت image digests لبقية صور النشر، وتجربة Offline على مضيف العميل مطلوبة.
 - **حالة M0a تبقى In Progress**؛ نجاح CI لا يعادل قبول المرحلة من المالك. لا يبدأ M0b قبل استكمال معايير القبول ومراجعة المالك للأدلة.
-
 
 
 ## 1. رؤية المنتج الحالية
@@ -198,9 +196,9 @@
 التقرير المرجعي الحالي: `reviews/M0a-independent-engineering-review-2026-11-24.md`، ويحل محل أي افتراض بأن فحص 2026-11-23 يكفي لإغلاق الموانع. الحالة لا تزال `M0a = In Progress` ولم يصدر قبول من المالك.
 
 
-## 13. آخر تحديث أمني وتنفيذي (2026-12-17)
+## 13. تحديث أمني سابق: Backend وPostgreSQL (Run #96)
 
-- الفرع الحالي: `fix/m0a-postgres-debian-security`.
+- الفرع الذي نُفذت عليه هذه الجولة: `fix/m0a-postgres-debian-security`.
 - معالجة Backend موثقة في commit `bb3d91a`، ومعالجة PostgreSQL واختباراتها موثقة في commit `24ad471`.
 - [Run #96](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50075607571) اكتمل Success في الوظائف الثلاث: `python-quality-security` و`postgres-integration` و`compose-smoke`.
 - أُزيلت من نتيجة صورة PostgreSQL ثلاث CVEs بدرجة High بعد تحديث PAM وshadow-utils وzlib: CVE-2025-6020 وCVE-2026-150246 وCVE-2026-85091. بقي إصدار الخادم PostgreSQL 18.7 دون تغيير.
@@ -208,4 +206,18 @@
 - لا توجد ignore rules أو عتبة severity حاظرة؛ السياسة Report-only. ما زالت 30 مطابقة CPE fallback بحاجة إلى مراجعة.
 - تقرير الجولة: `reviews/M0a-container-remediation-2026-12-17.md`. نتائج الفرز الأولية محفوظة في `reviews/M0a-container-vulnerability-review-2026-12-17.md`.
 - M0a ما زالت `In Progress` وADR-0013 ما زال `Proposed`. لا يبدأ M0b.
+
+## 14. آخر تحديث أمني وتنفيذي: Nginx/Alpine (Run #99)
+
+- الفرع الحالي: `fix/m0a-nginx-alpine-security`.
+- أضيف `deploy/nginx.Dockerfile` لصورة النشر المحلية `idtp-nginx:1.30-alpine-security1`، مع تثبيت صورة الأساس متعددة المعماريات بالـdigest `sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce`.
+- حدّث Compose خدمة `proxy` فقط، وحافظ على منافذ HTTPS، وmounts، والاعتماد على جاهزية API، وقيود read-only وtmpfs وno-new-privileges والشبكتين.
+- حدّث سكربت التصدير لسحب صورة Nginx الأساسية المثبتة بالـdigest، ثم بناء الصور المحلية والتحقق من وجود صورة Nginx المشتقة في manifest قبل `docker save`.
+- **Run #99** على commit `bf0aa013f8d64d99a682c40c4aae6c5f169c02ba` اكتمل Success في الوظائف الثلاث، بما فيها بناء جميع الصور، وفحص الشبكات وHTTPS، وتهيئة Admin، وإعادة التثبيت من Offline bundle باستخدام `--pull never --no-build`، وتوليد SBOM وفحص Grype.
+- أظهر SBOM الفعلي: Nginx `1.30.9-r1`، Alpine `3.24.4-r0`، BusyBox و`busybox-binsh` `1.37.0-r35`، zlib `1.4-r0`، و`ssl_client` `1.37.0-r35`.
+- انخفض تقرير Nginx من 13 raw matches و5 CVEs في Run #97 إلى 3 raw matches وCVE واحدة في Run #99. لم تعد CVE-2026-4738 وCVE-2026-140044 وCVE-2026-38753 وCVE-2026-38754 تظهر في الصورة. بقيت CVE-2025-60876 (Medium) عبر الحزم الثلاث `busybox` و`busybox-binsh` و`ssl_client` دون fixed version مسجل.
+- على مستوى الصور الخمس: 1,292 raw matches، و209 CVE IDs فريدة، و569 package/CVE/version findings؛ 5 Critical و41 High و85 Medium و18 Low و60 Negligible. بقيت 30 CPE fallback observations و0 ignored matches. Grype ما زال Report-only.
+- Artifact SBOM: `17138314084`; Artifact Grype reports: `17141650282`. التقرير التفصيلي: `reviews/M0a-container-remediation-2026-12-17-run99.md`.
+- تبقى مراجعة CVE-2025-60876، و5 Critical المتبقية في PostgreSQL، و30 CPE fallback، وترخيص Psycopg، وتثبيت digests لبقية صور النشر، واختبار Offline على مضيف العميل.
+- M0a لا تزال `In Progress` وADR-0013 لا يزال `Proposed`. لا يوجد قبول نهائي ولا بدء لـ M0b.
 

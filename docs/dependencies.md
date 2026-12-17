@@ -2,7 +2,7 @@
 
 **تاريخ آخر مراجعة:** 2026-12-17  
 **النطاق:** أساس M0a فقط  
-**الحالة:** جرد محدث وفق ملفات المتطلبات وصور النشر. في Run #87 (2026-12-17) نجح CI في إنشاء SPDX وSyft JSON لكل صورة، وفحص Syft JSON الأصلي بواسطة Grype v0.122.1. سجل الفحص 227 CVE فريدة و718 finding فريداً على مستوى CVE والحزمة والإصدار. نتائج الفحص محفوظة في Artifact ID 17115985286؛ لا تزال معالجة CVEs ومراجعة التراخيص وتثبيت image digests مفتوحة، لذلك يبقى ADR-0013 Proposed.
+**الحالة:** جرد محدث وفق ملفات المتطلبات وصور النشر. آخر تحقق أمني كامل هو Run #99 بتاريخ 2026-12-17: أنشأ CI مخرجات SPDX وSyft JSON للصور الخمس وفحصها بواسطة Grype v0.122.1 وقاعدة v6.1.11 الصالحة. سجل الفحص 1,292 مطابقة خام و209 CVE IDs فريدة و569 finding فريداً على مستوى CVE والحزمة والإصدار؛ 5 Critical و41 High و85 Medium و18 Low و60 Negligible. أُنجز تحديث Nginx/Alpine، لكن CVE-2025-60876 ونتائج Critical وCPE fallback ومراجعة التراخيص وتثبيت digests لبقية الصور لا تزال مفتوحة؛ لذلك يبقى ADR-0013 Proposed.
 
 ## 1. قواعد القراءة
 
@@ -33,15 +33,15 @@
 | Ruff | 0.14.10 | لم يُتحقق في هذه البيئة | فحص lint اجتاز في Run #76 |
 | pip-audit | 2.9.0 | Apache-2.0؛ يعيد استخدام أمثلة مرخصة بـ ISC | شُغّل في Run #71 عبر PyPA وOSV؛ كلا التدقيقين أبلغ عن عدم وجود ثغرات معروفة في الاعتماديات المفحوصة |
 
-## 4. صور الحاويات
+## 4. صور الحاويات (الحالة المتحققة في Run #99)
 
-| الصورة | المرجع في ملفات النشر | نتيجة التحقق الخارجي | ما لم يُتحقق منه |
+| الصورة | المرجع في ملفات النشر | نتيجة التحقق في CI | ما لم يُتحقق منه |
 |---|---|---|---|
-| Python | `python:3.13.18-slim-bookworm` | وسم ظاهر في Docker Hub الرسمي بتاريخ 2026-11-23 | لم تُسحب الصورة ولم يُبنَ Dockerfile محلياً |
-| PostgreSQL | `postgres:18.7-bookworm` | وسم ظاهر في Docker Hub الرسمي بتاريخ 2026-11-23 | لم تُسحب الصورة ولم تُختبر تهيئة الأدوار والمهاجرات داخلها |
-| Nginx | `nginx:1.30-alpine` | وسم ظاهر في Docker Hub الرسمي بتاريخ 2026-11-23؛ تم تجنب وسم `1.30.8-alpine` الذي لم يتوفر له إثبات موثوق في الفحص | لم تُسحب الصورة؛ وسم `1.30-alpine` متحرك وليس تثبيتاً ببصمة digest |
+| Backend | `python:3.13.18-slim-bookworm` عبر `deploy/backend.Dockerfile` | بُنيت صور API/Migrate/Worker وفُحصت في Run #99؛ نتائجها موثقة في artifact Grype | لم تُثبّت صورة Backend النهائية المنشورة بمرجع Registry digest |
+| PostgreSQL | `idtp-postgres:18.7-bookworm-security1` من `postgres:18.7-bookworm` | بُنيت، واجتازت PostgreSQL integration وCompose smoke وOffline reinstall في Run #99؛ بقي PostgreSQL 18.7 | قاعدة الصورة الرسمية ما زالت مرجع tag؛ يلزم تثبيت digest إنتاجي |
+| Nginx | `idtp-nginx:1.30-alpine-security1` من `nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce` | بُنيت وفُحصت في Run #99؛ Nginx 1.30.9-r1 وAlpine 3.24.4-r0؛ أُزيلت أربع CVEs من نتائج الصورة | مرجع upstream مثبت بالـdigest، لكن الصورة المشتقة المحلية لم تُنشر كـRegistry image digest؛ CVE-2025-60876 لا تزال مفتوحة |
 
-الوسوم ليست بديلاً عن تثبيت البصمات (image digests) في مسار إصدار إنتاجي. يجب حفظ digests لكل معمارية بعد سحب الصور واعتمادها.
+تثبيت Nginx upstream base بالـdigest لا يعني أن كل مراجع صور التشغيل النهائية قد أصبحت immutable. يجب تسجيل وتثبيت digests الإنتاجية لكل صورة منشورة ومعمارية مستهدفة قبل الإصدار.
 
 ## 5. نقطة ترخيص تحتاج حسمًا
 
@@ -68,12 +68,13 @@
 
 ## 7. المطلوب قبل إغلاق ADR-0013
 
-1. **SBOM صور التشغيل: Generated / Verified.** أُنتجت تقارير SPDX JSON للصور الخمس الحالية في Run #82. يجب الاحتفاظ بالتقارير مع إصدار المنتج، وتجديدها عند تغيير image digest أو محتوى الصورة. إذا أُضيفت مراحل بناء متعددة أو مكونات build-time غير موجودة في الصور النهائية، فيجب توسيع نطاق SBOM ليغطيها.
-2. **فحص الثغرات:** تشغيل أداة فحص صور على SBOMs/الصور، وتوثيق النتائج الخاصة بحزم نظام التشغيل واعتماديات اللغات ومعالجة النتائج وفق تقييم موثق. pip-audit وحده لا يغطي كل مكونات الصور.
-3. **مراجعة التراخيص:** التحقق من تراخيص الحزم المباشرة والانتقالية وتقييم LGPL-3.0-only الخاص بـ Psycopg في طريقة التوزيع المقصودة؛ بيانات الترخيص المستخرجة في SBOM ليست حكماً قانونياً.
-4. **ثبات الصور:** التحقق من مصادر الصور وبصمات digests وتسجيلها ثم تثبيتها في ملفات النشر.
-5. إعادة الاختبار بعد أي تغيير للإصدارات أو برنامج تشغيل قاعدة البيانات أو image digest.
-6. تحديث سجل القرار، وعدم تحويل ADR-0013 إلى Accepted قبل توثيق الأدلة والاعتماد المطلوب.
+1. **SBOM صور التشغيل: Generated / Verified في CI.** أنشأ Run #99 تقارير SPDX JSON وSyft JSON الأصلية للصور الخمس. يجب الاحتفاظ بالتقارير مع إصدار المنتج وتجديدها عند تغيير image digest أو محتوى الصورة. إذا أُضيفت مراحل بناء متعددة أو مكونات build-time غير موجودة في الصور النهائية، فيجب توسيع نطاق SBOM ليغطيها.
+2. **فحص الثغرات: Executed / Triage Open.** نفذ Run #99 Grype v0.122.1 على SBOMs الصور الخمس. يجب استكمال فرز CVE-2025-60876 ونتائج Critical الخمس و30 CPE fallback matches؛ نجاح تنفيذ الفحص لا يعني معالجة كل النتائج. pip-audit وحده لا يغطي كل مكونات الصور.
+3. **مراجعة التراخيص: Open.** التحقق من تراخيص الحزم المباشرة والانتقالية وتقييم LGPL-3.0-only الخاص بـ Psycopg في طريقة التوزيع المقصودة؛ بيانات الترخيص المستخرجة في SBOM ليست حكماً قانونياً.
+4. **ثبات الصور: Partially Verified.** صورة Nginx upstream مثبتة بالـdigest، لكن صورة Backend وقاعدة PostgreSQL وبقية مراجع الإنتاج النهائية تحتاج إلى تثبيت digests مناسبة لكل معمارية مستهدفة.
+5. **Offline acceptance: CI Verified / Customer Host Open.** نجح تصدير الصور وإعادة تحميلها وإعادة تشغيل Compose دون pulls أو builds على runner؛ يلزم اختبار قبول مماثل على مضيف العميل المقصود مع فصل الشبكة مادياً.
+6. إعادة الاختبار بعد أي تغيير للإصدارات أو برنامج تشغيل قاعدة البيانات أو image digest.
+7. تحديث سجل القرار، وعدم تحويل ADR-0013 إلى Accepted قبل توثيق الأدلة والاعتماد المطلوب.
 
 
 ## 8. مراجعة أمنية مستقلة بتاريخ 2026-11-24 (لقطة تاريخية)
@@ -276,4 +277,21 @@
 - يظل Grype Report-only، ولا تعني هذه المعالجة أن جميع الثغرات أُغلقت. النتائج الحرجة المتبقية في PostgreSQL مرتبطة بـ SQLite وPerl وglibc وlibxml2، ويجب استكمال مراجعة الانطباق ومسارات الاستخدام قبل أي استثناء.
 
 راجع `reviews/M0a-container-remediation-2026-12-17.md` لتفاصيل المقارنة والحدود، وراجع `reviews/M0a-container-vulnerability-review-2026-12-17.md` لخط الأساس الأصلي في Run #87.
+
+### 8.13 معالجة صورة Nginx/Alpine (2026-12-17)
+
+- أضيف `deploy/nginx.Dockerfile` لبناء الصورة المحلية `idtp-nginx:1.30-alpine-security1`، من صورة الأساس الرسمية `nginx:1.30-alpine` المثبتة على Multi-platform Index Digest: `sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce`.
+- بقي Nginx على `1.30.9-r1` وAlpine على `3.24.4-r0`. حدّث البناء الحزم المستهدفة فقط، مع فحوص إصدارات دنيا باستخدام `apk version -t`: `busybox` و`busybox-binsh` إلى `1.37.0-r35` (الحد الأدنى المطلوب `1.37.0-r34`) و`zlib` إلى `1.4-r0`. كما أظهر SBOM `ssl_client` بالإصدار `1.37.0-r35` نتيجة حل التبعيات. لم يُستخدم `apk upgrade` شامل.
+- غيّر Compose صورة خدمة `proxy` إلى الصورة المحلية المشتقة وأضاف Dockerfile build reference، مع الحفاظ على المنافذ وTLS وmounts والشبكات وقيود الأمان.
+- عُدّل `scripts/export-offline-images.sh` لسحب Nginx base المثبت بالـdigest صراحةً، ثم بناء صور Compose محلياً والتحقق من وجود صورة Nginx المشتقة في manifest قبل تصدير الحزمة.
+- [Run #99](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50104766374) على commit `bf0aa013f8d64d99a682c40c4aae6c5f169c02ba` اكتمل Success في الوظائف الثلاث: `python-quality-security` و`postgres-integration` و`compose-smoke`. شمل النجاح بناء الصورة فعلياً، وHTTPS/API readiness، وفحص عزل الشبكات، وتصدير TAR وإعادة تحميل الصور وإعادة التثبيت باستخدام `--pull never --no-build`.
+- في صورة Nginx انخفضت المطابقات من 13 إلى 3، وCVE IDs من 5 إلى 1 مقارنة ب Run #97. اختفت CVE-2026-4738 (Critical) وCVE-2026-140044 وCVE-2026-38753 وCVE-2026-38754 (High).
+- النتيجة الوحيدة المتبقية في Nginx هي CVE-2025-60876 (Medium)، وتتكرر على `busybox` و`busybox-binsh` و`ssl_client` بالإصدار `1.37.0-r35`. حقل Grype للإصلاح لا يسجل fixed versions أو حالة إصلاح معروفة؛ لم تُدّع معالجتها ولم تُضف أي ignore rule.
+- نتيجة الصور الخمس في Run #99: 1,292 مطابقة خام، و209 CVE IDs فريدة، و569 package/CVE/version findings فريدة. التوزيع بحسب أعلى شدة فريدة: 5 Critical و41 High و85 Medium و18 Low و60 Negligible. بقيت 30 CPE fallback matches (57 observations) و0 ignored matches. ظل الفحص Report-only.
+- مقارنة Run #96 ب Run #99: انخفاض 10 مطابقة خام و4 CVE IDs فريدة و10 package/CVE/version findings. انخفض Critical من 6 إلى 5 وHigh من 44 إلى 41؛ بقيت الفئات الأخرى دون تغيير.
+- SBOM artifact: ID `17138314084`، الحجم 5,571,917 bytes، SHA-256 `0fb9368c0b7c3173c6bba9c8fef58e1cffd3a3069c2b4341ea8090e22778487e`.
+- Grype reports artifact: ID `17141650282`، الحجم 511,354 bytes، SHA-256 `b619d3db325eac0f3c6ea8769b07f46a245def8ee011550280a4af413fd06194`.
+- يظل CVE-2025-60876 بحاجة إلى مراجعة applicability/reachability. يسجل تقرير PostgreSQL خمس CVEs Critical، أربع منها تظهر أيضاً في صور Backend الثلاث بسبب اشتراكها في قاعدة النظام؛ كما تبقى 30 CPE fallback matches بحاجة إلى فرز. لا يغلق ذلك ADR-0013 ولا يقبل M0a.
+
+راجع `reviews/M0a-container-remediation-2026-12-17-run99.md` لتفاصيل التنفيذ والأدلة.
 

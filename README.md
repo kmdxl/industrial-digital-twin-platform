@@ -8,22 +8,22 @@ M0a foundation: local identity, organization/factory isolation, administration g
 
 - Documentary baseline: v0.5, approved by the owner on 2026-11-23.
 - Technical baseline: DEC-M0A-01, approved by the owner on 2026-11-23.
-- M0a: **In Progress**. Latest complete CI validation: [Run #96](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50075607571) on commit `24ad471`; all three jobs passed. Backend and PostgreSQL security-remediation stages are verified, but unresolved CVEs, license review, immutable image digests, and a customer-host offline installation remain open. The stage has not been formally accepted by the owner.
+- M0a: **In Progress**. Latest complete CI validation: [Run #99](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50104766374) on commit `bf0aa013f8d64d99a682c40c4aae6c5f169c02ba`; all three jobs passed. Backend, PostgreSQL, and Nginx/Alpine container-remediation stages are verified by CI. The stage has not been formally accepted by the owner.
 - M0b and later phases have not been started.
 
 ### Latest CI evidence (2026-12-17)
 
-- **Run #96** on commit `24ad471204c22f632877694bd8f0255d47553956`: Python/Security, PostgreSQL integration, and Compose smoke all **Success**.
+- **Run #99** on commit `bf0aa013f8d64d99a682c40c4aae6c5f169c02ba`: `python-quality-security`, `postgres-integration`, and `compose-smoke` all **Success**.
 - **Python and security:** compilation, application/deployment-contract tests, FastAPI security floor, PyPA audit, OSV audit, and Ruff passed.
 - **PostgreSQL integration:** service startup, role initialization, Alembic migration as `app_migrator`, migration-context diagnostics, and role/concurrency/audit integration tests passed.
-- **Compose and offline install:** the derived PostgreSQL image and other services built and started; network isolation, HTTPS readiness, homepage HTTP 200, and first-admin setup HTTP 201 passed. CI exported the five images, removed them, reloaded them from TAR, and reinstalled with `--pull never --no-build`; readiness and setup passed after reload.
-- **PostgreSQL remediation:** `idtp-postgres:18.7-bookworm-security1` is built from `postgres:18.7-bookworm`. PAM, login/passwd, and zlib were upgraded to fixed Bookworm versions. Build-time guards confirmed the minimum package versions and preserved PostgreSQL 18.7.
-- **Container vulnerabilities:** Grype v0.122.1 scanned the five native Syft JSON reports using a valid v6.1.11 database. Results: 1,302 raw matches, 213 unique CVE IDs, and 579 unique package/CVE/version findings. The unique CVE severity distribution is 6 Critical, 44 High, 85 Medium, 18 Low, and 60 Negligible. Three targeted High CVEs no longer appear in the PostgreSQL image: CVE-2025-6020, CVE-2026-150246, and CVE-2026-85091. This remains a report-only scan, not a clean-image assertion; 30 matches use CPE fallback and require manual review.
-- **Artifacts:** SBOM artifact ID 17127800392 (SHA-256 3e80bb9f3139f19d0dcf559a79a0645e7dd7bdd52f0b4a1e506ba7b373386392) and vulnerability reports artifact ID 17127796374 (SHA-256 012af10eaa7119e5a040e1e9713ad885970ef3c0763e4de4f9074e03811674e2). Both expire 2027-03-17.
-- **Remaining:** Nginx/Alpine security remediation, applicability review for remaining Critical findings and CPE matches, LGPL-3.0-only license review for Psycopg, immutable image digest pinning, and an installation test on the intended customer host with its network physically disconnected. M0a remains In Progress and ADR-0013 remains Proposed.
+- **Compose and offline install:** all services built and started; network isolation, HTTPS readiness, homepage HTTP 200, and first-admin setup HTTP 201 passed. CI exported the five images, removed their local references, reloaded them from TAR, and reinstalled with `--pull never --no-build`; readiness and setup passed after reload.
+- **Nginx remediation:** Compose now builds `idtp-nginx:1.30-alpine-security1` from `deploy/nginx.Dockerfile`. Its upstream base is pinned to multi-platform index digest `sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce`. The built SBOM records Nginx `1.30.9-r1`, Alpine `3.24.4-r0`, BusyBox and `busybox-binsh` `1.37.0-r35`, and zlib `1.4-r0`; `ssl_client` also resolves to `1.37.0-r35` as a dependency.
+- **Container vulnerabilities:** Grype v0.122.1 scanned the five native Syft JSON reports using a valid v6.1.11 database. Results: 1,292 raw matches, 209 unique CVE IDs, and 569 unique package/CVE/version findings. The unique CVE severity distribution is 5 Critical, 41 High, 85 Medium, 18 Low, and 60 Negligible. Compared with Run #96, this removes four unique CVE IDs and ten package/CVE/version findings across the five images. The scan remains report-only; 30 matches use CPE fallback and require manual review.
+- **Nginx vulnerability result:** the Nginx image fell from 13 raw matches and five unique CVEs in Run #97 to three raw matches and one unique CVE in Run #99. CVE-2026-4738 (Critical) and CVE-2026-140044, CVE-2026-38753, and CVE-2026-38754 (High) no longer appear. CVE-2025-60876 remains Medium across `busybox`, `busybox-binsh`, and `ssl_client`; the current Grype report records no fixed version. It is not claimed as fixed or ignored.
+- **Artifacts:** SBOM artifact ID 17138314084 (SHA-256 `0fb9368c0b7c3173c6bba9c8fef58e1cffd3a3069c2b4341ea8090e22778487e`) and vulnerability reports artifact ID 17141650282 (SHA-256 `b619d3db325eac0f3c6ea8769b07f46a245def8ee011550280a4af413fd06194`). Both are retained as Run #99 artifacts.
+- **Remaining:** applicability/reachability review for CVE-2025-60876 and the five Critical findings still present in the overall image set; manual review of 30 CPE-fallback matches; Psycopg `LGPL-3.0-only` distribution-impact review; immutable runtime image-reference policy; and an installation test on the intended customer host with its network physically disconnected. M0a remains In Progress and ADR-0013 remains Proposed.
 
-See docs/PROJECT_STATE.md, TECH_STACK.md, docs/dependencies.md, reviews/M0a-container-vulnerability-review-2026-12-17.md, and reviews/M0a-container-remediation-2026-12-17.md.
-
+See `docs/PROJECT_STATE.md`, `TECH_STACK.md`, `docs/dependencies.md`, and `reviews/M0a-container-remediation-2026-12-17-run99.md`.
 
 ## Local development (SQLite)
 

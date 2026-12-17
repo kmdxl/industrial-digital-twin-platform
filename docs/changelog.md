@@ -1,3 +1,18 @@
+## تحديث 2026-12-17 (ح): معالجة Nginx/Alpine وإعادة فحص الصور الخمس
+
+- أضيف `deploy/nginx.Dockerfile` لبناء `idtp-nginx:1.30-alpine-security1` من صورة Nginx 1.30 Alpine المثبتة بالـMulti-platform Index Digest `sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce`.
+- حافظت الصورة على Nginx `1.30.9-r1` وAlpine `3.24.4-r0`، ورفعت BusyBox و`busybox-binsh` إلى `1.37.0-r35` وzlib إلى `1.4-r0`. أظهر SBOM `ssl_client` بالإصدار `1.37.0-r35` أيضاً بعد حل التبعيات.
+- تغيّر Compose خدمة `proxy` فقط، وأُعيد تصميم offline exporter لسحب base المثبت بالـdigest ثم بناء الصور محلياً وإدراج الصورة المشتقة في manifest.
+- **Run #99** على commit `bf0aa013f8d64d99a682c40c4aae6c5f169c02ba` اكتمل Success في Python/Security وPostgreSQL integration وCompose smoke. نجح البناء، وفحص HTTPS والشبكات، وإعادة التثبيت من TAR باستخدام `--pull never --no-build`، وإنشاء SBOM وفحص Grype.
+- انخفضت نتائج Nginx من 13 raw matches و5 CVEs في Run #97 إلى 3 raw matches وCVE واحدة في Run #99. لم تعد CVE-2026-4738 وCVE-2026-140044 وCVE-2026-38753 وCVE-2026-38754 تظهر في الصورة.
+- بقيت CVE-2025-60876 بدرجة Medium عبر `busybox` و`busybox-binsh` و`ssl_client`، دون fixed version مسجل. لم تُضف ignore rules ولا يُدّعى إصلاحها.
+- نتيجة الصور الخمس: 1,292 raw matches و209 CVE IDs و569 package/CVE/version findings؛ 5 Critical و41 High و85 Medium و18 Low و60 Negligible. بقيت 30 CPE fallback matches، وعدد ignored matches صفر. الفحص Report-only.
+- **الحالة:** M0a In Progress وADR-0013 Proposed. ما زالت مراجعة CVE-2025-60876 والنتائج الحرجة المتبقية وCPE fallback والتراخيص وتثبيت digests لبقية الصور وتجربة مضيف العميل Offline مفتوحة.
+
+التقرير: `reviews/M0a-container-remediation-2026-12-17-run99.md`. الدليل: [Run #99](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50104766374).
+
+---
+
 ## تحديث 2026-12-17 (ز): معالجة Backend وPostgreSQL وإعادة فحص الصور
 
 - عولجت حزم Debian في صورة Backend عبر تحديث حزم Bookworm أثناء البناء؛ نجح [Run #91](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50070793218).
