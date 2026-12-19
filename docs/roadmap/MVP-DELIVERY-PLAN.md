@@ -1,0 +1,178 @@
+# MVP Delivery Plan and Continuity Record
+
+**Project:** Industrial Digital Twin Platform  
+**Last updated:** 2026-12-20  
+**Document status:** Active working plan; owner approval is recorded in the project conversation.  
+**Primary working branch:** `feature/mvp-demo-slice`
+
+This document is the durable continuity checkpoint for the MVP delivery track. It records the agreed direction, current branch boundaries, implementation order, constraints, and the required collaboration workflow. It supplements rather than replaces the requirements, architecture, security, simulation, and decision records elsewhere in `docs/`.
+
+---
+
+## 1. Delivery objective
+
+Build a credible, runnable first product slice that can be demonstrated to a university instructor. Prioritize a working user journey over additional rounds of low-value security investigation, while retaining necessary security controls and documenting unresolved risk honestly.
+
+The first demonstrable product must be described accurately: it is a **digital production-line model with analysis and simulation foundations**, not yet a fully validated industrial digital twin. It does not integrate with or issue commands to industrial controllers.
+
+The product should remain:
+- Generic and configurable, with sector-specific behavior supplied through templates rather than hard-coded into the core.
+- Offline-capable and suitable for on-premise deployment.
+- A Modular Monolith with clear module boundaries.
+- Securely scoped by organization and factory.
+- Arabic/English, with correct RTL/LTR behavior.
+- Honest about synthetic/demo data, model limitations, and unsupported topology.
+
+## 2. Collaboration and implementation protocol
+
+The owner is the final decision-maker.
+
+**Required Claude handoff before coding:** When a task reaches implementation that requires writing or modifying application code, Dockerfiles, migrations, tests, scripts, or CI workflow code, stop before making those edits and notify the owner. The owner will bring Claude into the task because Claude is the preferred code-writing executor.
+
+The working split is:
+1. ChatGPT: analysis, requirements interpretation, architecture, task decomposition, acceptance criteria, security review, code review, test strategy, and GitHub verification.
+2. Claude: implementation and code changes after receiving a scoped engineering brief.
+3. Owner: final decisions and coordination of Claude's handoff back into this workflow.
+
+After Claude returns an implementation:
+- Review the diff against requirements and existing architecture.
+- Check for regressions, security issues, and scope drift.
+- Run the relevant unit, integration, static, and deployment checks.
+- Commit/push through the approved project branch when the result is ready.
+- Record the commit and CI run in this continuity document or the relevant implementation report.
+
+Do not silently bypass this Claude handoff for routine code-writing tasks. Pure inspection, planning, requirements analysis, reading existing code, and non-code documentation updates may proceed without it.
+
+## 3. Current repository checkpoint
+
+As of 2026-12-20:
+
+| Item | Verified state |
+|---|---|
+| Repository | `kmdxl/industrial-digital-twin-platform` |
+| MVP working branch | `feature/mvp-demo-slice` |
+| MVP branch HEAD | `df880b8d496e497b4fdd8d307688b407815cb139` |
+| MVP branch status | Created from the M0a baseline; no M1 implementation commit yet |
+| M0a baseline branch | `fix/m0a-nginx-alpine-security`, at the same baseline commit above |
+| Trixie evaluation branch | `eval/debian-trixie-base-images` |
+| Trixie evaluation HEAD | `df9ce51ae3766febb8ef8a09981d8986cc2883ee` |
+| Trixie Run #150 | Success on the evaluation branch; validates that branch's CI, not the MVP branch |
+| M0a acceptance | Still In Progress; no final owner acceptance |
+| M0b | Not started / not accepted |
+| M1 | Planned next product phase; implementation has not started |
+
+**Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
+
+**Run #150:** https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50548423916
+
+## 4. Agreed next sequence
+
+### Step 0: Persist this plan and verify the baseline
+
+- Keep this file in the repository as the continuity record.
+- Reconfirm the working branch and HEAD before every implementation handoff.
+- Do not repeat already-completed M0a or Trixie work.
+
+### Step 1: Small backend-image hardening review
+
+The Trixie evaluation's corrected diagnostics observed `/usr/bin/mount` with the setuid bit in the API and Worker images. Those containers also had `no-new-privileges=1`, no effective Linux capabilities, and no `CAP_SYS_ADMIN`. This is evidence from the **Trixie evaluation branch only**; it does not yet establish the exact mode in the Bookworm-based MVP branch.
+
+Before changing anything:
+1. Inspect the actual Bookworm backend image used by the MVP branch and verify whether `/usr/bin/mount` exists and whether its setuid bit is present.
+2. Confirm whether the application, migration, or startup path has any legitimate need to invoke `mount`. The current backend Dockerfile does not explicitly invoke it, and Compose runs the backend services as a non-root user with `no-new-privileges`; API and Worker are read-only.
+3. If the setuid bit is present and not required, remove only that bit. Do not blindly remove unrelated setuid binaries or packages.
+4. Add a regression check at build/CI level and verify all relevant backend service images.
+5. Run the full CI workflow and record the result.
+
+**Claude handoff point:** Step 1 is the first code-writing task. Notify the owner and prepare the bounded Claude implementation brief before changing the Dockerfile, tests, scripts, or CI workflow.
+
+Keep the Trixie evaluation branch independent while doing this work on `feature/mvp-demo-slice`.
+
+### Step 2: M1 Factory Model vertical slice
+
+Implement a complete, demonstrable first workflow rather than a collection of disconnected endpoints.
+
+**Domain model**
+- Factory → Department → Production Line → Station → Machine, with buffers between stations.
+- Generic model entities and relationships, not packaging-specific database logic.
+- Entity code unique within its factory.
+- Machine sequence is an integer ≥ 1 and unique among non-archived machines within the same station. The same sequence is allowed in a different station. Archived machines are excluded from the uniqueness rule; reactivation collisions must be rejected clearly.
+- Station parallel policy: support `shared_queue` only in the first release and explain that limitation in the UI.
+
+**Drafts, validation, and immutable publication**
+- Drafts may be saved even when the graph contains cycles or self-loops.
+- Publishing performs structural validation and explains errors with entity/path context.
+- A published version is an immutable snapshot.
+- Canonicalize snapshot JSON deterministically and store its SHA-256 digest and snapshot schema version.
+- Repeated hashing must remain stable regardless of JSON key ordering.
+- Do not silently modify a published version; later edits create a new draft/version.
+
+**First template**
+- Add a clearly labelled sample Packaging line with 6–8 sequential stations, several stations containing parallel machines, and buffers between stations.
+- The sample is illustrative demo data, not a claim about a real factory.
+- Allow the model to be saved, reloaded, and rebuilt in the UI after a page refresh.
+
+**Authorization and audit**
+- Use the existing role-permission matrix in `backend/app/services/authorization.py`; do not invent new implicit Admin access.
+- Scope every model query and mutation to the authenticated organization and factory.
+- Use `require_factory_access` for factory-scoped actions and the exact permission names already defined (for example `edit_model` and `publish_model`).
+- Record meaningful model changes and publication events in the audit log.
+- Add negative tests for cross-organization/factory IDOR attempts and role denials.
+
+**API, UI, and tests**
+- Add a separate migration after `0001_m0a_identity_security.py`; do not rewrite the M0a migration.
+- Keep routers, services, domain validation, repositories, and persistence responsibilities separated.
+- Add API schemas and factory-model endpoints.
+- Provide a usable Arabic/English model view with correct RTL/LTR direction and a readable station/parallel-machine/buffer topology.
+- Preserve the current static HTML/CSS/Vanilla JS frontend for this first slice; do not introduce React, n8n, or a new frontend toolchain without an explicit architecture decision.
+- Cover domain constraints, permissions, validation, publish immutability, digest stability, API behavior, and PostgreSQL integration.
+- Keep business logic and future simulation/KPI engines independent from FastAPI and SQLAlchemy.
+
+### Step 3: M2 ingestion and synthetic data
+
+Only after the M1 model workflow is stable:
+- Add clearly marked synthetic data and file import (CSV/Excel).
+- Validate imports and preserve source/provenance and audit information.
+- Add a real background job queue when M2 begins; the current Worker is intentionally idle.
+- Do not start M2 merely to make the UI look populated.
+
+### Step 4: M3 KPIs and dashboards
+
+- Implement KPI definitions and their versioning.
+- Display source, period, completeness, assumptions, and synthetic-data labels.
+- Keep actual measurements separate from simulated outputs.
+- Respect the product/time/calendar semantics defined in the requirements.
+
+### Step 5: M4 deterministic simulation
+
+- Do not start the simulation engine until the golden cases G1–G7 have automated tests and the simulation semantics are implemented exactly.
+- Keep the engine pure and deterministic, outside the web/database layer.
+- Clearly disclose the supported topology and limitations; no unsupported branching, merging, rework, or industrial generalization claims.
+
+### Step 6: M5 analysis and reporting
+
+- Add bottleneck analysis, comparisons, reports, and exports only after their underlying model, data, and KPI contracts are stable.
+- Preserve assumptions, provenance, and limitations in every report.
+
+## 5. Architecture and scope guardrails
+
+- Backend: Python 3.13, FastAPI, SQLAlchemy, Alembic, Psycopg, PostgreSQL 18.x.
+- Deployment: Docker Compose, Nginx, local HTTPS, offline image bundle.
+- Frontend currently: static HTML/CSS/Vanilla JS; React/TypeScript/Vite remains a possible future decision, not current implementation.
+- Architectural style: Modular Monolith.
+- PostgreSQL is the production database. SQLite is for development/testing only.
+- Worker exists but is deliberately idle until M2; do not add an unnecessary queue in M1.
+- No cloud AI dependency, telemetry, or mandatory external service.
+- No industrial controller integration or actuation.
+- RLS remains deferred under the accepted ADR; do not introduce it casually.
+- M0a is not accepted merely because individual CI runs passed.
+- Do not hide or ignore vulnerability findings without evidence. Grype remains report-only unless the owner approves a policy change.
+- Keep requirements and traceability statuses honest: planned is not implemented; implemented is not verified; CI success does not mean zero vulnerabilities.
+
+## 6. Immediate status and next action
+
+**Current state:** Plan persisted; MVP branch remains at the M0a baseline. No product-model code has been written.
+
+**Next action:** Complete the non-code inspection needed to scope Step 1, then notify the owner and hand the coding portion to Claude. After the hardening change passes CI, begin the M1 Factory Model implementation brief.
+
+When resuming work, read this document first, verify the current GitHub branch heads and latest workflow runs, then continue from the first incomplete action. Do not recreate completed work.
