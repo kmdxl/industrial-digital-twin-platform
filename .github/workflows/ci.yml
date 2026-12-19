@@ -164,14 +164,14 @@ jobs:
                      'pg_catalog.xml_is_well_formed_document(text)',
                      'EXECUTE'
                  ) AS can_execute_xml_parser
-          \\gset
-          \\echo database_role=app_runtime
-          \\echo can_execute_xml_parser=:can_execute_xml_parser
-          \\if :can_execute_xml_parser
+          \gset
+          \echo database_role=app_runtime
+          \echo can_execute_xml_parser=:can_execute_xml_parser
+          \if :can_execute_xml_parser
           SELECT pg_catalog.xml_is_well_formed_document('<root/>') AS benign_xml_probe;
-          \\else
-          \\echo "The runtime role cannot execute this XML function; parser probe skipped."
-          \\endif
+          \else
+          \echo "The runtime role cannot execute this XML function; parser probe skipped."
+          \endif
           SQL
       - name: Verify proxy edge publication and backend isolation
         shell: bash
