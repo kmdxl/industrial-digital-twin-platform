@@ -1,15 +1,20 @@
 # PROJECT_STATE.md
 
 **المشروع:** Industrial Digital Twin Platform  
-**آخر تحديث:** 2026-12-17  
+**آخر تحديث:** 2026-12-19  
 **المصدر المرجعي:** حزمة الوثائق v0.5 بعد مراجعة الاستلام بتاريخ 2026-11-23  
 **حالة المشروع:** تنفيذ M0a قيد العمل  
 **المرحلة الحالية:** M0a  
 **حالة M0a:** In Progress؛ لا يوجد قبول نهائي للمرحلة من المالك.
 
-## 0. آخر تحقق تنفيذي (2026-12-17)
+## 0. آخر تحقق تنفيذي (2026-12-19)
 
-- **آخر تحقق كامل:** [Run #99](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50104766374) على commit `bf0aa013f8d64d99a682c40c4aae6c5f169c02ba`، وانتهى Success للوظائف الثلاث: `python-quality-security` و`postgres-integration` و`compose-smoke`.
+- **آخر تحقق كامل:** [Run #103](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50522248562) على commit `d096ed3382735666bc559aed579f9ecc76393c67`، وانتهى Success للوظائف الثلاث: `python-quality-security` و`postgres-integration` و`compose-smoke`.
+- **توسيع تشخيص PostgreSQL XML:** نجحت الفحوص تحت `app_runtime`؛ `can_execute_xml_helper=t` ونتائج اختبار الدالة و`XMLPARSE` والتحويل إلى `xml` كلها `t`. هذا يثبت أن محلّل XML متاح لحساب التشغيل، ولا يثبت وحده وجود مسار HTTP قابل للاستغلال.
+- **CVE-2026-6653:** تقرير Grype في Run #103 ما زال يسجل `libxml2 2.9.14+dfsg-1.3~deb12u6` كـ Critical مع `fix.state=wont-fix` ودون نسخة إصلاح. بقيت الثغرة Open / not fixed، دون Ignore rule.
+- **مراجعة التعرض:** راجع `reviews/M0a-CVE-2026-6653-postgres-xml-exposure-2026-12-19.md`؛ لم يُعثر على مدخل XML أو SQL حر في ملفات API والخدمات التي تمت مراجعتها، وقاعدة البيانات غير منشورة على منفذ المضيف.
+- **الخيار المعماري المحتمل:** بناء PostgreSQL دون دعم libxml/SQL-XML يحتاج ADR واختبارات توافق وصيانة لصورة مخصصة؛ لم يُنفّذ أي تغيير على صورة PostgreSQL أو صلاحيات `app_runtime`.
+- **التحقق السابق:** [Run #99](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50104766374) على commit `bf0aa013f8d64d99a682c40c4aae6c5f169c02ba`، وانتهى Success للوظائف الثلاث: `python-quality-security` و`postgres-integration` و`compose-smoke`.
 - **Python/Security:** نجح compileall، واختبار التطبيق وعقود النشر، وفحص حد FastAPI الأمني، وتدقيق PyPA، وتدقيق OSV، وRuff.
 - **PostgreSQL:** نجحت تهيئة الأدوار، وAlembic migration بصفة `app_migrator`، وتشخيص سياق الدور والمخطط، واختبارات الأدوار والتزامن والتدقيق.
 - **Compose والتشغيل:** نجح بناء الصور وتشغيل الخدمات، وعزل الشبكات، وHTTPS readiness، والصفحة الرئيسية HTTP 200، وتهيئة أول Admin (HTTP 201).
