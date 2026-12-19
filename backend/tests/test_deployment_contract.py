@@ -181,3 +181,23 @@ def test_worker_is_deliberately_idle_until_m2():
     worker = (ROOT / "backend/app/worker.py").read_text(encoding="utf-8")
     assert "job queue execution is scheduled for M2" in worker
     assert "app_runtime" in (ROOT / "compose.yaml").read_text(encoding="utf-8")
+
+
+def test_trixie_cve_diagnostic_uses_strict_package_and_runtime_probes():
+    diagnostic = (ROOT / "scripts/ci/diagnose-trixie-cve-features.sh").read_text(
+        encoding="utf-8"
+    )
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "dpkg-query --show --showformat='\u0024{Package}\\t\u0024{db:Status-Status}\\t\u0024{Version}\\n'" in diagnostic
+    assert "--exact-match" not in diagnostic
+    assert "\u0024{db:Status-Status}" not in diagnostic.replace(
+        "dpkg-query --show --showformat='\u0024{Package}\\t\u0024{db:Status-Status}\\t\u0024{Version}\\n'",
+        "",
+    )
+    assert "ENABLE_FTS5" in diagnostic
+    assert "ENABLE_SESSION" in diagnostic
+    assert "PRAGMA secure_delete" in diagnostic
+    assert "CAP_SYS_ADMIN" in diagnostic and "NoNewPrivs" in diagnostic
+    assert "diagnose-trixie-cve-features.sh" in workflow
+
+

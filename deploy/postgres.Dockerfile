@@ -6,7 +6,7 @@ RUN set -eux; \
     apt-get update; \
     upgrade_packages="libpam-modules libpam-modules-bin libpam-runtime libpam0g login passwd zlib1g libc-bin libc6 libsqlite3-0"; \
     for package in libc-l10n locales; do \
-        if dpkg-query --show --showformat='${db:Status-Status}' "$package" 2>/dev/null | grep --quiet --exact-match installed; then \
+        if [ "$(dpkg-query --show --showformat='${db:Status-Status}' "$package" 2>/dev/null || true)" = installed ]; then \
             upgrade_packages="$upgrade_packages $package"; \
         fi; \
     done; \
@@ -31,7 +31,7 @@ RUN set -eux; \
     check_package_version libc6 '2.41-12+deb13u6'; \
     check_package_version libsqlite3-0 '3.46.1-7+deb13u2'; \
     for package in libc-l10n locales; do \
-        if dpkg-query --show --showformat='${db:Status-Status}' "$package" 2>/dev/null | grep --quiet --exact-match installed; then \
+        if [ "$(dpkg-query --show --showformat='${db:Status-Status}' "$package" 2>/dev/null || true)" = installed ]; then \
             check_package_version "$package" '2.41-12+deb13u6'; \
         fi; \
     done; \
