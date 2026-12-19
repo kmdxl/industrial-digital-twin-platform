@@ -75,7 +75,7 @@ jobs:
             --health-interval 5s \
             --health-timeout 3s \
             --health-retries 20 \
-            postgres:18.7-bookworm
+            postgres:18.7-trixie
 
           ready=0
           for attempt in $(seq 1 60); do
