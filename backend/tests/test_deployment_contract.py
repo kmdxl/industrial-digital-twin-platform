@@ -73,14 +73,14 @@ def test_postgres_no_xml_source_build_removes_xml_and_unused_perl_runtime():
     assert "libperl5.40" in dockerfile and "perl-modules-5.40" in dockerfile
     assert "ldd \"$(command -v postgres)\"" in dockerfile
     assert "Module::Load.pm remains installed" in dockerfile
-    assert "libsqlite3-0 remains installed" in dockerfile
+    assert "libsqlite3-0" not in dockerfile
 
 
 def test_production_backend_image_excludes_the_sqlite_extension_and_dev_tests():
     dockerfile = (ROOT / "deploy/backend.Dockerfile").read_text(encoding="utf-8")
     assert 'import _sqlite3; print(_sqlite3.__file__)' in dockerfile
     assert "import sqlite3" in dockerfile
-    assert "apt-get purge --yes --no-install-recommends libsqlite3-0" in dockerfile
+    assert "apt-get purge --yes --no-install-recommends libsqlite3-0" not in dockerfile
     assert "backend/tests" not in dockerfile
     assert "COPY --chown=10001:10001 backend/app" in dockerfile
     assert "COPY --chown=10001:10001 backend/migrations" in dockerfile
