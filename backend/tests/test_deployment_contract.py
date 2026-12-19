@@ -188,12 +188,10 @@ def test_trixie_cve_diagnostic_uses_strict_package_and_runtime_probes():
         encoding="utf-8"
     )
     workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    assert "dpkg-query --show --showformat='\u0024{Package}\\t\u0024{db:Status-Status}\\t\u0024{Version}\\n'" in diagnostic
+    expected_format = r"dpkg-query --show --showformat='${Package}\t${db:Status-Status}\t${Version}\n'"
+    assert expected_format in diagnostic
+    assert 'dpkg-query --show --showformat="${db:Status-Status}"' not in diagnostic
     assert "--exact-match" not in diagnostic
-    assert "\u0024{db:Status-Status}" not in diagnostic.replace(
-        "dpkg-query --show --showformat='\u0024{Package}\\t\u0024{db:Status-Status}\\t\u0024{Version}\\n'",
-        "",
-    )
     assert "ENABLE_FTS5" in diagnostic
     assert "ENABLE_SESSION" in diagnostic
     assert "PRAGMA secure_delete" in diagnostic
