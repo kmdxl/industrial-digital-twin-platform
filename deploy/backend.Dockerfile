@@ -23,14 +23,27 @@ RUN set -eux; \
     }; \
     check_package_version libc-bin '2.41-12+deb13u6'; \
     check_package_version libc6 '2.41-12+deb13u6'; \
-    check_package_version libsqlite3-0 '3.46.1-7+deb13u2'; \
+    python -m pip install --no-cache-dir --requirement /app/requirements.txt; \
+    sqlite_extension="$(python -c 'import _sqlite3; print(_sqlite3.__file__)')"; \
+    test -f "$sqlite_extension"; \
+    rm -- "$sqlite_extension"; \
+    if python -c 'import sqlite3' >/dev/null 2>&1; then \
+        echo 'SQLite remains importable in the production backend image.' >&2; \
+        exit 1; \
+    fi; \
+    apt-get purge --yes --no-install-recommends libsqlite3-0; \
+    if dpkg-query --show --showformat='${db:Status-Status}' libsqlite3-0 2>/dev/null | grep --quiet --exact-match installed; then \
+        echo 'libsqlite3-0 remains installed in the production backend image.' >&2; \
+        exit 1; \
+    fi; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/*; \
-    python -m pip install --no-cache-dir --requirement /app/requirements.txt; \
     groupadd --system --gid 10001 idtp; \
     useradd --system --uid 10001 --gid idtp --home-dir /nonexistent --shell /usr/sbin/nologin idtp
 
-COPY --chown=10001:10001 backend /app/backend
+COPY --chown=10001:10001 backend/app /app/backend/app
+COPY --chown=10001:10001 backend/migrations /app/backend/migrations
+COPY --chown=10001:10001 backend/alembic.ini /app/backend/alembic.ini
 WORKDIR /app/backend
 USER 10001:10001
 EXPOSE 8000
