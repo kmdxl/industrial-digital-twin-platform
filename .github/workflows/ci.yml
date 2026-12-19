@@ -65,7 +65,7 @@ jobs:
       - name: Start PostgreSQL service container
         shell: bash
         run: |
-          docker pull postgres:18.7-bookworm
+          docker pull postgres:18.7-trixie
           docker run --detach --name idtp-postgres \
             --env POSTGRES_DB=idtp \
             --env POSTGRES_USER=idtp_bootstrap \
@@ -151,6 +151,42 @@ jobs:
         run: docker compose --env-file .env config --quiet
       - name: Build and start all M0a services
         run: docker compose --env-file .env up --build --detach
+      - name: Verify Debian Trixie base images and patched package floors
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          for service in db api migrate worker; do
+            image_id="$(docker compose --env-file .env images --quiet "$service" | head -n 1)"
+            test -n "$image_id"
+            printf 'Verifying %s image: %s\n' "$service" "$image_id"
+
+            docker run --rm --interactive --entrypoint sh "$image_id" -s <<'IMAGE_CHECK'
+          set -eu
+          . /etc/os-release
+          test "${VERSION_CODENAME:-}" = trixie
+
+          check_floor() {
+            package="$1"
+            minimum="$2"
+            actual="$(dpkg-query --show --showformat='${Version}' "$package")"
+            if ! dpkg --compare-versions "$actual" ge "$minimum"; then
+              echo "$package is $actual; expected at least $minimum" >&2
+              exit 1
+            fi
+            printf '%s=%s\n' "$package" "$actual"
+          }
+
+          check_floor libc-bin '2.41-12+deb13u6'
+          check_floor libc6 '2.41-12+deb13u6'
+          check_floor libsqlite3-0 '3.46.1-7+deb13u2'
+          IMAGE_CHECK
+
+            if [ "$service" != "db" ]; then
+              docker run --rm --entrypoint python "$image_id" -c 'import sqlite3; version = tuple(int(part) for part in sqlite3.sqlite_version.split(".")[:3]); assert version >= (3, 46, 1), sqlite3.sqlite_version; print("python_sqlite_runtime=" + sqlite3.sqlite_version)'
+            fi
+          done
+
       - name: Verify SQLite is not used by production API or Worker for CVE-2025-7458
         shell: bash
         run: |
@@ -169,7 +205,11 @@ jobs:
           module_load_version="$(docker compose --env-file .env exec --no-TTY db perl -MModule::Load -e 'print "$Module::Load::VERSION\n"')"
           printf 'postgres_module_load_version=%s\n' "$module_load_version"
           test -n "$module_load_version"
-          docker compose --env-file .env exec --no-TTY db test -f /usr/share/perl/5.36.0/Module/Load.pm
+          docker compose --env-file .env exec --no-TTY db perl -MModule::Load -e '
+            my $path = $INC{"Module/Load.pm"};
+            die "Module::Load.pm path is not present." unless defined $path && -f $path;
+            print "module_load_path=$path\n";
+          '
 
           echo "=== PostgreSQL image: PL/Perl extensions are unavailable ==="
           available_plperl="$(
@@ -193,7 +233,12 @@ jobs:
                 echo "Module::Load is unexpectedly importable in this backend image." >&2
                 exit 1
               fi
-              test ! -f /usr/share/perl/5.36.0/Module/Load.pm
+              perl -e '
+                for my $directory (@INC) {
+                  my $candidate = "$directory/Module/Load.pm";
+                  die "Module::Load file unexpectedly exists: $candidate\n" if -f $candidate;
+                }
+              '
             '
             printf '%s: Module::Load unavailable\n' "$service"
           done
