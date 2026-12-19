@@ -354,6 +354,78 @@ jobs:
           printf 'postgres_gss_sspi_hba_rules=%s\\n' "$gss_hba_rules"
           test "$gss_hba_rules" = "0"
 
+      - name: Record remaining CLI, locale, SQLite, and C++ feature exposure
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          echo "=== ncurses infocmp executable for CVE-2025-69720 ==="
+          for service in db api migrate worker; do
+            image_id="$(docker compose --env-file .env images --quiet "$service" | head -n 1)"
+            test -n "$image_id"
+            docker run --rm --entrypoint sh "$image_id" -ec '
+              if command -v infocmp >/dev/null 2>&1; then
+                printf "%s: infocmp=present path=%s\\n" "$service" "$(command -v infocmp)"
+                infocmp --version 2>&1 | head -n 1 || true
+              else
+                printf "%s: infocmp=absent\\n" "$service"
+              fi
+            '
+          done
+
+          echo "=== yi_US locale for glibc CVE-2026-146838 ==="
+          for service in db api worker; do
+            image_id="$(docker compose --env-file .env images --quiet "$service" | head -n 1)"
+            test -n "$image_id"
+            docker run --rm --entrypoint sh "$image_id" -ec '
+              printf "LANG=%s\\n" "${LANG:-unset}"
+              available_locales="$(locale -a 2>/dev/null || true)"
+              printf "%s\\n" "$available_locales"
+              if printf "%s\\n" "$available_locales" | grep --extended-regexp --ignore-case --quiet "^yi_US([.@].*)?$"; then
+                echo "yi_US_locale=present"
+              else
+                echo "yi_US_locale=absent"
+              fi
+            '
+          done
+
+          echo "=== SQLite native build features retained for liblastlog2 dependency ==="
+          for service in api worker; do
+            docker compose --env-file .env exec --no-TTY "$service" python -c '
+          import ctypes
+          library = ctypes.CDLL("libsqlite3.so.0")
+          library.sqlite3_libversion.restype = ctypes.c_char_p
+          library.sqlite3_compileoption_used.argtypes = [ctypes.c_char_p]
+          library.sqlite3_compileoption_used.restype = ctypes.c_int
+          print("sqlite_version=" + library.sqlite3_libversion().decode())
+          for option in ("ENABLE_FTS5", "ENABLE_SESSION", "ENABLE_PREUPDATE_HOOK", "ENABLE_COLUMN_METADATA"):
+              enabled = bool(library.sqlite3_compileoption_used(option.encode()))
+              print("sqlite_" + option.lower() + "=" + str(enabled).lower())
+          '
+          done
+
+          echo "=== C++ GNU PBDS usage for CVE-2026-102010 ==="
+          if grep -R -n -E '__gnu_pbds|binary_heap_tag|priority_queue.*erase_if|erase_if' backend/app backend/migrations --include='*.py' --include='*.cpp' --include='*.cc' --include='*.hpp' --include='*.h'; then
+            echo "Review C++ PBDS usage for CVE-2026-102010." >&2
+            exit 1
+          fi
+          echo "backend_pbds_binary_heap_usage=none"
+
+          echo "=== ACL command-line tools for CVE-2026-54369 and CVE-2026-54370 ==="
+          for service in db api migrate worker; do
+            image_id="$(docker compose --env-file .env images --quiet "$service" | head -n 1)"
+            test -n "$image_id"
+            docker run --rm --entrypoint sh "$image_id" -ec '
+              for tool in getfacl setfacl chacl; do
+                if command -v "$tool" >/dev/null 2>&1; then
+                  printf "%s=present\\n" "$tool"
+                else
+                  printf "%s=absent\\n" "$tool"
+                fi
+              done
+            '
+          done
+
       - name: Verify PostgreSQL XML and Perl parser components are excluded
         shell: bash
         run: |
