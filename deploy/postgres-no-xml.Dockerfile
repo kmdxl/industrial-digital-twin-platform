@@ -88,6 +88,19 @@ COPY --from=postgres-builder /usr/local /usr/local
 RUN set -eux; \
     . /etc/os-release; \
     test "$VERSION_CODENAME" = trixie; \
+    apt-get update; \
+    apt-get install --yes --only-upgrade --no-install-recommends libc-bin libc6; \
+    check_package_version() { \
+        package="$1"; \
+        minimum="$2"; \
+        actual="$(dpkg-query --show --showformat='${Version}' "$package")"; \
+        if ! dpkg --compare-versions "$actual" ge "$minimum"; then \
+            echo "$package is $actual; expected at least $minimum" >&2; \
+            exit 1; \
+        fi; \
+    }; \
+    check_package_version libc-bin '2.41-12+deb13u6'; \
+    check_package_version libc6 '2.41-12+deb13u6'; \
     install --directory /etc/ld.so.conf.d; \
     printf '%s\\n' /usr/local/lib > /etc/ld.so.conf.d/postgresql-local.conf; \
     ldconfig; \
@@ -148,4 +161,6 @@ RUN set -eux; \
     sed --in-place --regexp-extended "s!^#?(listen_addresses)[[:space:]]*=[[:space:]]*[^[:space:]]+.*!\\1 = '*'!" "$sample_config"; \
     grep --fixed-strings "listen_addresses = '*'" "$sample_config"; \
     pg_config --version; \
-    pg_config --configure
+    pg_config --configure; \
+    apt-get clean; \
+    rm -rf /var/lib/apt/lists/*
