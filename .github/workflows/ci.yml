@@ -180,10 +180,7 @@ jobs:
 
           check_floor libc-bin '2.41-12+deb13u6'
           check_floor libc6 '2.41-12+deb13u6'
-          if dpkg-query --show --showformat='${db:Status-Status}' libsqlite3-0 2>/dev/null | grep --quiet --exact-match installed; then
-            echo "libsqlite3-0 is unexpectedly installed in a production image." >&2
-            exit 1
-          fi
+          check_floor libsqlite3-0 '3.46.1-7+deb13u2'
           IMAGE_CHECK
 
             if [ "$service" != "db" ]; then
@@ -276,21 +273,16 @@ jobs:
             echo "digest_md5_plugin=absent"
           '
 
-          echo "=== SQLite runtime engine is excluded from all production images ==="
-          for service in db api migrate worker; do
+          echo "=== SQLite application bindings are absent from Python runtime images ==="
+          for service in api migrate worker; do
             image_id="$(docker compose --env-file .env images --quiet "$service" | head -n 1)"
             test -n "$image_id"
-            docker run --rm --entrypoint sh "$image_id" -ec '
-              if dpkg-query --show --showformat="${db:Status-Status}" libsqlite3-0 2>/dev/null | grep --quiet --exact-match installed; then
-                echo "libsqlite3-0 is unexpectedly installed." >&2
-                exit 1
-              fi
-            '
-            if [ "$service" != "db" ]; then
-              docker run --rm --entrypoint python "$image_id" -c 'import importlib.util; assert importlib.util.find_spec("_sqlite3") is None'
-            fi
-            printf '%s: SQLite runtime unavailable\n' "$service"
+            docker run --rm --entrypoint python "$image_id" -c 'import importlib.util; assert importlib.util.find_spec("_sqlite3") is None; print("python_sqlite_extension=absent")'
+            printf '%s: Python SQLite binding unavailable\\n' "$service"
           done
+
+          echo "=== SQLite OS library remains as a Debian util-linux dependency ==="
+          docker compose --env-file .env exec --no-TTY db dpkg-query --show --showformat='${Package}=${Version}\\n' libsqlite3-0 liblastlog2-2 util-linux
 
           echo "=== Runtime privilege boundary for util-linux CVEs ==="
           for service_user in "db:999:999" "api:10001:10001" "worker:10001:10001"; do
@@ -334,7 +326,7 @@ jobs:
               echo "The PostgreSQL binary links to an excluded optional library." >&2
               exit 1
             fi
-            for package in libxml2 libxslt1.1 libsqlite3-0 libperl5.40 perl-modules-5.40; do
+            for package in libxml2 libxslt1.1 libperl5.40 perl-modules-5.40; do
               if dpkg-query --show --showformat="${db:Status-Status}" "$package" 2>/dev/null | grep --quiet --exact-match installed; then
                 echo "$package is unexpectedly installed." >&2
                 exit 1
