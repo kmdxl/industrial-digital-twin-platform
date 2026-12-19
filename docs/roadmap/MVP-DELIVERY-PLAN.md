@@ -171,9 +171,9 @@ Only after the M1 model workflow is stable:
 
 ## 6. Immediate status and next action
 
-**Current state:** Plan persisted; MVP branch remains at the M0a baseline. No product-model code has been written.
+**Current state:** Plan and non-code inspection are persisted on the MVP branch. The branch remains at the M0a baseline; no application or product-model code has been written. The Bookworm image's exact `mount` file mode remains unverified.
 
-**Next action:** Complete the non-code inspection needed to scope Step 1, then notify the owner and hand the coding portion to Claude. After the hardening change passes CI, begin the M1 Factory Model implementation brief.
+**Next action:** The non-code inspection is complete. Notify the owner and hand the narrowly scoped Dockerfile/test/CI implementation to Claude before any code edits. After that change passes CI, begin the M1 Factory Model implementation brief.
 
 When resuming work, read this document first, verify the current GitHub branch heads and latest workflow runs, then continue from the first incomplete action. Do not recreate completed work.
 
