@@ -12,8 +12,10 @@ NGINX_IMAGE_TAG = "idtp-nginx:1.30-alpine-security1"
 
 def test_compose_pins_runtime_images_and_persists_postgres_18_data_root():
     compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
-    postgres_dockerfile = (ROOT / "deploy/postgres.Dockerfile").read_text(encoding="utf-8")
-    assert "idtp-postgres:18.7-trixie-eval1" in compose
+    postgres_dockerfile = (ROOT / "deploy/postgres-no-xml.Dockerfile").read_text(encoding="utf-8")
+    assert "idtp-postgres:18.7-trixie-no-xml-eval1" in compose
+    assert "dockerfile: deploy/postgres-no-xml.Dockerfile" in compose
+    assert "FROM debian:trixie-slim AS postgres-builder" in postgres_dockerfile
     assert "FROM postgres:18.7-trixie" in postgres_dockerfile
     assert NGINX_IMAGE_TAG in compose
     assert "idtp_pgdata:/var/lib/postgresql\n" in compose
@@ -49,9 +51,39 @@ def test_postgres_trixie_image_updates_only_verified_packages_and_enforces_secur
     for package_floor in (
         "libc-bin '2.41-12+deb13u6'",
         "libc6 '2.41-12+deb13u6'",
-        "libsqlite3-0 '3.46.1-7+deb13u2'",
     ):
         assert package_floor in backend_dockerfile
+    assert 'rm -- "$sqlite_extension";' in backend_dockerfile
+    assert "apt-get purge --yes --no-install-recommends libsqlite3-0;" in backend_dockerfile
+    assert "COPY --chown=10001:10001 backend/app /app/backend/app" in backend_dockerfile
+    assert "COPY --chown=10001:10001 backend/migrations /app/backend/migrations" in backend_dockerfile
+    assert "COPY --chown=10001:10001 backend/alembic.ini /app/backend/alembic.ini" in backend_dockerfile
+    assert "COPY --chown=10001:10001 backend /app/backend" not in backend_dockerfile
+
+
+def test_postgres_no_xml_source_build_removes_xml_and_unused_perl_runtime():
+    dockerfile = (ROOT / "deploy/postgres-no-xml.Dockerfile").read_text(encoding="utf-8")
+    assert "ARG PG_VERSION=18.7" in dockerfile
+    assert "ARG PG_SHA256=441dfae4280cae3e0425e5f876f80559fb0731c140f1aae22b3e5a54d0411bfd" in dockerfile
+    assert "https://ftp.postgresql.org/pub/source/v${PG_VERSION}/postgresql-${PG_VERSION}.tar.bz2" in dockerfile
+    assert "--without-libxml" in dockerfile
+    assert "--with-libxslt" not in dockerfile
+    assert "--with-perl" not in dockerfile
+    assert "libxml2" in dockerfile and "libxslt1.1" in dockerfile
+    assert "libperl5.40" in dockerfile and "perl-modules-5.40" in dockerfile
+    assert "ldd \"$(command -v postgres)\"" in dockerfile
+    assert "Module::Load.pm remains installed" in dockerfile
+    assert "libsqlite3-0 remains installed" in dockerfile
+
+
+def test_production_backend_image_excludes_the_sqlite_extension_and_dev_tests():
+    dockerfile = (ROOT / "deploy/backend.Dockerfile").read_text(encoding="utf-8")
+    assert 'import _sqlite3; print(_sqlite3.__file__)' in dockerfile
+    assert "import sqlite3" in dockerfile
+    assert "apt-get purge --yes --no-install-recommends libsqlite3-0" in dockerfile
+    assert "backend/tests" not in dockerfile
+    assert "COPY --chown=10001:10001 backend/app" in dockerfile
+    assert "COPY --chown=10001:10001 backend/migrations" in dockerfile
 
 
 def test_offline_export_pulls_upstream_nginx_base_before_building_local_images():
