@@ -426,6 +426,35 @@ jobs:
             '
           done
 
+      - name: Simulate ncurses-bin removal without changing runtime images
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          for service in db api migrate worker; do
+            image_id="$(docker compose --env-file .env images --quiet "$service" | head -n 1)"
+            test -n "$image_id"
+            echo "=== APT purge simulation for $service ==="
+            docker run --rm --entrypoint sh "$image_id" -ec '
+              package_status="$(dpkg-query --show --showformat="${db:Status-Status}" ncurses-bin 2>/dev/null || true)"
+              printf "ncurses_bin_status=%s\\n" "${package_status:-not-installed}"
+              if [ "$package_status" != installed ]; then
+                echo "ncurses_bin_purge_plan=not-installed"
+                exit 0
+              fi
+              apt-get update --quiet
+              simulation="$(apt-get --simulate --purge remove ncurses-bin)"
+              printf "%s\\n" "$simulation"
+              removals="$(printf "%s\\n" "$simulation" | awk "/^Remv / { print \$2 }" | sort -u)"
+              printf "packages_to_remove=%s\\n" "$(printf "%s" "$removals" | tr "\\n" " ")"
+              if [ "$removals" = "ncurses-bin" ]; then
+                echo "ncurses_bin_isolated_removal=yes"
+              else
+                echo "ncurses_bin_isolated_removal=no"
+              fi
+            '
+          done
+
       - name: Verify PostgreSQL XML and Perl parser components are excluded
         shell: bash
         run: |
