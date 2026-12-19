@@ -31,11 +31,6 @@ RUN set -eux; \
         echo 'SQLite remains importable in the production backend image.' >&2; \
         exit 1; \
     fi; \
-    apt-get purge --yes --no-install-recommends libsqlite3-0; \
-    if dpkg-query --show --showformat='${db:Status-Status}' libsqlite3-0 2>/dev/null | grep --quiet --exact-match installed; then \
-        echo 'libsqlite3-0 remains installed in the production backend image.' >&2; \
-        exit 1; \
-    fi; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/*; \
     groupadd --system --gid 10001 idtp; \
