@@ -339,23 +339,28 @@ jobs:
             test "$(postgres --version)" = "postgres (PostgreSQL) 18.7"
           '
 
-          echo "=== SQL/XML function and parser boundary under app_runtime ==="
-          xml_helper_count="$(
-            docker compose --env-file .env exec --no-TTY db sh -ec 'export PGPASSWORD="$APP_RUNTIME_PASSWORD"; exec psql --host 127.0.0.1 --username app_runtime --dbname idtp --no-psqlrc --tuples-only --no-align' <<'SQL'
-          SELECT count(*)
-          FROM pg_catalog.pg_proc
-          WHERE proname = 'xml_is_well_formed_document';
+          echo "=== SQL/XML parser functionality is unavailable under app_runtime ==="
+          if docker compose --env-file .env exec --no-TTY db sh -ec 'export PGPASSWORD="$APP_RUNTIME_PASSWORD"; exec psql --host 127.0.0.1 --username app_runtime --dbname idtp --no-psqlrc --set ON_ERROR_STOP=1' <<'SQL' >/dev/null 2>&1
+          SELECT pg_catalog.xml_is_well_formed_document('<root/>');
           SQL
-          )"
-          xml_helper_count="$(printf '%s' "$xml_helper_count" | tr -d '[:space:]')"
-          printf 'xml_helper_function_count=%s\n' "$xml_helper_count"
-          test "$xml_helper_count" = "0"
+          then
+            echo "The XML helper unexpectedly accepted XML input." >&2
+            exit 1
+          fi
 
           if docker compose --env-file .env exec --no-TTY db sh -ec 'export PGPASSWORD="$APP_RUNTIME_PASSWORD"; exec psql --host 127.0.0.1 --username app_runtime --dbname idtp --no-psqlrc --set ON_ERROR_STOP=1' <<'SQL' >/dev/null 2>&1
           SELECT XMLPARSE(DOCUMENT '<root/>');
           SQL
           then
             echo "SQL/XML parser unexpectedly accepted XML input." >&2
+            exit 1
+          fi
+
+          if docker compose --env-file .env exec --no-TTY db sh -ec 'export PGPASSWORD="$APP_RUNTIME_PASSWORD"; exec psql --host 127.0.0.1 --username app_runtime --dbname idtp --no-psqlrc --set ON_ERROR_STOP=1' <<'SQL' >/dev/null 2>&1
+          SELECT '<root/>'::pg_catalog.xml;
+          SQL
+          then
+            echo "The XML data type unexpectedly accepted XML input." >&2
             exit 1
           fi
           echo "sql_xml_parser=unavailable"
