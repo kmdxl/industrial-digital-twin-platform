@@ -81,8 +81,6 @@ FROM postgres:18.7-trixie
 ARG PG_VERSION=18.7
 
 ENV PATH="/usr/local/bin:/usr/local/sbin:${PATH}"
-ENV PG_VERSION=${PG_VERSION}
-
 COPY --from=postgres-builder /usr/local /usr/local
 
 RUN set -eux; \
