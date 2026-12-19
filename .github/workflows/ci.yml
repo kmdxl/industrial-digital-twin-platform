@@ -194,9 +194,13 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          for service in api migrate worker; do
+          for service in api worker; do
             docker compose --env-file .env exec --no-TTY "$service" python -c 'import importlib.util; from sqlalchemy.engine import make_url; from app.config import get_settings; settings = get_settings(); url = make_url(settings.database_url); assert settings.environment == "production"; assert url.drivername == "postgresql+psycopg" and url.username == "app_runtime"; assert importlib.util.find_spec("_sqlite3") is None; print("environment=" + settings.environment + "; driver=" + url.drivername + "; role=" + url.username + "; sqlite_extension=absent")'
           done
+
+          migrate_id="$(docker compose --env-file .env ps --all --quiet migrate)"
+          test -n "$migrate_id"
+          docker inspect "$migrate_id" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep --extended-regexp --quiet '^IDTP_DATABASE_URL=postgresql\+psycopg://app_migrator:'
 
       - name: Verify Perl Module::Load exposure boundary for CVE-2026-151128 and CVE-2026-151129
         shell: bash
