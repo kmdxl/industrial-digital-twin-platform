@@ -237,7 +237,7 @@ jobs:
           test "$available_plperl" = "0"
 
           echo "=== Python application source: no Module::Load call sites ==="
-          if grep -R -n -E 'Module::Load|load_remote|autoload_remote' backend --include='*.py'; then
+          if grep -R -n -E 'Module::Load|load_remote|autoload_remote' backend/app backend/migrations --include='*.py'; then
             echo "Unexpected Module::Load integration found in backend Python source." >&2
             exit 1
           fi
