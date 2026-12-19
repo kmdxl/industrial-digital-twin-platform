@@ -309,6 +309,87 @@ jobs:
             '
           done
 
+      - name: Diagnose optional feature exposure for new Trixie CVE matches
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          echo "=== Cyrus SASL DIGEST-MD5 plugin presence for CVE-2026-107161 ==="
+          docker compose --env-file .env exec --no-TTY db sh -ec '
+            found="$(find /usr/lib -type f -iname "*digest*md5*" -print 2>/dev/null || true)"
+            if [ -n "$found" ]; then
+              printf "%s\n" "$found"
+            else
+              echo "digest_md5_plugin=not-found"
+            fi
+          '
+
+          echo "=== GnuPG TPM daemon and device availability for CVE-2026-24882 ==="
+          docker compose --env-file .env exec --no-TTY db sh -ec '
+            found="$(find /usr/bin /usr/lib /usr/libexec -type f -name "*tpm2daemon*" -print 2>/dev/null || true)"
+            if [ -n "$found" ]; then
+              printf "%s\n" "$found"
+            else
+              echo "tpm2daemon=not-found"
+            fi
+            for device in /dev/tpm0 /dev/tpmrm0; do
+              if [ -e "$device" ]; then
+                printf "tpm_device=%s\n" "$device"
+              fi
+            done
+          '
+
+          echo "=== SQLite compile-time features and default secure-delete mode ==="
+          docker compose --env-file .env exec --no-TTY api python - <<'PY'
+          import sqlite3
+
+          with sqlite3.connect(":memory:") as connection:
+              options = {row[0] for row in connection.execute("PRAGMA compile_options")}
+              print(f"sqlite_version={sqlite3.sqlite_version}")
+              for feature in ("ENABLE_FTS5", "ENABLE_SESSION", "ENABLE_PREUPDATE_HOOK"):
+                  print(f"{feature.lower()}={'yes' if feature in options else 'no'}")
+              try:
+                  connection.execute("CREATE VIRTUAL TABLE temp.fts5_probe USING fts5(content)")
+                  print("fts5_virtual_table_probe=available")
+              except sqlite3.OperationalError as exc:
+                  print(f"fts5_virtual_table_probe=unavailable ({exc})")
+              print(f"secure_delete_default={connection.execute('PRAGMA secure_delete').fetchone()[0]}")
+          PY
+
+          echo "=== Container mount privilege boundary for CVE-2026-76642, CVE-2026-78408, CVE-2026-78409, and CVE-2026-78410 ==="
+          for service in db api worker; do
+            container_id="$(docker compose --env-file .env ps --quiet "$service")"
+            test -n "$container_id"
+
+            security_status="$(docker exec "$container_id" sh -ec 'grep -E "^(CapEff|NoNewPrivs):" /proc/self/status')"
+            cap_eff="$(printf '%s\n' "$security_status" | awk '$1 == "CapEff:" {print $2}')"
+            no_new_privs="$(printf '%s\n' "$security_status" | awk '$1 == "NoNewPrivs:" {print $2}')"
+            test -n "$cap_eff"
+            test "$no_new_privs" = "1"
+
+            capability_mask=$((16#$cap_eff))
+            if (( capability_mask & (1 << 21) )); then
+              echo "$service unexpectedly has CAP_SYS_ADMIN." >&2
+              exit 1
+            fi
+
+            fstab="$(docker exec "$container_id" sh -ec 'test ! -f /etc/fstab || cat /etc/fstab')"
+            active_fstab="$(printf '%s\n' "$fstab" | sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d')"
+            if [ -n "$active_fstab" ]; then
+              printf '%s has active /etc/fstab entries:\n%s\n' "$service" "$active_fstab" >&2
+              exit 1
+            fi
+
+            printf '%s: no_new_privs=%s; cap_sys_admin=no; active_fstab_entries=0\n' "$service" "$no_new_privs"
+          done
+
+          echo "=== Application source references to namespace entry and mount-hook options ==="
+          if grep -R -n -E -- '--join-cgroup|nsenter|X-mount\.(idmap|subdir|owner|group|mode)' backend/app scripts deploy; then
+            echo "Review the source references above for util-linux CVE applicability."
+          else
+            echo "application_mount_namespace_references=none"
+          fi
+
       - name: Diagnose PostgreSQL XML parser exposure for CVE-2026-6653
         shell: bash
         run: |
