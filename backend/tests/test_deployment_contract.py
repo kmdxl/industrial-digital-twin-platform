@@ -13,8 +13,8 @@ NGINX_IMAGE_TAG = "idtp-nginx:1.30-alpine-security1"
 def test_compose_pins_runtime_images_and_persists_postgres_18_data_root():
     compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
     postgres_dockerfile = (ROOT / "deploy/postgres.Dockerfile").read_text(encoding="utf-8")
-    assert "idtp-postgres:18.7-bookworm-security1" in compose
-    assert "FROM postgres:18.7-bookworm" in postgres_dockerfile
+    assert "idtp-postgres:18.7-trixie-eval1" in compose
+    assert "FROM postgres:18.7-trixie" in postgres_dockerfile
     assert NGINX_IMAGE_TAG in compose
     assert "idtp_pgdata:/var/lib/postgresql\n" in compose
     assert "idtp_pgdata:/var/lib/postgresql/data" not in compose
@@ -23,7 +23,7 @@ def test_compose_pins_runtime_images_and_persists_postgres_18_data_root():
     assert "postgresql+psycopg://app_migrator:" in compose
 
 
-def test_postgres_security_image_updates_only_verified_packages_and_keeps_server_version():
+def test_postgres_trixie_image_updates_only_verified_packages_and_enforces_security_floors():
     dockerfile = (ROOT / "deploy/postgres.Dockerfile").read_text(encoding="utf-8")
     assert "--only-upgrade" in dockerfile
     assert "apt-get upgrade" not in dockerfile
@@ -36,9 +36,22 @@ def test_postgres_security_image_updates_only_verified_packages_and_keeps_server
         "login '1:4.13.1+dfsg1-0+deb12u1'",
         "passwd '1:4.13.1+dfsg1-0+deb12u1'",
         "zlib1g '1:1.2.13.dfsg-1+deb12u1'",
+        "libc-bin '2.41-12+deb13u6'",
+        "libc6 '2.41-12+deb13u6'",
+        "libsqlite3-0 '3.46.1-7+deb13u2'",
     )
     for package_floor in required_package_floors:
         assert package_floor in dockerfile
+    assert 'test "$VERSION_CODENAME" = trixie;' in dockerfile
+
+    backend_dockerfile = (ROOT / "deploy/backend.Dockerfile").read_text(encoding="utf-8")
+    assert "FROM python:3.13.18-slim-trixie" in backend_dockerfile
+    for package_floor in (
+        "libc-bin '2.41-12+deb13u6'",
+        "libc6 '2.41-12+deb13u6'",
+        "libsqlite3-0 '3.46.1-7+deb13u2'",
+    ):
+        assert package_floor in backend_dockerfile
 
 
 def test_offline_export_pulls_upstream_nginx_base_before_building_local_images():
