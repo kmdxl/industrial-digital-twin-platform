@@ -176,3 +176,19 @@ Only after the M1 model workflow is stable:
 **Next action:** Complete the non-code inspection needed to scope Step 1, then notify the owner and hand the coding portion to Claude. After the hardening change passes CI, begin the M1 Factory Model implementation brief.
 
 When resuming work, read this document first, verify the current GitHub branch heads and latest workflow runs, then continue from the first incomplete action. Do not recreate completed work.
+
+## 7. Step 1 non-code inspection record (2026-12-20)
+
+Inspected the Bookworm-based MVP branch at the baseline before any code changes.
+
+- `deploy/backend.Dockerfile` uses `python:3.13.18-slim-bookworm`, installs/upgrades the OS package set, creates the dedicated `idtp` user (UID/GID 10001), and switches to that non-root user. It does not explicitly invoke `mount`.
+- `compose.yaml` applies `no-new-privileges:true` to `migrate`, `api`, and `worker`; `migrate`, `api`, and `worker` are configured read-only. The app services use the same backend Dockerfile.
+- Inspected all 21 Python/shell files under `backend/app/` and `scripts/`: no references to `mount`, `subprocess`, `os.system`, `Popen`, or `shutil.which` were found.
+- Existing `backend/tests/test_deployment_contract.py` verifies non-root backend execution and read-only Compose constraints, but it does not verify the setuid bit on `/usr/bin/mount`.
+- The current CI Compose smoke job builds and starts the backend images but does not explicitly assert that `mount` is absent or non-setuid.
+
+**Evidence limitation:** The setuid observation came from the Trixie evaluation diagnostics. The exact presence and mode of `/usr/bin/mount` in the Bookworm image used by `feature/mvp-demo-slice` remain unverified. Do not assume the Trixie observation proves the Bookworm image has the same file mode.
+
+**Decision for implementation:** The next code task is narrowly scoped: add a safe conditional removal of only the `mount` setuid bit if the binary exists, fail the build if the bit remains, and add runtime/deployment-contract regression checks for the backend images. Do not remove unrelated setuid bits, packages, or capabilities without a separate analysis.
+
+**Claude handoff status:** Required before modifying `deploy/backend.Dockerfile`, `backend/tests/test_deployment_contract.py`, or `.github/workflows/ci.yml`. No such code modifications have been made by ChatGPT.
