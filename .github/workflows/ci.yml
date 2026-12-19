@@ -200,7 +200,7 @@ jobs:
 
           migrate_id="$(docker compose --env-file .env ps --all --quiet migrate)"
           test -n "$migrate_id"
-          docker inspect "$migrate_id" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep --extended-regexp --quiet '^IDTP_DATABASE_URL=postgresql\+psycopg://app_migrator:'
+          docker inspect "$migrate_id" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep --extended-regexp --quiet '^IDTP_DATABASE_URL=postgresql[+]psycopg://app_migrator:'
 
       - name: Verify Perl Module::Load exposure boundary for CVE-2026-151128 and CVE-2026-151129
         shell: bash
