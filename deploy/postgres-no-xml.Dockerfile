@@ -51,7 +51,6 @@ RUN set -eux; \
     ./configure \
         --enable-option-checking=fatal \
         --enable-nls \
-        --enable-thread-safety \
         --disable-rpath \
         --with-uuid=e2fs \
         --with-pgport=5432 \
@@ -123,7 +122,6 @@ RUN set -eux; \
         postgresql-client-common \
         libxml2 \
         libxslt1.1 \
-        libsqlite3-0 \
         libperl5.40 \
         perl \
         perl-modules-5.40; do \
@@ -140,10 +138,6 @@ RUN set -eux; \
     rm -f /etc/apt/sources.list.d/pgdg.list /usr/local/share/keyrings/postgres.gpg.asc; \
     if dpkg-query --show --showformat='${db:Status-Status}' libxml2 2>/dev/null | grep --quiet --exact-match installed; then \
         echo 'libxml2 remains installed in the no-XML image.' >&2; \
-        exit 1; \
-    fi; \
-    if dpkg-query --show --showformat='${db:Status-Status}' libsqlite3-0 2>/dev/null | grep --quiet --exact-match installed; then \
-        echo 'libsqlite3-0 remains installed in the no-XML image.' >&2; \
         exit 1; \
     fi; \
     if find /usr/share/perl /usr/lib -type f -path '*/Module/Load.pm' -print -quit 2>/dev/null | grep --quiet .; then \
