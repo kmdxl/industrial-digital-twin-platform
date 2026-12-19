@@ -296,8 +296,8 @@ jobs:
             user="${service_user#*:}"
             printf '%s: ' "$service"
             docker compose --env-file .env exec --no-TTY --user "$user" "$service" sh -ec '
-              cap_eff="$(awk "$1 == \"CapEff:\" { print $2 }" /proc/self/status)"
-              no_new_privs="$(awk "$1 == \"NoNewPrivs:\" { print $2 }" /proc/self/status)"
+              cap_eff="$(sed -n "s/^CapEff:[[:space:]]*//p" /proc/self/status)"
+              no_new_privs="$(sed -n "s/^NoNewPrivs:[[:space:]]*//p" /proc/self/status)"
               printf "CapEff=%s NoNewPrivs=%s\n" "$cap_eff" "$no_new_privs"
               test "$cap_eff" = "0000000000000000"
               test "$no_new_privs" = "1"
