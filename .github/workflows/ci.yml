@@ -157,8 +157,8 @@ jobs:
           set -Eeuo pipefail
 
           echo "=== PostgreSQL image: Module::Load version and file presence ==="
-          module_load_version="$(docker compose --env-file .env exec --no-TTY db perl -MModule::Load -e 'print "$Module::Load::VERSION\\n"')"
-          printf 'postgres_module_load_version=%s\\n' "$module_load_version"
+          module_load_version="$(docker compose --env-file .env exec --no-TTY db perl -MModule::Load -e 'print "$Module::Load::VERSION\n"')"
+          printf 'postgres_module_load_version=%s\n' "$module_load_version"
           test -n "$module_load_version"
           docker compose --env-file .env exec --no-TTY db test -f /usr/share/perl/5.36.0/Module/Load.pm
 
@@ -171,7 +171,7 @@ jobs:
           SQL
           )"
           available_plperl="$(printf '%s' "$available_plperl" | tr -d '[:space:]')"
-          printf 'available_plperl_extensions=%s\\n' "$available_plperl"
+          printf 'available_plperl_extensions=%s\n' "$available_plperl"
           test "$available_plperl" = "0"
 
           echo "=== Backend images: Module::Load is not importable ==="
@@ -186,7 +186,7 @@ jobs:
               fi
               test ! -f /usr/share/perl/5.36.0/Module/Load.pm
             '
-            printf '%s: Module::Load unavailable\\n' "$service"
+            printf '%s: Module::Load unavailable\n' "$service"
           done
 
           echo "=== Python application source: no Module::Load call sites ==="
