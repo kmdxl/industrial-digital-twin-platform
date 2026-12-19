@@ -163,14 +163,16 @@ jobs:
                      current_user,
                      'pg_catalog.xml_is_well_formed_document(text)',
                      'EXECUTE'
-                 ) AS can_execute_xml_parser
+                 ) AS can_execute_xml_helper
           \gset
           \echo database_role=app_runtime
-          \echo can_execute_xml_parser=:can_execute_xml_parser
-          \if :can_execute_xml_parser
-          SELECT pg_catalog.xml_is_well_formed_document('<root/>') AS benign_xml_probe;
+          \echo can_execute_xml_helper=:can_execute_xml_helper
+          \if :can_execute_xml_helper
+          SELECT pg_catalog.xml_is_well_formed_document('<root/>') AS benign_xml_function_probe;
+          SELECT XMLPARSE(DOCUMENT '<root/>') IS NOT NULL AS benign_xmlparse_expression_probe;
+          SELECT '<root/>'::pg_catalog.xml IS NOT NULL AS benign_xml_cast_probe;
           \else
-          \echo "The runtime role cannot execute this XML function; parser probe skipped."
+          \echo "The runtime role cannot execute the XML helper function; parser-expression probes skipped."
           \endif
           SQL
       - name: Verify proxy edge publication and backend isolation
