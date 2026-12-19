@@ -420,6 +420,19 @@ def test_production_cookie_prefix_and_secure_flags(system):
     engine.dispose()
 
 
+def test_production_settings_reject_sqlite_database_url():
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    with pytest.raises(ValidationError, match="Production requires PostgreSQL"):
+        Settings(
+            environment="production",
+            database_url="sqlite:///:memory:",
+            security_pepper="production-test-pepper-which-is-long-enough",
+        )
+
+
 def test_production_settings_reject_non_runtime_database_user():
     from pydantic import ValidationError
 
