@@ -314,6 +314,17 @@ jobs:
         run: |
           set -Eeuo pipefail
 
+          echo "=== PostgreSQL build configuration and linked XML libraries ==="
+          docker compose --env-file .env exec --no-TTY db sh -ec '
+            pg_config --configure
+            echo "--- postgres binary XML linkage ---"
+            ldd "$(command -v postgres)" | grep -E "libxml2|libxslt" || true
+            echo "--- installed XML runtime package ---"
+            dpkg-query --show --showformat="${Package}=${Version}\n" libxml2
+            echo "--- reverse dependencies on libxml2 ---"
+            apt-cache rdepends --installed libxml2 | sed -n "1,35p"
+          '
+
           echo "=== PostgreSQL XML function availability and runtime-role privilege ==="
           docker compose --env-file .env exec --no-TTY db sh -ec 'export PGPASSWORD="$APP_RUNTIME_PASSWORD"; exec psql --host 127.0.0.1 --username app_runtime --dbname idtp --no-psqlrc --set ON_ERROR_STOP=1' <<'SQL'
           SELECT current_user AS database_role,
