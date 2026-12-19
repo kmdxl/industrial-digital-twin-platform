@@ -14,10 +14,10 @@ x-app-env: &app-env
 
 services:
   db:
-    image: idtp-postgres:18.7-trixie-eval1
+    image: idtp-postgres:18.7-trixie-no-xml-eval1
     build:
       context: .
-      dockerfile: deploy/postgres.Dockerfile
+      dockerfile: deploy/postgres-no-xml.Dockerfile
     restart: unless-stopped
     environment:
       POSTGRES_DB: idtp
