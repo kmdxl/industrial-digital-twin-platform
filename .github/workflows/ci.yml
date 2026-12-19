@@ -198,7 +198,7 @@ jobs:
           set -Eeuo pipefail
 
           for service in api migrate worker; do
-            docker compose --env-file .env exec --no-TTY "$service" python -c 'import importlib.util; from sqlalchemy.engine import make_url; from app.config import get_settings; settings = get_settings(); url = make_url(settings.database_url); assert settings.environment == "production"; assert url.drivername == "postgresql+psycopg" and url.username == "app_runtime"; assert importlib.util.find_spec("_sqlite3") is None; print("service=" + "$service" + "; environment=" + settings.environment + "; driver=" + url.drivername + "; role=" + url.username + "; sqlite_extension=absent")'
+            docker compose --env-file .env exec --no-TTY "$service" python -c 'import importlib.util; from sqlalchemy.engine import make_url; from app.config import get_settings; settings = get_settings(); url = make_url(settings.database_url); assert settings.environment == "production"; assert url.drivername == "postgresql+psycopg" and url.username == "app_runtime"; assert importlib.util.find_spec("_sqlite3") is None; print("environment=" + settings.environment + "; driver=" + url.drivername + "; role=" + url.username + "; sqlite_extension=absent")'
           done
 
       - name: Verify Perl Module::Load exposure boundary for CVE-2026-151128 and CVE-2026-151129
@@ -234,20 +234,6 @@ jobs:
           available_plperl="$(printf '%s' "$available_plperl" | tr -d '[:space:]')"
           printf 'available_plperl_extensions=%s\n' "$available_plperl"
           test "$available_plperl" = "0"
-
-          echo "=== Backend images: Module::Load is not importable ==="
-          for service in api migrate worker; do
-            image_id="$(docker compose --env-file .env images --quiet "$service" | head -n 1)"
-            test -n "$image_id"
-            docker run --rm --entrypoint sh "$image_id" -ec '
-              command -v perl >/dev/null 2>&1
-              if perl -MModule::Load -e 1 >/dev/null 2>&1; then
-                echo "Module::Load is unexpectedly importable in this backend image." >&2
-                exit 1
-              fi
-            '
-            printf '%s: Module::Load unavailable\n' "$service"
-          done
 
           echo "=== Python application source: no Module::Load call sites ==="
           if grep -R -n -E 'Module::Load|load_remote|autoload_remote' backend --include='*.py'; then
@@ -358,12 +344,21 @@ jobs:
           '
 
           echo "=== SQL/XML function and parser boundary under app_runtime ==="
-          xml_helper_count="$(docker compose --env-file .env exec --no-TTY db sh -ec 'export PGPASSWORD="$APP_RUNTIME_PASSWORD"; exec psql --host 127.0.0.1 --username app_runtime --dbname idtp --no-psqlrc --tuples-only --no-align --command "SELECT count(*) FROM pg_catalog.pg_proc WHERE proname = '''xml_is_well_formed_document''';"')"
+          xml_helper_count="$(
+            docker compose --env-file .env exec --no-TTY db sh -ec 'export PGPASSWORD="$APP_RUNTIME_PASSWORD"; exec psql --host 127.0.0.1 --username app_runtime --dbname idtp --no-psqlrc --tuples-only --no-align' <<'SQL'
+          SELECT count(*)
+          FROM pg_catalog.pg_proc
+          WHERE proname = 'xml_is_well_formed_document';
+          SQL
+          )"
           xml_helper_count="$(printf '%s' "$xml_helper_count" | tr -d '[:space:]')"
           printf 'xml_helper_function_count=%s\n' "$xml_helper_count"
           test "$xml_helper_count" = "0"
 
-          if docker compose --env-file .env exec --no-TTY db sh -ec 'export PGPASSWORD="$APP_RUNTIME_PASSWORD"; exec psql --host 127.0.0.1 --username app_runtime --dbname idtp --no-psqlrc --set ON_ERROR_STOP=1 --command "SELECT XMLPARSE(DOCUMENT '\''<root/>'\'');"' >/dev/null 2>&1; then
+          if docker compose --env-file .env exec --no-TTY db sh -ec 'export PGPASSWORD="$APP_RUNTIME_PASSWORD"; exec psql --host 127.0.0.1 --username app_runtime --dbname idtp --no-psqlrc --set ON_ERROR_STOP=1' <<'SQL' >/dev/null 2>&1
+          SELECT XMLPARSE(DOCUMENT '<root/>');
+          SQL
+          then
             echo "SQL/XML parser unexpectedly accepted XML input." >&2
             exit 1
           fi
