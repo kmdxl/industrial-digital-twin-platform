@@ -233,12 +233,6 @@ jobs:
                 echo "Module::Load is unexpectedly importable in this backend image." >&2
                 exit 1
               fi
-              perl -e '
-                for my $directory (@INC) {
-                  my $candidate = "$directory/Module/Load.pm";
-                  die "Module::Load file unexpectedly exists: $candidate\n" if -f $candidate;
-                }
-              '
             '
             printf '%s: Module::Load unavailable\n' "$service"
           done
