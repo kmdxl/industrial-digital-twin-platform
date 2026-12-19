@@ -216,10 +216,12 @@ jobs:
                 echo "Module::Load is unexpectedly importable in this runtime image." >&2
                 exit 1
               fi
-              if find /usr/share/perl /usr/lib -type f -path "*/Module/Load.pm" -print -quit 2>/dev/null | grep --quiet .; then
-                echo "Module::Load.pm unexpectedly exists in this runtime image." >&2
-                exit 1
-              fi
+              for relative_path in Module/Load.pm CPAN/Meta/YAML.pm Archive/Tar.pm; do
+                if find /usr/share/perl /usr/lib -type f -path "*/$relative_path" -print -quit 2>/dev/null | grep --quiet .; then
+                  echo "$relative_path unexpectedly exists in this runtime image." >&2
+                  exit 1
+                fi
+              done
             '
             printf '%s: Module::Load unavailable\n' "$service"
           done
@@ -306,6 +308,51 @@ jobs:
               fi
             '
           done
+
+      - name: Verify remaining optional runtime feature boundaries
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          echo "=== SQLite command-line shell and system lastlog dependency ==="
+          for service in db api migrate worker; do
+            image_id="$(docker compose --env-file .env images --quiet "$service" | head -n 1)"
+            test -n "$image_id"
+            docker run --rm --entrypoint sh "$image_id" -ec '
+              if command -v sqlite3 >/dev/null 2>&1; then
+                echo "The SQLite command-line shell is unexpectedly installed." >&2
+                exit 1
+              fi
+              if dpkg-query --show --showformat="${db:Status-Status}" sqlite3 2>/dev/null | grep --quiet --exact-match installed; then
+                echo "The sqlite3 CLI package is unexpectedly installed." >&2
+                exit 1
+              fi
+              lastlog_library="$(dpkg-query --listfiles liblastlog2-2 | grep "/liblastlog2\\.so" | head -n 1)"
+              test -n "$lastlog_library"
+              ldd "$lastlog_library" | grep --fixed-strings "libsqlite3.so.0"
+            '
+            printf '%s: sqlite3_cli=absent; liblastlog2_sqlite_dependency=present\\n' "$service"
+          done
+
+          echo "=== PostgreSQL has no Kerberos KDC and does not configure GSSAPI/SSPI authentication ==="
+          docker compose --env-file .env exec --no-TTY db sh -ec '
+            for command_name in krb5kdc kadmind kadmin; do
+              if command -v "$command_name" >/dev/null 2>&1; then
+                echo "$command_name is unexpectedly installed." >&2
+                exit 1
+              fi
+            done
+          '
+          gss_hba_rules="$(
+            docker compose --env-file .env exec --no-TTY db sh -ec 'export PGPASSWORD="$POSTGRES_PASSWORD"; exec psql --host 127.0.0.1 --username "$POSTGRES_USER" --dbname idtp --no-psqlrc --tuples-only --no-align' <<'SQL'
+          SELECT count(*)
+          FROM pg_catalog.pg_hba_file_rules
+          WHERE auth_method IN ('gss', 'sspi');
+          SQL
+          )"
+          gss_hba_rules="$(printf '%s' "$gss_hba_rules" | tr -d '[:space:]')"
+          printf 'postgres_gss_sspi_hba_rules=%s\\n' "$gss_hba_rules"
+          test "$gss_hba_rules" = "0"
 
       - name: Verify PostgreSQL XML and Perl parser components are excluded
         shell: bash
