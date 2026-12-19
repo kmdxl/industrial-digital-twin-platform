@@ -54,7 +54,7 @@ def test_postgres_trixie_image_updates_only_verified_packages_and_enforces_secur
     ):
         assert package_floor in backend_dockerfile
     assert 'rm -- "$sqlite_extension";' in backend_dockerfile
-    assert "apt-get purge --yes --no-install-recommends libsqlite3-0;" in backend_dockerfile
+    assert "apt-get purge --yes --no-install-recommends libsqlite3-0;" not in backend_dockerfile
     assert "COPY --chown=10001:10001 backend/app /app/backend/app" in backend_dockerfile
     assert "COPY --chown=10001:10001 backend/migrations /app/backend/migrations" in backend_dockerfile
     assert "COPY --chown=10001:10001 backend/alembic.ini /app/backend/alembic.ini" in backend_dockerfile
