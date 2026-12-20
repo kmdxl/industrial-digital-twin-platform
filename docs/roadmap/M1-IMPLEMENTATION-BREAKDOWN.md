@@ -98,6 +98,30 @@ Deliver a working backend draft-model workflow.
 
 M1-A does not yet include snapshots/publish, calendar, or frontend canvas. Those remain explicit M1 work, not silently completed by a backend draft API.
 
+### M1-A1: Core ORM schema and migration foundation (first Claude task)
+
+Keep the first coding increment deliberately narrow:
+- Extend the ORM with `asset_type`, `asset`, and `flow_link` core tables (or an equivalent normalized schema that is justified against the architecture).
+- Add one forward Alembic migration after M0a. Keep historical `0001` unchanged.
+- Add SQLite schema/constraint tests and PostgreSQL privilege/FK/partial-index integration tests.
+- Ensure the migration handles both a clean install where the current 0001 `Base.metadata.create_all()` may already have created M1 metadata tables, and an existing database already at the old 0001 revision where M1 tables are absent.
+- Scope only schema, migration, and tests. No API endpoints, templates, frontend, publish snapshots, or calendar in this subtask.
+- Review the schema before progressing to M1-A2 (domain services and draft API).
+
+**Recommended schema constraints for M1-A1:**
+- A global, system-owned asset-type catalog may omit `organization_id`; it is reference metadata, not customer data. Runtime may read it but must not mutate it.
+- All actual model assets and flow links are tenant-owned and carry `organization_id` and `factory_id`.
+- Asset parent, source-asset, and target-asset composite foreign keys must bind to the same organization and factory.
+- Asset code uniqueness is per factory and applies to archived assets too.
+- Store machine `sequence` in a typed integer column; constrain machine sequence to ≥ 1 and use a partial unique index for active (non-archived) machines within the same parent station. Do not impose factory-wide sequence uniqueness.
+- Store station `parallel_policy` as an explicit nullable string; do not silently coerce missing/unknown policy to `shared_queue`. The first-release supported value is `shared_queue`.
+- Store buffer capacity in a typed numeric/integer column with positive-value validation when present; extension properties remain JSON/JSONB and are schema-validated in the next service layer.
+- Store optional layout coordinates separately from material flow.
+- Flow-link kind in this first release is `material_flow`. No database constraint or validator may reject cycles or self-loops in a draft.
+- Do not add `model_version` in M1-A1; it is handled in M1-B with its own immutability and runtime privilege controls.
+
+**M1-A1 acceptance:** clean and upgrade migration paths pass, schema constraints are tested on SQLite and PostgreSQL, role grants are verified, and all existing M0a tests still pass.
+
 ### M1-B: Structural validation, Capability Profile, and immutable published versions
 
 - Structural validation validates safe references, type schemas, relationships, and required values.
