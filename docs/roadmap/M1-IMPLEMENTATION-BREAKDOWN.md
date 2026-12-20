@@ -216,7 +216,7 @@ Before the first M1 code edit, explicitly notify the owner that implementation i
 ## 7. Current state
 
 - M0a backend image hardening is closed by Run #159 (all three jobs Success).
-- Current MVP branch: `feature/mvp-demo-slice` at `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce`.
+- Working branch: `feature/mvp-demo-slice`; verify its live HEAD via GitHub before applying any patch.
 - Latest CI on the current branch HEAD is Run #164; `python-quality-security`, `postgres-integration`, and `compose-smoke` all succeeded.
 - The first implementation task, M1-A1, is defined and packaged in `docs/handoffs/CLAUDE-M1-A1-SCHEMA-HANDOFF-2026-12-20.md` with embedded source snapshot commit `43532f92fbe5601c23d7dbc9f93779450cbf98f7`.
 - M1-A1 is awaiting Claude's proposed diff. No M1 code, migrations, APIs, or frontend have been created yet.

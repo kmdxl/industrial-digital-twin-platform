@@ -51,7 +51,7 @@ As of 2026-12-20:
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| MVP branch HEAD | `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce` |
+| MVP branch HEAD | Re-verify live on GitHub whenever resuming; M1-A1 handoff-preparation checkpoint: `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce` |
 | MVP branch status | Contains the M0a baseline, completed backend mount SUID hardening, and planning/handoff documents; no M1 application or model-schema code yet |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security`, at the same baseline commit above |
 | Trixie evaluation branch | `eval/debian-trixie-base-images` |
@@ -59,7 +59,7 @@ As of 2026-12-20:
 | Trixie Run #150 | Success on the evaluation branch; validates that branch's CI, not the MVP branch |
 | M0a acceptance | Still In Progress; no final owner acceptance |
 | Backend mount hardening | Implemented in `9154502a5cddf84eb42cfb51735adfebd3e30c44`; Run #159 fully successful |
-| Latest MVP branch CI | Run #164 on current HEAD; all three jobs successful |
+| Latest MVP branch CI | Run #164 on handoff-preparation commit `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce`; all three jobs successful. Subsequent branch commits in this checkpoint are documentation-only. |
 | M0b | Not started / not accepted |
 | M1 | Planning and M1-A1 Claude handoff are prepared; awaiting the proposed schema/migration diff; no M1 application code yet |
 
@@ -175,7 +175,7 @@ Only after the M1 model workflow is stable:
 
 ## 6. Immediate status and next action
 
-**Current state (verified 2026-12-20):** The MVP branch is `feature/mvp-demo-slice` at `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce`. Backend mount SUID hardening is implemented in `9154502a5cddf84eb42cfb51735adfebd3e30c44` and fully validated by Run #159. The latest CI run on the current branch HEAD is Run #164, with all three jobs successful. M1 planning is complete for the first increment; the M1-A1 Claude handoff is committed. No M1 application code or migration has been written yet.
+**Current state (verified 2026-12-20):** The MVP branch is `feature/mvp-demo-slice`; verify its live HEAD through GitHub before applying any patch. Backend mount SUID hardening is implemented in `9154502a5cddf84eb42cfb51735adfebd3e30c44` and fully validated by Run #159. The latest CI run before the documentation-only status sync was Run #164 on `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce`, with all three jobs successful. M1 planning is complete for the first increment; the M1-A1 Claude handoff is committed. No M1 application code or migration has been written yet.
 
 **Next action:** The owner sends `docs/handoffs/CLAUDE-M1-A1-SCHEMA-HANDOFF-2026-12-20.md` to Claude with the prepared prompt. Claude returns a proposed unified diff only. ChatGPT reviews it against the requirements and source snapshot, then applies approved changes through GitHub and validates the actual repository with CI.
 
@@ -236,6 +236,6 @@ Inspected the Bookworm-based MVP branch at the baseline before any code changes.
 - The first implementation increment is **M1-A1: Core ORM schema and migration foundation**. It is intentionally limited to the asset-type catalogue, tenant/factory-scoped assets, flow links, a forward Alembic migration, schema tests, PostgreSQL integration checks, and the CI test invocation.
 - Historical migration `0001_m0a_identity_security.py` must remain unchanged. Migration `0002` must support both clean installations, where the historical dynamic metadata creation may already have created the new tables, and existing installations already at revision 0001 where those tables are absent.
 - M1-A1 explicitly excludes API endpoints, domain services, templates, publication/snapshots, calendar logic, and frontend work. Those are later increments and must not be smuggled into this schema task.
-- The complete Claude handoff is committed at `docs/handoffs/CLAUDE-M1-A1-SCHEMA-HANDOFF-2026-12-20.md`. It contains the task requirements and exact embedded source snapshots. Its source snapshot is commit `43532f92fbe5601c23d7dbc9f93779450cbf98f7`; the current branch HEAD is `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce`. Claude has no GitHub or local repository access and must return a proposed unified diff only.
+- The complete Claude handoff is committed at `docs/handoffs/CLAUDE-M1-A1-SCHEMA-HANDOFF-2026-12-20.md`. It contains the task requirements and exact embedded source snapshots. Its source snapshot is commit `43532f92fbe5601c23d7dbc9f93779450cbf98f7`; the handoff-preparation commit was `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce`. Claude has no GitHub or local repository access and must return a proposed unified diff only.
 - **Immediate next action:** The owner sends the handoff file and prepared message to Claude. On return, review the full diff before applying anything. ChatGPT is responsible for source-compatibility review, implementation through GitHub, test execution, and CI verification.
 - **Current implementation status:** no M1 application/schema code, migration, API, or frontend has been created. M1-A1 is awaiting Claude's proposed patch.
