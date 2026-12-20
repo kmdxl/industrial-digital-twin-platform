@@ -173,7 +173,7 @@ Only after the M1 model workflow is stable:
 
 **Current state:** Plan and non-code inspection are persisted on the MVP branch. The branch remains at the M0a baseline; no application or product-model code has been written. The Bookworm image's exact `mount` file mode remains unverified.
 
-**Next action:** The non-code inspection is complete. Notify the owner and hand the narrowly scoped Dockerfile/test/CI implementation to Claude before any code edits. After that change passes CI, begin the M1 Factory Model implementation brief.
+**Next action:** Backend mount SUID hardening is implemented and fully validated by Run #159. The next phase is M1 Factory Model planning and a scoped Claude handoff before any M1 code edits.
 
 When resuming work, read this document first, verify the current GitHub branch heads and latest workflow runs, then continue from the first incomplete action. Do not recreate completed work.
 
@@ -208,3 +208,29 @@ Inspected the Bookworm-based MVP branch at the baseline before any code changes.
   - At the time of this update, SBOM generation is in progress and Grype has not yet completed. Do not call the full workflow successful until all jobs finish.
 - The new image assertion proves the final `api`, `worker`, and `migrate` images have no setuid `/usr/bin/mount`. It does not yet establish from the captured logs whether the Bookworm base image originally contained the file or whether it was already non-setuid. Preserve that distinction unless the completed job logs provide the mode output.
 - Trixie evaluation branch remains separate and unchanged. No M1 Factory Model implementation has started.
+
+
+## 9. Step 1 closed: backend mount SUID hardening fully validated (2026-12-20)
+
+**Final result: SUCCESS.** GitHub Actions Run #159 completed successfully on commit `9154502a5cddf84eb42cfb51735adfebd3e30c44`.
+
+- Run #159: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50630102202
+- All three jobs completed with `success`:
+  - `python-quality-security`
+  - `postgres-integration`
+  - `compose-smoke`
+- The compose smoke job passed the explicit image-level verification that `/usr/bin/mount` is absent or does not have the setuid bit in each of the built `api`, `worker`, and `migrate` images.
+- Compose build/start, HTTPS/readiness/first-admin smoke test, offline image export/reload/install, SPDX and native Syft SBOM generation, and Grype vulnerability scanning all completed successfully.
+- This is a successful build, test, and vulnerability-scan workflow. It does **not** mean the images are vulnerability-free; retain the Grype findings and the report-only scanning policy.
+- The documentation update that recorded this result also passed GitHub Actions Run #160: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50630320748 (all three jobs successful).
+
+**Step 1 is closed.** Do not repeat the mount SUID change or its completed validation unless a later image/base-image change requires revalidation.
+
+## 10. Next phase: M1 Factory Model handoff preparation
+
+- Begin with a requirements-to-implementation breakdown for the M1 vertical slice, using `requirements.md`, `architecture.md`, `security-and-permissions.md`, existing authorization services, current models/API routes, Alembic conventions, and traceability.
+- Do the design and codebase inspection first. Do not edit application code during this analysis.
+- Prepare Claude handoff material as a document containing the task brief, all required source-file contents, exact blob SHAs, acceptance criteria, and tests. Claude has no GitHub or local repository access; do not ask it to fetch or modify the repository.
+- The M1 handoff should divide implementation into reviewable increments if the full vertical slice is too large for one Claude response. Preserve foreign-key tenant scoping, role permissions, audit behavior, draft graph flexibility, immutable published snapshots, deterministic canonical hashing, and the packaging demo template requirements.
+- Notify the owner before the first M1 code-writing task so Claude can execute it. ChatGPT remains responsible for reviewing the diff, applying approved changes through GitHub, and verifying CI.
+- No M1 implementation has started as of this update.
