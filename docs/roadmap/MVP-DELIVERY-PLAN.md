@@ -191,4 +191,20 @@ Inspected the Bookworm-based MVP branch at the baseline before any code changes.
 
 **Decision for implementation:** The next code task is narrowly scoped: add a safe conditional removal of only the `mount` setuid bit if the binary exists, fail the build if the bit remains, and add runtime/deployment-contract regression checks for the backend images. Do not remove unrelated setuid bits, packages, or capabilities without a separate analysis.
 
-**Claude handoff status:** Required before modifying `deploy/backend.Dockerfile`, `backend/tests/test_deployment_contract.py`, or `.github/workflows/ci.yml`. No such code modifications have been made by ChatGPT.
+**Claude handoff status:** Completed for this task. Claude returned a proposed patch and review report; ChatGPT reviewed and applied the accepted changes in commit `9154502a5cddf84eb42cfb51735adfebd3e30c44`. The three code files changed are `deploy/backend.Dockerfile`, `backend/tests/test_deployment_contract.py`, and `.github/workflows/ci.yml`. No M1 implementation was started.
+
+
+## 8. Backend mount SUID hardening implementation (2026-12-20)
+
+- Claude supplied a proposed patch and review bundle; it did not have repository, Docker, or GitHub access. Its sandbox checks were simulations only, not real image builds or CI.
+- ChatGPT reviewed the proposal against the current GitHub branch, confirmed that the three source-file blob SHAs in the handoff still matched, and independently confirmed that `api`, `worker`, and `migrate` all build from `deploy/backend.Dockerfile` and retain their non-root, read-only, `no-new-privileges` contracts.
+- Applied commit: `9154502a5cddf84eb42cfb51735adfebd3e30c44` (`fix(security): remove mount setuid from backend images`).
+- Scope is exactly three files: `deploy/backend.Dockerfile`, `backend/tests/test_deployment_contract.py`, and `.github/workflows/ci.yml`.
+- Dockerfile conditionally clears only the owner setuid bit on `/usr/bin/mount` when present and fails the build if the bit remains. The regression test verifies the Dockerfile contract. CI inspects the actual built images for API, Worker, and Migration, and fails if `mount` is present with SUID.
+- Run #159: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50630102202
+  - `python-quality-security`: Success.
+  - `postgres-integration`: Success.
+  - `compose-smoke`: the backend build/start, the new mount SUID assertion, HTTPS/readiness/first-admin smoke test, and offline image export/reload/install steps all passed.
+  - At the time of this update, SBOM generation is in progress and Grype has not yet completed. Do not call the full workflow successful until all jobs finish.
+- The new image assertion proves the final `api`, `worker`, and `migrate` images have no setuid `/usr/bin/mount`. It does not yet establish from the captured logs whether the Bookworm base image originally contained the file or whether it was already non-setuid. Preserve that distinction unless the completed job logs provide the mode output.
+- Trixie evaluation branch remains separate and unchanged. No M1 Factory Model implementation has started.
