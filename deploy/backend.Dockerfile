@@ -15,6 +15,19 @@ RUN apt-get update \
     && groupadd --system --gid 10001 idtp \
     && useradd --system --uid 10001 --gid idtp --home-dir /nonexistent --shell /usr/sbin/nologin idtp
 
+# Remove only the setuid bit from /usr/bin/mount, and only if the file exists. Nothing in this
+# image invokes mount; all other mode bits and all other setuid binaries are left unchanged.
+# This must stay as root, after the last apt-get step (a package upgrade can restore the mode),
+# and before USER. The build fails if the setuid bit is still present afterwards.
+RUN set -eu; \
+    if [ -e /usr/bin/mount ]; then \
+        chmod u-s /usr/bin/mount; \
+    fi; \
+    if [ -u /usr/bin/mount ]; then \
+        echo "ERROR: /usr/bin/mount still has the setuid bit after hardening." >&2; \
+        exit 1; \
+    fi
+
 COPY --chown=10001:10001 backend /app/backend
 WORKDIR /app/backend
 USER 10001:10001

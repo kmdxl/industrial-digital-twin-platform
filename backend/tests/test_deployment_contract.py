@@ -10,6 +10,17 @@ NGINX_BASE_IMAGE = f"nginx:1.30-alpine@{NGINX_BASE_DIGEST}"
 NGINX_IMAGE_TAG = "idtp-nginx:1.30-alpine-security1"
 
 
+def _dockerfile_instructions(relative_path: str) -> list[str]:
+    """Return Dockerfile instructions with comments and line continuations removed.
+
+    Whitespace is collapsed, so assertions do not depend on formatting or line wrapping.
+    """
+    lines = (ROOT / relative_path).read_text(encoding="utf-8").splitlines()
+    uncommented = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
+    joined = re.sub(r"\\[ \t]*\n", " ", uncommented)
+    return [re.sub(r"\s+", " ", line).strip() for line in joined.splitlines() if line.strip()]
+
+
 def test_compose_pins_runtime_images_and_persists_postgres_18_data_root():
     compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
     postgres_dockerfile = (ROOT / "deploy/postgres.Dockerfile").read_text(encoding="utf-8")
@@ -132,6 +143,30 @@ def test_backend_container_is_non_root_and_read_only_in_compose():
     assert "USER 10001:10001" in dockerfile
     assert compose.count("read_only: true") >= 3
     assert compose.count("no-new-privileges:true") >= 4
+
+
+def test_backend_image_clears_only_the_mount_setuid_bit_and_fails_closed():
+    instructions = _dockerfile_instructions("deploy/backend.Dockerfile")
+    hardening = [instruction for instruction in instructions if "chmod" in instruction]
+    assert len(hardening) == 1, "exactly one RUN instruction may change file modes"
+    run = hardening[0]
+    assert run.startswith("RUN ")
+
+    # Narrow change: one chmod, clearing only the user setuid bit, on /usr/bin/mount only.
+    chmod_commands = [command.strip() for command in re.findall(r"\bchmod\b[^;&|]*", run)]
+    assert chmod_commands == ["chmod u-s /usr/bin/mount"]
+
+    # Conditional on the file existing, so an absent executable is not an error.
+    exists = re.search(r"(?:\[ -e /usr/bin/mount \]|test -e /usr/bin/mount)", run)
+    assert exists is not None
+    assert exists.start() < run.index("chmod u-s /usr/bin/mount")
+
+    # Fail-closed: abort on any command failure, then fail if the setuid bit remains.
+    assert re.search(r"\bset -[a-z]*e[a-z]*\b", run)
+    setuid_check = re.search(r"(?:\[ -u /usr/bin/mount \]|test -u /usr/bin/mount)", run)
+    assert setuid_check is not None
+    assert setuid_check.start() > run.index("chmod u-s /usr/bin/mount")
+    assert "exit 1" in run[setuid_check.end():]
 
 
 def test_api_trusts_real_ip_only_when_explicitly_behind_the_proxy():

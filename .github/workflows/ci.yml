@@ -151,6 +151,39 @@ jobs:
         run: docker compose --env-file .env config --quiet
       - name: Build and start all M0a services
         run: docker compose --env-file .env up --build --detach
+      - name: Verify backend images do not ship a setuid /usr/bin/mount
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          # Inspect each service image directly (a fresh container started from the image ID),
+          # not the service container, so the exited migrate job is checked the same way.
+          for service in api worker migrate; do
+            image_id="$(docker compose --env-file .env images --quiet "$service" | sed -n '1p')"
+            if [ -z "$image_id" ]; then
+              echo "$service: could not resolve the backend image ID from Docker Compose." >&2
+              docker compose --env-file .env images "$service" >&2 || true
+              exit 1
+            fi
+
+            echo "=== $service ($image_id): /usr/bin/mount must be absent or not setuid ==="
+            if ! result="$(docker run --rm --pull never --network none --entrypoint sh "$image_id" -eu -c '
+              if [ ! -e /usr/bin/mount ]; then
+                echo "/usr/bin/mount: absent (nothing to harden)"
+                exit 0
+              fi
+              stat -L -c "/usr/bin/mount: present mode=%A (octal %a) owner=%U:%G" /usr/bin/mount
+              if [ -u /usr/bin/mount ]; then
+                echo "ERROR: /usr/bin/mount is present and still has the setuid bit." >&2
+                exit 1
+              fi
+              echo "/usr/bin/mount: setuid bit is not set"
+            ' 2>&1)"; then
+              printf '%s: setuid assertion FAILED for /usr/bin/mount in image %s\n%s\n' "$service" "$image_id" "$result" >&2
+              exit 1
+            fi
+            printf '%s\n' "$result"
+          done
       - name: Verify SQLite is not used by production API or Worker for CVE-2025-7458
         shell: bash
         run: |
