@@ -219,6 +219,7 @@ Before the first M1 code edit, explicitly notify the owner that implementation i
 - Working branch: `feature/mvp-demo-slice`; verify its live HEAD via GitHub before applying any patch.
 - Latest CI on the current branch HEAD is Run #164; `python-quality-security`, `postgres-integration`, and `compose-smoke` all succeeded.
 - The first implementation task, M1-A1, is defined and packaged in `docs/handoffs/CLAUDE-M1-A1-SCHEMA-HANDOFF-2026-12-20.md` with embedded source snapshot commit `43532f92fbe5601c23d7dbc9f93779450cbf98f7`.
-- M1-A1 is awaiting Claude's proposed diff. No M1 code, migrations, APIs, or frontend have been created yet.
+- Claude's first proposal was received in `M1-A1-REPORT.md` and `M1-A1-core-schema.patch`; initial review requested two revisions before applying it: enforce integer-only values on SQLite as well as PostgreSQL, and verify actual schema definitions (not just names) for pre-existing tables/indexes.
+- The proposed patch has not been applied. M1-A1 is awaiting a revised diff. No M1 code, migrations, APIs, or frontend have been committed.
 - M1 remains In Progress until M1-A through M1-D acceptance evidence is complete.
 - Do not claim the full M1 stage complete after only a draft API or a diagram.
