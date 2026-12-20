@@ -2,7 +2,7 @@
 
 **Project:** Industrial Digital Twin Platform  
 **Updated:** 2026-12-20  
-**Status:** Planning complete in principle; first implementation handoff is being prepared. No M1 application code has started.  
+**Status:** M1 planning is complete; the M1-A1 Claude handoff is prepared and committed. Awaiting Claude's proposed diff. No M1 application code has started.  
 **Working branch:** `feature/mvp-demo-slice`  
 **Continuity parent:** `a35d468212341e61cbc17eb3464a36d337dd6a8a`
 
@@ -215,8 +215,10 @@ Before the first M1 code edit, explicitly notify the owner that implementation i
 
 ## 7. Current state
 
-- M0a security hardening is closed by Run #159 (all three jobs Success).
-- M1-A is the first implementation increment to prepare for Claude.
-- No M1 code, migrations, APIs, or frontend have been created yet.
+- M0a backend image hardening is closed by Run #159 (all three jobs Success).
+- Current MVP branch: `feature/mvp-demo-slice` at `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce`.
+- Latest CI on the current branch HEAD is Run #164; `python-quality-security`, `postgres-integration`, and `compose-smoke` all succeeded.
+- The first implementation task, M1-A1, is defined and packaged in `docs/handoffs/CLAUDE-M1-A1-SCHEMA-HANDOFF-2026-12-20.md` with embedded source snapshot commit `43532f92fbe5601c23d7dbc9f93779450cbf98f7`.
+- M1-A1 is awaiting Claude's proposed diff. No M1 code, migrations, APIs, or frontend have been created yet.
 - M1 remains In Progress until M1-A through M1-D acceptance evidence is complete.
 - Do not claim the full M1 stage complete after only a draft API or a diagram.

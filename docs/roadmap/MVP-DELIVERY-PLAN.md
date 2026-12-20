@@ -51,15 +51,17 @@ As of 2026-12-20:
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| MVP branch HEAD | `df880b8d496e497b4fdd8d307688b407815cb139` |
-| MVP branch status | Created from the M0a baseline; no M1 implementation commit yet |
+| MVP branch HEAD | `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce` |
+| MVP branch status | Contains the M0a baseline, completed backend mount SUID hardening, and planning/handoff documents; no M1 application or model-schema code yet |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security`, at the same baseline commit above |
 | Trixie evaluation branch | `eval/debian-trixie-base-images` |
 | Trixie evaluation HEAD | `df9ce51ae3766febb8ef8a09981d8986cc2883ee` |
 | Trixie Run #150 | Success on the evaluation branch; validates that branch's CI, not the MVP branch |
 | M0a acceptance | Still In Progress; no final owner acceptance |
+| Backend mount hardening | Implemented in `9154502a5cddf84eb42cfb51735adfebd3e30c44`; Run #159 fully successful |
+| Latest MVP branch CI | Run #164 on current HEAD; all three jobs successful |
 | M0b | Not started / not accepted |
-| M1 | Planned next product phase; implementation has not started |
+| M1 | Planning and M1-A1 Claude handoff are prepared; awaiting the proposed schema/migration diff; no M1 application code yet |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
 
@@ -73,7 +75,9 @@ As of 2026-12-20:
 - Reconfirm the working branch and HEAD before every implementation handoff.
 - Do not repeat already-completed M0a or Trixie work.
 
-### Step 1: Small backend-image hardening review
+### Step 1: Small backend-image hardening review (Completed)
+
+**Status: Closed on 2026-12-20.** The implementation and full CI validation are recorded in sections 8-9 below. The following checklist is retained as the original acceptance criteria.
 
 The Trixie evaluation's corrected diagnostics observed `/usr/bin/mount` with the setuid bit in the API and Worker images. Those containers also had `no-new-privileges=1`, no effective Linux capabilities, and no `CAP_SYS_ADMIN`. This is evidence from the **Trixie evaluation branch only**; it does not yet establish the exact mode in the Bookworm-based MVP branch.
 
@@ -171,9 +175,9 @@ Only after the M1 model workflow is stable:
 
 ## 6. Immediate status and next action
 
-**Current state:** Plan and non-code inspection are persisted on the MVP branch. The branch remains at the M0a baseline; no application or product-model code has been written. The Bookworm image's exact `mount` file mode remains unverified.
+**Current state (verified 2026-12-20):** The MVP branch is `feature/mvp-demo-slice` at `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce`. Backend mount SUID hardening is implemented in `9154502a5cddf84eb42cfb51735adfebd3e30c44` and fully validated by Run #159. The latest CI run on the current branch HEAD is Run #164, with all three jobs successful. M1 planning is complete for the first increment; the M1-A1 Claude handoff is committed. No M1 application code or migration has been written yet.
 
-**Next action:** Backend mount SUID hardening is implemented and fully validated by Run #159. The next phase is M1 Factory Model planning and a scoped Claude handoff before any M1 code edits.
+**Next action:** The owner sends `docs/handoffs/CLAUDE-M1-A1-SCHEMA-HANDOFF-2026-12-20.md` to Claude with the prepared prompt. Claude returns a proposed unified diff only. ChatGPT reviews it against the requirements and source snapshot, then applies approved changes through GitHub and validates the actual repository with CI.
 
 When resuming work, read this document first, verify the current GitHub branch heads and latest workflow runs, then continue from the first incomplete action. Do not recreate completed work.
 
@@ -205,7 +209,7 @@ Inspected the Bookworm-based MVP branch at the baseline before any code changes.
   - `python-quality-security`: Success.
   - `postgres-integration`: Success.
   - `compose-smoke`: the backend build/start, the new mount SUID assertion, HTTPS/readiness/first-admin smoke test, and offline image export/reload/install steps all passed.
-  - At the time of this update, SBOM generation is in progress and Grype has not yet completed. Do not call the full workflow successful until all jobs finish.
+  - An interim note at the time of the first update said SBOM generation and Grype were still running. This was superseded by the completed result documented in section 9.
 - The new image assertion proves the final `api`, `worker`, and `migrate` images have no setuid `/usr/bin/mount`. It does not yet establish from the captured logs whether the Bookworm base image originally contained the file or whether it was already non-setuid. Preserve that distinction unless the completed job logs provide the mode output.
 - Trixie evaluation branch remains separate and unchanged. No M1 Factory Model implementation has started.
 
@@ -226,11 +230,12 @@ Inspected the Bookworm-based MVP branch at the baseline before any code changes.
 
 **Step 1 is closed.** Do not repeat the mount SUID change or its completed validation unless a later image/base-image change requires revalidation.
 
-## 10. Next phase: M1 Factory Model handoff preparation
+## 10. M1 Factory Model planning and first Claude handoff (Prepared)
 
-- Begin with a requirements-to-implementation breakdown for the M1 vertical slice, using `requirements.md`, `architecture.md`, `security-and-permissions.md`, existing authorization services, current models/API routes, Alembic conventions, and traceability.
-- Do the design and codebase inspection first. Do not edit application code during this analysis.
-- Prepare Claude handoff material as a document containing the task brief, all required source-file contents, exact blob SHAs, acceptance criteria, and tests. Claude has no GitHub or local repository access; do not ask it to fetch or modify the repository.
-- The M1 handoff should divide implementation into reviewable increments if the full vertical slice is too large for one Claude response. Preserve foreign-key tenant scoping, role permissions, audit behavior, draft graph flexibility, immutable published snapshots, deterministic canonical hashing, and the packaging demo template requirements.
-- Notify the owner before the first M1 code-writing task so Claude can execute it. ChatGPT remains responsible for reviewing the diff, applying approved changes through GitHub, and verifying CI.
-- No M1 implementation has started as of this update.
+- The M1 requirements-to-implementation breakdown is complete and is recorded in `docs/roadmap/M1-IMPLEMENTATION-BREAKDOWN.md`.
+- The first implementation increment is **M1-A1: Core ORM schema and migration foundation**. It is intentionally limited to the asset-type catalogue, tenant/factory-scoped assets, flow links, a forward Alembic migration, schema tests, PostgreSQL integration checks, and the CI test invocation.
+- Historical migration `0001_m0a_identity_security.py` must remain unchanged. Migration `0002` must support both clean installations, where the historical dynamic metadata creation may already have created the new tables, and existing installations already at revision 0001 where those tables are absent.
+- M1-A1 explicitly excludes API endpoints, domain services, templates, publication/snapshots, calendar logic, and frontend work. Those are later increments and must not be smuggled into this schema task.
+- The complete Claude handoff is committed at `docs/handoffs/CLAUDE-M1-A1-SCHEMA-HANDOFF-2026-12-20.md`. It contains the task requirements and exact embedded source snapshots. Its source snapshot is commit `43532f92fbe5601c23d7dbc9f93779450cbf98f7`; the current branch HEAD is `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce`. Claude has no GitHub or local repository access and must return a proposed unified diff only.
+- **Immediate next action:** The owner sends the handoff file and prepared message to Claude. On return, review the full diff before applying anything. ChatGPT is responsible for source-compatibility review, implementation through GitHub, test execution, and CI verification.
+- **Current implementation status:** no M1 application/schema code, migration, API, or frontend has been created. M1-A1 is awaiting Claude's proposed patch.
