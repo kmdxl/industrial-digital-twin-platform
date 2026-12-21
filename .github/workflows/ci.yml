@@ -51,6 +51,20 @@ jobs:
         working-directory: backend
         run: ruff check app migrations tests ../scripts/check_fastapi_security_floor.py
 
+  web-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24.16.0"
+      - name: Check browser JavaScript module syntax
+        run: |
+          node --input-type=module --check < web/assets/app.js
+          node --check web/assets/model-board.mjs
+      - name: Run frontend contract and layout tests
+        run: node --test web/tests/*.test.mjs
+
   postgres-integration:
     runs-on: ubuntu-latest
     env:
@@ -349,6 +363,15 @@ jobs:
           cat "$setup_body"
           test "$setup_status" = "201"
           python -c 'import json,sys; assert json.load(open(sys.argv[1]))["organization_slug"] == "ci-org"' "$setup_body"
+      - name: Verify browser ES module MIME type
+        shell: bash
+        run: |
+          content_type="$(curl --silent --show-error --insecure --output /dev/null --write-out '%{content_type}' https://127.0.0.1:8443/assets/model-board.mjs)"
+          echo "model-board.mjs content type: $content_type"
+          case "$content_type" in
+            application/javascript*) ;;
+            *) echo "The browser ES module was not served as JavaScript." >&2; exit 1 ;;
+          esac
       - name: Export, reload, and install from offline image bundle
         shell: bash
         run: |

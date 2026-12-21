@@ -1,70 +1,473 @@
+import {
+  getBoardBounds,
+  getFlowNodes,
+  resolveNodePositions
+} from "./model-board.mjs";
+
 (() => {
-  const $ = (selector) => document.querySelector(selector);
-  const state = { language: "ar", csrfToken: null, translations: {
+  const $ = function (selector) { return document.querySelector(selector); };
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const EDIT_ROLES = new Set(["Factory Manager", "Process Engineer / Analyst"]);
+  const BOARD_ROLES = new Set(["Factory Manager", "Process Engineer / Analyst", "Viewer"]);
+
+  const state = {
+    language: "ar",
+    csrfToken: null,
+    currentUser: null,
+    organization: null,
+    factories: [],
+    factory: null,
+    mode: "draft",
+    draft: null,
+    draftEtag: null,
+    published: null,
+    versions: [],
+    selectedLineId: null,
+    selectedAssetId: null,
+    renderPositions: new Map(),
+    renderNodes: [],
+    dirty: false,
+    dragging: null
+  };
+
+  const translations = {
     ar: {
-      eyebrow: "بيئة تشغيل محلية", title: "الأساس الصناعي يبدأ من هنا.",
-      intro: "واجهة أولية لإعداد المسؤول وتسجيل الدخول وإدارة جلسة الوصول. لا تتصل المنصة بمعدات المصنع ولا ترسل أوامر تحكم.",
-      firstRun: "الإعداد الأولي", setupTitle: "إنشاء المؤسسة والمسؤول الأول",
+      eyebrow: "بيئة تشغيل محلية",
+      title: "الأساس الصناعي يبدأ من هنا.",
+      intro: "نموذج رقمي قابل للتكوين لخطوط الإنتاج. لا تتصل المنصة بمعدات المصنع ولا ترسل أوامر تحكم.",
+      firstRun: "الإعداد الأولي",
+      setupTitle: "إنشاء المؤسسة والمسؤول الأول",
       setupHint: "أنشئ رمز الإعداد من سطر أوامر الخادم، ثم أدخله هنا. لا توجد كلمة مرور افتراضية.",
-      setupToken: "رمز الإعداد لمرة واحدة", orgName: "اسم المؤسسة", orgSlug: "معرّف المؤسسة",
-      adminName: "اسم المسؤول", adminEmail: "البريد الإلكتروني", password: "كلمة المرور",
-      createAdmin: "إنشاء المسؤول الأول", signIn: "الدخول المحلي", loginTitle: "تسجيل الدخول",
-      signInButton: "دخول", sessionActive: "جلسة فعالة", changePassword: "تغيير كلمة المرور المؤقتة",
-      currentPassword: "كلمة المرور الحالية", newPassword: "كلمة المرور الجديدة",
-      updatePassword: "تحديث كلمة المرور", logout: "تسجيل الخروج",
+      setupToken: "رمز الإعداد لمرة واحدة",
+      orgName: "اسم المؤسسة",
+      orgSlug: "معرّف المؤسسة",
+      adminName: "اسم المسؤول",
+      adminEmail: "البريد الإلكتروني",
+      password: "كلمة المرور",
+      createAdmin: "إنشاء المسؤول الأول",
+      signIn: "الدخول المحلي",
+      loginTitle: "تسجيل الدخول",
+      signInButton: "دخول",
+      sessionActive: "جلسة فعالة",
+      changePassword: "تغيير كلمة المرور المؤقتة",
+      currentPassword: "كلمة المرور الحالية",
+      newPassword: "كلمة المرور الجديدة",
+      updatePassword: "تحديث كلمة المرور",
+      logout: "تسجيل الخروج",
       needToken: "التثبيت يحتاج رمز إعداد. نفّذ أمر issue-setup-token على الخادم.",
-      ready: "الخدمة جاهزة", setupDone: "الإعداد مكتمل. سجّل الدخول.",
+      ready: "الخدمة جاهزة",
+      setupDone: "الإعداد مكتمل. سجّل الدخول.",
       authError: "تعذر إكمال الطلب. تحقق من البيانات أو الصلاحيات.",
-      loginSuccess: "تم تسجيل الدخول.", passwordChanged: "تم تحديث كلمة المرور. سجّل الدخول من جديد.",
-      loggedOut: "تم تسجيل الخروج.", welcome: "مرحباً، ", setupSuccess: "تم إنشاء المؤسسة والمسؤول الأول. جارٍ تسجيل الدخول...",
+      loginSuccess: "تم تسجيل الدخول.",
+      passwordChanged: "تم تحديث كلمة المرور. سجّل الدخول من جديد.",
+      loggedOut: "تم تسجيل الخروج.",
+      welcome: "مرحباً، ",
+      setupSuccess: "تم إنشاء المؤسسة والمسؤول الأول. جارٍ تسجيل الدخول...",
       badConfig: "لم يُهيأ رمز الإعداد بعد.",
+      workspaceEyebrow: "نموذج المصنع",
+      workspaceTitle: "لوحة نموذج المصنع",
+      workspaceIntro: "اعرض تدفق المواد وعدّل مسودة النموذج. النسخ المنشورة ثابتة وتُعرض للقراءة فقط.",
+      factory: "المصنع",
+      adminSetup: "إدارة المؤسسة",
+      createFactoryTitle: "إنشاء مصنع جديد",
+      adminFactoryHint: "لا يملك المسؤول وصولاً تلقائياً إلى بيانات المصنع. إنشاء المصنع يتبعه تعيين صريح لدور مدير مصنع لحسابك، وسيُطلب منك تسجيل الدخول مجدداً.",
+      factoryName: "اسم المصنع",
+      factoryTimezone: "منطقة المصنع الزمنية (IANA)",
+      timezoneExample: "مثال: Asia/Damascus",
+      createFactoryAssign: "إنشاء المصنع وتعيين نفسي مديراً",
+      noFactoryAccess: "لا يوجد مصنع متاح لهذا الحساب",
+      noFactoryAccessHint: "تحتاج إلى عضوية صريحة بدور مدير مصنع أو مهندس/محلل أو مشاهد للوصول إلى نموذج المصنع.",
+      diagramBoard: "لوحة المخطط ثنائية الأبعاد",
+      modelView: "العرض",
+      productionLine: "خط الإنتاج",
+      applyTemplate: "إضافة قالب التعبئة",
+      addStation: "إضافة محطة",
+      addBuffer: "إضافة مخزن",
+      addMachine: "إضافة آلة للمحطة المحددة",
+      saveDraft: "حفظ المسودة",
+      publishModel: "نشر إصدار",
+      reloadDraft: "إعادة تحميل المسودة",
+      materialFlow: "تدفق المواد",
+      boardHelp: "اسحب المحطة أو المخزن لتغيير موضعه، ثم احفظ المسودة. اتجاه التدفق يبقى من اليسار إلى اليمين.",
+      emptyModel: "لا يحتوي النموذج على خط إنتاج بعد. أضف قالب التعبئة أو أنشئ العناصر يدوياً.",
+      inspector: "خصائص النموذج",
+      selectedAsset: "العنصر المحدد",
+      selectNodeHint: "اختر محطة أو مخزناً من اللوحة لعرض خصائصه.",
+      assetCode: "الرمز",
+      assetName: "الاسم",
+      lineEntry: "نقطة دخول الخط",
+      parallelPolicy: "سياسة الآلات المتوازية",
+      noParallelPolicy: "غير محددة",
+      bufferCapacity: "سعة المخزن",
+      machineSequence: "تسلسل الآلة داخل المحطة",
+      applyAssetChanges: "تطبيق التعديل",
+      machinesAtStation: "آلات المحطة",
+      addFlowConnection: "إضافة وصلة تدفق",
+      sourceNode: "من",
+      targetNode: "إلى",
+      addConnection: "إضافة الوصلة",
+      currentConnections: "وصلات التدفق",
+      removeLink: "إزالة",
+      capabilityStatus: "توافق النموذج",
+      draft: "مسودة",
+      publishedVersion: "نسخة منشورة",
+      readOnly: "قراءة فقط",
+      dirty: "توجد تعديلات غير محفوظة",
+      saved: "تم حفظ المسودة",
+      staleDraft: "تغيرت المسودة في جلسة أخرى. أعد تحميلها قبل المتابعة.",
+      reloadSuccess: "تمت إعادة تحميل أحدث مسودة.",
+      loading: "جارٍ تحميل نموذج المصنع...",
+      noPublished: "لا توجد نسخة منشورة لهذا المصنع بعد.",
+      noLine: "لا يوجد خط إنتاج نشط لعرضه.",
+      chooseFactory: "اختر مصنعاً",
+      capabilityAfterPublish: "سيظهر تقرير التوافق عند نشر نسخة من النموذج. لا يمنع حفظ المسودة وجود دورة أو حلقة ذاتية.",
+      topologySupported: "لا توجد تحذيرات طوبولوجية في النسخة المنشورة.",
+      warning: "تحذير",
+      entryRequired: "نقطة دخول مطلوبة",
+      unreachableNodes: "عقد غير قابلة للوصول",
+      flowCycle: "دورة في تدفق المواد",
+      selfLoop: "حلقة ذاتية",
+      unsupportedEndpoint: "طرف وصلة غير مدعوم",
+      crossLineLink: "وصلة بين خطي إنتاج",
+      parallelPolicyRequired: "سياسة الآلات المتوازية غير محددة",
+      unsupportedParallelPolicy: "سياسة آلات غير مدعومة",
+      newStation: "محطة جديدة",
+      newBuffer: "مخزن جديد",
+      newMachine: "آلة جديدة",
+      newNodeCode: "عنصر جديد",
+      selectStationFirst: "اختر محطة أولاً لإضافة آلة.",
+      duplicateFlowLink: "وصلة التدفق هذه موجودة بالفعل.",
+      nodeSavedLocally: "تم تطبيق التعديل محلياً. احفظ المسودة لتثبيته.",
+      factoryCreatedReauth: "تم إنشاء المصنع وتعيين دور مدير مصنع لحسابك. انتهت الجلسة الأمنية؛ سجّل الدخول مجدداً.",
+      factoryCreatedNoAccess: "تم إنشاء المصنع. لم يتم تعيين عضوية مصنع لهذا الحساب.",
+      reauthNotice: "تحتاج إلى تسجيل الدخول مجدداً بعد تحديث عضوية المصنع.",
+      requestFailed: "تعذر تنفيذ الطلب.",
+      emptyDraft: "المسودة فارغة.",
+      roleManager: "مدير مصنع",
+      roleAnalyst: "مهندس / محلل",
+      roleViewer: "مشاهد",
+      roleDataEntry: "إدخال بيانات",
+      factoryDemo: "مصنع تجريبي",
+      factoryProduction: "مصنع",
+      active: "نشط",
+      archived: "مؤرشف",
+      station: "محطة",
+      buffer: "مخزن",
+      machine: "آلة",
+      department: "قسم",
+      production_line: "خط إنتاج",
+      machinesCount: "آلة",
+      bufferCapacityLabel: "السعة",
+      modelDigest: "بصمة النسخة",
+      warningCount: "عدد التحذيرات",
+      footerBoundary: "محلي وقابل للعمل دون اتصال · لا توجد أوامر تحكم صناعي",
+      viewerPublishedOnly: "حساب المشاهد يعرض النسخ المنشورة فقط.",
+      dataEntryNoModel: "دور إدخال البيانات لا يتضمن صلاحية عرض أو تحرير نموذج المصنع.",
+      modelEmptyForViewer: "لم ينشر مدير المصنع نسخة يمكن عرضها بعد.",
+      lineEntryTag: "مدخل",
+      machineItem: "آلة",
+      layoutSaved: "تم حفظ مواضع المخطط.",
+      publishSuccess: "تم نشر نسخة جديدة من النموذج.",
+      templateSuccess: "تم تطبيق قالب التعبئة وحفظ المسودة.",
+      noSelection: "لا يوجد عنصر محدد.",
+      versionPrefix: "نسخة منشورة",
+      revisionPrefix: "مراجعة المسودة",
+      createFactoryError: "تعذر إنشاء المصنع أو تعيين العضوية.",
+      reload: "إعادة تحميل",
+      saveFirst: "احفظ التعديلات قبل نشر النسخة.",
+      boardA11y: "مخطط تدفق المواد لخط الإنتاج",
+      entryWarning: "عيّن نقطة دخول واحدة على الأقل لكل خط إنتاج.",
+      lineNoNodes: "لا توجد محطات أو مخازن نشطة في هذا الخط.",
+      demoNotice: "بيانات توضيحية فقط، وليست تمثيلاً معتمداً لمصنع حقيقي.",
+      saveOrReloadBeforeSwitch: "احفظ المسودة أو أعد تحميلها قبل تبديل المصنع أو النسخة.",
+      selectMachine: "تحديد الآلة",
+      addLinkHint: "تصل وصلة التدفق بين محطة أو مخزن ومحطة أو مخزن آخر.",
+      parent: "العنصر الأب",
+      assetKind: "النوع",
+      demoNotice: "بيانات توضيحية فقط، وليست تمثيلاً معتمداً لمصنع حقيقي.",
+      accountRole: "الدور",
+      factoryTimezoneLabel: "المنطقة الزمنية",
+      noMachines: "لا توجد آلات مرتبطة بهذه المحطة."
     },
     en: {
-      eyebrow: "LOCAL DEPLOYMENT", title: "The industrial foundation starts here.",
-      intro: "Initial interface for first-admin setup, sign-in, and session management. The platform does not connect to machine controllers or send control commands.",
-      firstRun: "FIRST-RUN SETUP", setupTitle: "Create the organization and first administrator",
+      eyebrow: "LOCAL DEPLOYMENT",
+      title: "The industrial foundation starts here.",
+      intro: "A configurable digital model for production lines. The platform does not connect to factory equipment or send control commands.",
+      firstRun: "FIRST-RUN SETUP",
+      setupTitle: "Create the organization and first administrator",
       setupHint: "Issue a one-time setup token from the host command line, then enter it here. No default password exists.",
-      setupToken: "One-time setup token", orgName: "Organization name", orgSlug: "Organization slug",
-      adminName: "Administrator name", adminEmail: "Email address", password: "Password",
-      createAdmin: "Create first administrator", signIn: "LOCAL SIGN-IN", loginTitle: "Sign in",
-      signInButton: "Sign in", sessionActive: "ACTIVE SESSION", changePassword: "Change temporary password",
-      currentPassword: "Current password", newPassword: "New password", updatePassword: "Update password", logout: "Sign out",
+      setupToken: "One-time setup token",
+      orgName: "Organization name",
+      orgSlug: "Organization slug",
+      adminName: "Administrator name",
+      adminEmail: "Email address",
+      password: "Password",
+      createAdmin: "Create first administrator",
+      signIn: "LOCAL SIGN-IN",
+      loginTitle: "Sign in",
+      signInButton: "Sign in",
+      sessionActive: "ACTIVE SESSION",
+      changePassword: "Change temporary password",
+      currentPassword: "Current password",
+      newPassword: "New password",
+      updatePassword: "Update password",
+      logout: "Sign out",
       needToken: "This installation needs a setup token. Run issue-setup-token on the host.",
-      ready: "Service ready", setupDone: "Setup complete. Sign in.",
+      ready: "Service ready",
+      setupDone: "Setup complete. Sign in.",
       authError: "The request could not be completed. Check the values or your permissions.",
-      loginSuccess: "Signed in.", passwordChanged: "Password updated. Please sign in again.",
-      loggedOut: "Signed out.", welcome: "Welcome, ", setupSuccess: "Organization and administrator created. Signing in...",
+      loginSuccess: "Signed in.",
+      passwordChanged: "Password updated. Please sign in again.",
+      loggedOut: "Signed out.",
+      welcome: "Welcome, ",
+      setupSuccess: "Organization and administrator created. Signing in...",
       badConfig: "The setup token has not been issued yet.",
+      workspaceEyebrow: "FACTORY MODEL",
+      workspaceTitle: "Factory model board",
+      workspaceIntro: "Explore material flow and edit the model draft. Published versions are immutable and read-only.",
+      factory: "Factory",
+      adminSetup: "ORGANIZATION ADMIN",
+      createFactoryTitle: "Create a factory",
+      adminFactoryHint: "An organization Admin has no implicit access to factory data. Creating a factory is followed by an explicit Factory Manager assignment to your account; you will need to sign in again.",
+      factoryName: "Factory name",
+      factoryTimezone: "Factory timezone (IANA)",
+      timezoneExample: "Example: Asia/Damascus",
+      createFactoryAssign: "Create factory and assign me as Manager",
+      noFactoryAccess: "No factory is available to this account",
+      noFactoryAccessHint: "Explicit Factory Manager, Process Engineer / Analyst, or Viewer membership is required to access a factory model.",
+      diagramBoard: "2D MODEL BOARD",
+      modelView: "View",
+      productionLine: "Production line",
+      applyTemplate: "Apply Packaging template",
+      addStation: "Add station",
+      addBuffer: "Add buffer",
+      addMachine: "Add machine to selected station",
+      saveDraft: "Save draft",
+      publishModel: "Publish version",
+      reloadDraft: "Reload draft",
+      materialFlow: "Material flow",
+      boardHelp: "Drag a station or buffer to reposition it, then save the draft. Material flow remains left to right.",
+      emptyModel: "The model has no production line yet. Apply the Packaging template or create assets manually.",
+      inspector: "MODEL INSPECTOR",
+      selectedAsset: "Selected asset",
+      selectNodeHint: "Select a station or buffer on the board to inspect its properties.",
+      assetCode: "Code",
+      assetName: "Name",
+      lineEntry: "Production-line entry",
+      parallelPolicy: "Parallel-machine policy",
+      noParallelPolicy: "Not set",
+      bufferCapacity: "Buffer capacity",
+      machineSequence: "Machine sequence within station",
+      applyAssetChanges: "Apply changes",
+      machinesAtStation: "Station machines",
+      addFlowConnection: "Add flow link",
+      sourceNode: "From",
+      targetNode: "To",
+      addConnection: "Add link",
+      currentConnections: "Material-flow links",
+      removeLink: "Remove",
+      capabilityStatus: "Model capability",
+      draft: "Draft",
+      publishedVersion: "Published version",
+      readOnly: "READ ONLY",
+      dirty: "Unsaved changes",
+      saved: "Draft saved",
+      staleDraft: "The draft changed in another session. Reload it before continuing.",
+      reloadSuccess: "The latest draft has been reloaded.",
+      loading: "Loading factory model...",
+      noPublished: "This factory has no published model version yet.",
+      noLine: "There is no active production line to display.",
+      chooseFactory: "Choose a factory",
+      capabilityAfterPublish: "The capability report is available after publishing a model version. Drafts may contain cycles and self-loops.",
+      topologySupported: "No topology warnings were reported for this published version.",
+      warning: "Warning",
+      entryRequired: "Production-line entry required",
+      unreachableNodes: "Unreachable nodes",
+      flowCycle: "Material-flow cycle",
+      selfLoop: "Self-loop",
+      unsupportedEndpoint: "Unsupported link endpoint",
+      crossLineLink: "Link crosses production lines",
+      parallelPolicyRequired: "Parallel-machine policy missing",
+      unsupportedParallelPolicy: "Unsupported parallel-machine policy",
+      newStation: "New station",
+      newBuffer: "New buffer",
+      newMachine: "New machine",
+      newNodeCode: "New asset",
+      selectStationFirst: "Select a station before adding a machine.",
+      duplicateFlowLink: "This material-flow link already exists.",
+      nodeSavedLocally: "The change is applied locally. Save the draft to persist it.",
+      factoryCreatedReauth: "The factory was created and your account was assigned Factory Manager. Your security session has ended; sign in again.",
+      factoryCreatedNoAccess: "The factory was created. No factory membership was assigned to this account.",
+      reauthNotice: "Sign in again after the factory membership changes.",
+      requestFailed: "The request could not be completed.",
+      emptyDraft: "The draft is empty.",
+      roleManager: "Factory Manager",
+      roleAnalyst: "Process Engineer / Analyst",
+      roleViewer: "Viewer",
+      roleDataEntry: "Data Entry",
+      factoryDemo: "Demo factory",
+      factoryProduction: "Factory",
+      active: "Active",
+      archived: "Archived",
+      station: "Station",
+      buffer: "Buffer",
+      machine: "Machine",
+      department: "Department",
+      production_line: "Production line",
+      machinesCount: "machines",
+      bufferCapacityLabel: "Capacity",
+      modelDigest: "Version digest",
+      warningCount: "Warnings",
+      footerBoundary: "Offline-capable · No industrial control commands",
+      viewerPublishedOnly: "Viewer accounts can access published versions only.",
+      dataEntryNoModel: "The Data Entry role does not include factory-model viewing or editing permissions.",
+      modelEmptyForViewer: "The Factory Manager has not published a version for viewing yet.",
+      lineEntryTag: "ENTRY",
+      machineItem: "Machine",
+      layoutSaved: "Board positions saved.",
+      publishSuccess: "A new model version was published.",
+      templateSuccess: "The Packaging template was applied and the draft was saved.",
+      noSelection: "No asset selected.",
+      versionPrefix: "Published version",
+      revisionPrefix: "Draft revision",
+      createFactoryError: "The factory could not be created or the membership could not be assigned.",
+      reload: "Reload",
+      saveFirst: "Save your changes before publishing.",
+      boardA11y: "Production-line material-flow diagram",
+      entryWarning: "Set at least one entry node for each production line.",
+      lineNoNodes: "This line has no active stations or buffers.",
+      demoNotice: "Illustrative data only. It is not a validated representation of a real factory.",
+      saveOrReloadBeforeSwitch: "Save or reload the draft before switching factories or versions.",
+      selectMachine: "Select machine",
+      addLinkHint: "A flow link connects one station or buffer to another.",
+      parent: "Parent",
+      assetKind: "Kind",
+      demoNotice: "Illustrative data only. It is not a validated representation of a real factory.",
+      accountRole: "Role",
+      factoryTimezoneLabel: "Timezone",
+      noMachines: "No machines are attached to this station."
     }
-  }};
+  };
 
-  function t(key) { return state.translations[state.language][key] || key; }
-  function setMessage(message, kind = "") { const el = $("#message"); el.textContent = message; el.className = `message ${kind}`; }
-  function show(el, visible) { el.hidden = !visible; }
+  function t(key) {
+    return translations[state.language][key] || key;
+  }
+
+  function show(element, visible) {
+    if (typeof element === "string") element = $(element);
+    if (element) element.hidden = !visible;
+  }
+
+  function setMessage(message, kind) {
+    const element = $("#message");
+    element.textContent = message;
+    element.className = "message " + (kind || "");
+  }
+
+  function apiErrorKey(code) {
+    const map = {
+      DRAFT_REVISION_CONFLICT: "staleDraft",
+      IF_MATCH_REQUIRED: "requestFailed",
+      INVALID_IF_MATCH: "requestFailed",
+      FACTORY_ALREADY_EXISTS: "createFactoryError",
+      INVALID_IANA_TIMEZONE: "createFactoryError",
+      FORBIDDEN: "noFactoryAccessHint",
+      MODEL_VERSION_CONFLICT: "requestFailed",
+      MODEL_CONSTRAINT_CONFLICT: "requestFailed"
+    };
+    return map[code] || null;
+  }
+
+  async function api(path, options) {
+    const settings = Object.assign({}, options || {});
+    const withMeta = settings.withMeta === true;
+    delete settings.withMeta;
+    const headers = Object.assign(
+      { "Content-Type": "application/json" },
+      settings.headers || {}
+    );
+    if (state.csrfToken && !["GET", "HEAD"].includes((settings.method || "GET").toUpperCase())) {
+      headers["X-CSRF-Token"] = state.csrfToken;
+    }
+    const response = await fetch(path, Object.assign(
+      { credentials: "same-origin" },
+      settings,
+      { headers: headers }
+    ));
+    let data = null;
+    try {
+      data = response.status === 204 ? null : await response.json();
+    } catch (_) {
+      data = null;
+    }
+    if (!response.ok) {
+      const detail = data && data.detail;
+      const code = detail && typeof detail === "object" ? detail.code : null;
+      const key = apiErrorKey(code);
+      const message = key ? t(key) : (detail && detail.message) || t("requestFailed");
+      const error = new Error(message);
+      error.status = response.status;
+      error.code = code;
+      throw error;
+    }
+    return withMeta
+      ? { data: data, etag: response.headers.get("ETag") }
+      : data;
+  }
+
+  function payload(form) {
+    return Object.fromEntries(new FormData(form).entries());
+  }
+
   function setLanguage(language) {
     state.language = language;
     document.documentElement.lang = language;
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
-    document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll("[data-i18n]").forEach(function (element) {
+      element.textContent = t(element.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(function (element) {
+      element.placeholder = t(element.dataset.i18nPlaceholder);
+    });
     $("#language-toggle").textContent = language === "ar" ? "English" : "العربية";
+    if (!$("#factory-workspace").hidden) renderWorkspace();
   }
-  function payload(form) { return Object.fromEntries(new FormData(form).entries()); }
-  async function api(path, options = {}) {
-    const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
-    if (state.csrfToken && !["GET", "HEAD"].includes((options.method || "GET").toUpperCase())) headers["X-CSRF-Token"] = state.csrfToken;
-    const response = await fetch(path, { credentials: "same-origin", ...options, headers });
-    let data = null;
-    try { data = response.status === 204 ? null : await response.json(); } catch (_) { data = null; }
-    if (!response.ok) throw new Error(data?.detail?.message || data?.detail?.[0]?.msg || `HTTP ${response.status}`);
-    return data;
+
+  function roleLabel(role) {
+    const map = {
+      "Factory Manager": "roleManager",
+      "Process Engineer / Analyst": "roleAnalyst",
+      "Viewer": "roleViewer",
+      "Data Entry": "roleDataEntry"
+    };
+    return map[role] ? t(map[role]) : role;
   }
-  async function showAccount(data, requiresPasswordChange = false) {
-    show($("#setup-panel"), false); show($("#login-panel"), false); show($("#account-panel"), true);
+
+  function kindLabel(kind) {
+    return t(kind);
+  }
+
+  function showAccount(data, requiresPasswordChange) {
+    state.currentUser = data.user;
+    state.organization = data.organization;
     $("#welcome-heading").textContent = t("welcome") + data.user.full_name;
-    $("#account-details").textContent = `${data.organization.name} · ${data.user.email} · ${data.user.memberships.map(m => m.role).join(", ")}`;
-    show($("#password-change"), requiresPasswordChange || data.user.must_change_password);
-    show($("#logout-button"), true);
+    $("#account-details").textContent =
+      data.organization.name + " · " + data.user.email + " · " +
+      data.user.memberships.map(function (membership) {
+        return roleLabel(membership.role);
+      }).join(", ");
+    show("#setup-panel", false);
+    show("#login-panel", false);
+    show("#account-panel", true);
+    show("#password-change", Boolean(requiresPasswordChange || data.user.must_change_password));
+    show("#logout-button", true);
+    if (requiresPasswordChange || data.user.must_change_password) {
+      show("#factory-workspace", false);
+      return Promise.resolve();
+    }
+    return loadWorkspace(data);
   }
+
   async function refreshSession() {
     try {
       const me = await api("/api/v1/auth/me");
@@ -72,23 +475,1150 @@
       state.csrfToken = csrf.csrf_token;
       await showAccount(me, me.user.must_change_password);
       return true;
-    } catch (_) { return false; }
+    } catch (_) {
+      return false;
+    }
   }
+
   async function login(organizationSlug, email, password) {
-    const data = await api("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ organization_slug: organizationSlug, email, password }) });
+    const data = await api("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify({
+        organization_slug: organizationSlug,
+        email: email,
+        password: password
+      })
+    });
     state.csrfToken = data.csrf_token;
     const me = await api("/api/v1/auth/me");
     await showAccount(me, data.requires_password_change);
     setMessage(t("loginSuccess"), "success");
   }
+
+  function setLoginPrefill() {
+    const slug = state.organization ? state.organization.slug : "";
+    const email = state.currentUser ? state.currentUser.email : "";
+    $("#login-form").elements.organizationSlug.value = slug;
+    $("#login-form").elements.email.value = email;
+    $("#login-form").elements.password.value = "";
+  }
+
+  function requireReauthentication(message) {
+    state.csrfToken = null;
+    state.factories = [];
+    state.factory = null;
+    state.draft = null;
+    state.published = null;
+    state.dirty = false;
+    show("#account-panel", false);
+    show("#factory-workspace", false);
+    show("#password-change", false);
+    show("#login-panel", true);
+    setLoginPrefill();
+    setMessage(message || t("reauthNotice"), "success");
+  }
+
+  async function loadWorkspace(me) {
+    state.currentUser = me.user;
+    state.organization = me.organization;
+    show("#factory-workspace", true);
+    const isOrgAdmin = me.user.memberships.some(function (membership) {
+      return membership.role === "Admin" && membership.scope === "organization";
+    });
+    show("#admin-factory-panel", isOrgAdmin);
+
+    const eligible = me.user.memberships.filter(function (membership) {
+      return membership.factory_id && BOARD_ROLES.has(membership.role);
+    });
+    const factoryResults = await Promise.all(eligible.map(async function (membership) {
+      try {
+        const factory = await api("/api/v1/factories/" + encodeURIComponent(membership.factory_id));
+        return factory;
+      } catch (_) {
+        return null;
+      }
+    }));
+    state.factories = factoryResults.filter(Boolean);
+    renderFactorySelect();
+
+    if (!state.factories.length) {
+      show("#board-panel", false);
+      show("#workspace-empty", !isOrgAdmin);
+      if (isOrgAdmin) {
+        $("#workspace-empty h3").textContent = t("noFactoryAccess");
+        $("#workspace-empty p").textContent = t("noFactoryAccessHint");
+      } else {
+        $("#workspace-empty h3").textContent = t("noFactoryAccess");
+        const hasDataEntry = me.user.memberships.some(function (membership) {
+          return membership.role === "Data Entry";
+        });
+        $("#workspace-empty p").textContent = hasDataEntry ? t("dataEntryNoModel") : t("noFactoryAccessHint");
+      }
+      return;
+    }
+
+    show("#workspace-empty", false);
+    await loadFactory(state.factories[0].id);
+  }
+
+  function renderFactorySelect() {
+    const select = $("#factory-select");
+    select.replaceChildren();
+    select.setAttribute("aria-label", t("factory"));
+    state.factories.forEach(function (factory) {
+      const option = document.createElement("option");
+      option.value = factory.id;
+      option.textContent = factory.name + (factory.is_demo ? " · " + t("factoryDemo") : "");
+      select.appendChild(option);
+    });
+    select.disabled = state.factories.length < 2;
+  }
+
+  async function loadFactory(factoryId) {
+    setMessage(t("loading"), "");
+    state.factory = state.factories.find(function (item) { return item.id === factoryId; }) || null;
+    if (!state.factory) return;
+    state.draft = null;
+    state.published = null;
+    state.versions = [];
+    state.selectedAssetId = null;
+    state.selectedLineId = null;
+    state.dirty = false;
+    try {
+      const versions = await api("/api/v1/factories/" + encodeURIComponent(factoryId) + "/model-versions");
+      state.versions = versions.items || [];
+      if (EDIT_ROLES.has(state.factory.your_role)) {
+        const draft = await api(
+          "/api/v1/factories/" + encodeURIComponent(factoryId) + "/model-draft",
+          { withMeta: true }
+        );
+        state.draft = draft.data;
+        state.draftEtag = draft.etag;
+        state.mode = "draft";
+        show("#board-panel", true);
+        renderWorkspace();
+      } else {
+        state.mode = "published";
+        show("#board-panel", true);
+        if (state.versions.length) {
+          await loadPublishedVersion(state.versions[0].version_number);
+        } else {
+          state.published = null;
+          renderWorkspace();
+          $("#board-empty").textContent = t("modelEmptyForViewer");
+          show("#board-empty", true);
+        }
+      }
+      setMessage("", "");
+    } catch (error) {
+      show("#board-panel", false);
+      show("#workspace-empty", true);
+      $("#workspace-empty h3").textContent = t("requestFailed");
+      $("#workspace-empty p").textContent = error.message;
+      setMessage(error.message, "error");
+    }
+  }
+
+  async function loadPublishedVersion(versionNumber) {
+    const result = await api(
+      "/api/v1/factories/" + encodeURIComponent(state.factory.id) +
+      "/model-versions/" + encodeURIComponent(versionNumber)
+    );
+    state.published = result;
+    state.mode = "published";
+    state.selectedAssetId = null;
+    state.dirty = false;
+    renderWorkspace();
+  }
+
+  function getActiveModel() {
+    if (state.mode === "draft") return state.draft;
+    return state.published ? state.published.snapshot : null;
+  }
+
+  function canEdit() {
+    return state.mode === "draft" && state.draft && EDIT_ROLES.has(state.factory.your_role);
+  }
+
+  function canPublish() {
+    return state.mode === "draft" && state.factory && state.factory.your_role === "Factory Manager";
+  }
+
+  function renderWorkspace() {
+    if (!state.factory) return;
+    $("#board-factory-name").textContent = state.factory.name;
+    show("#factory-demo-notice", state.factory.is_demo === true);
+    renderViewSelect();
+    renderBoard();
+    renderToolbar();
+  }
+
+  function renderViewSelect() {
+    const select = $("#model-view-select");
+    const currentValue = state.mode === "draft"
+      ? "draft"
+      : "published:" + (state.published ? state.published.version_number : "");
+    select.replaceChildren();
+    if (EDIT_ROLES.has(state.factory.your_role)) {
+      const draftOption = document.createElement("option");
+      draftOption.value = "draft";
+      draftOption.textContent = t("draft") + " · " + t("revisionPrefix") + " " +
+        (state.draft ? state.draft.revision : "0");
+      select.appendChild(draftOption);
+    }
+    state.versions.forEach(function (version) {
+      const option = document.createElement("option");
+      option.value = "published:" + version.version_number;
+      option.textContent = t("versionPrefix") + " " + version.version_number;
+      select.appendChild(option);
+    });
+    if (!EDIT_ROLES.has(state.factory.your_role) && !state.versions.length) {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = t("noPublished");
+      select.appendChild(option);
+    }
+    select.value = currentValue;
+    select.disabled = select.options.length < 2;
+  }
+
+  function renderToolbar() {
+    const editor = canEdit();
+    const draftEmpty = state.draft && state.draft.assets.length === 0;
+    show("#template-button", editor && draftEmpty);
+    show("#add-station-button", editor && Boolean(state.selectedLineId));
+    show("#add-buffer-button", editor && Boolean(state.selectedLineId));
+    show("#add-machine-button", editor && Boolean(selectedAsset() && selectedAsset().kind === "station"));
+    show("#save-draft-button", editor);
+    show("#publish-button", canPublish());
+    show("#reload-draft-button", editor);
+    $("#save-draft-button").disabled = !editor || !state.dirty;
+    $("#publish-button").disabled = !canPublish() || state.dirty;
+    $("#board-state").textContent = editor
+      ? (state.dirty ? t("dirty") : t("revisionPrefix") + " " + state.draft.revision)
+      : t("readOnly");
+    $("#board-state").className = "board-state" + (state.dirty ? " dirty-indicator" : "");
+    $("#add-station-button").disabled = !state.selectedLineId;
+    $("#add-buffer-button").disabled = !state.selectedLineId;
+    $("#add-machine-button").disabled = !selectedAsset() || selectedAsset().kind !== "station";
+  }
+
+  function activeLines(model) {
+    return (model && model.assets ? model.assets : [])
+      .filter(function (asset) { return asset.kind === "production_line" && asset.status === "active"; })
+      .sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
+  }
+
+  function renderLineSelect(model) {
+    const lines = activeLines(model);
+    const select = $("#line-select");
+    select.replaceChildren();
+    lines.forEach(function (line) {
+      const option = document.createElement("option");
+      option.value = line.id;
+      option.textContent = line.name + " · " + line.code;
+      select.appendChild(option);
+    });
+    if (!lines.some(function (line) { return line.id === state.selectedLineId; })) {
+      state.selectedLineId = lines.length ? lines[0].id : null;
+    }
+    select.value = state.selectedLineId || "";
+    select.disabled = lines.length < 2;
+  }
+
+  function selectedAsset() {
+    const model = getActiveModel();
+    if (!model || !state.selectedAssetId) return null;
+    return model.assets.find(function (asset) { return asset.id === state.selectedAssetId; }) || null;
+  }
+
+  function selectedLine() {
+    const model = getActiveModel();
+    if (!model || !state.selectedLineId) return null;
+    return model.assets.find(function (asset) {
+      return asset.id === state.selectedLineId && asset.kind === "production_line";
+    }) || null;
+  }
+
+  function svgElement(name, attributes, parent) {
+    const element = document.createElementNS(SVG_NS, name);
+    Object.entries(attributes || {}).forEach(function (entry) {
+      element.setAttribute(entry[0], String(entry[1]));
+    });
+    if (parent) parent.appendChild(element);
+    return element;
+  }
+
+  function svgText(parent, x, y, text, className, anchor) {
+    const element = svgElement("text", {
+      x: x,
+      y: y,
+      "class": className || "",
+      "text-anchor": anchor || "middle"
+    }, parent);
+    element.textContent = String(text == null ? "" : text);
+    return element;
+  }
+
+  function nodeSize(node) {
+    return node.kind === "buffer"
+      ? { width: 150, height: 82 }
+      : { width: 188, height: 116 };
+  }
+
+  function renderBoard() {
+    const model = getActiveModel();
+    renderLineSelect(model);
+    const svg = $("#model-board");
+    svg.replaceChildren();
+    svg.setAttribute("aria-label", t("boardA11y"));
+    show("#board-empty", false);
+    state.renderPositions = new Map();
+    state.renderNodes = [];
+    if (!model || !state.selectedLineId) {
+      show("#board-empty", true);
+      $("#board-empty").textContent = state.factory && state.factory.your_role === "Viewer"
+        ? t("modelEmptyForViewer")
+        : t("noLine");
+      $("#board-node-count").textContent = "";
+      renderInspector();
+      renderCapability();
+      return;
+    }
+
+    const line = selectedLine();
+    const nodes = getFlowNodes(model.assets).filter(function (asset) {
+      return asset.parent_id === line.id;
+    });
+    const nodeIds = new Set(nodes.map(function (node) { return node.id; }));
+    const links = (model.flow_links || []).filter(function (link) {
+      return nodeIds.has(link.source_asset_id) && nodeIds.has(link.target_asset_id);
+    });
+    const positions = resolveNodePositions(nodes, links);
+    state.renderPositions = positions;
+    state.renderNodes = nodes;
+    $("#board-node-count").textContent = nodes.length + " · " + links.length;
+    if (!nodes.length) {
+      show("#board-empty", true);
+      $("#board-empty").textContent = t("lineNoNodes");
+    }
+
+    const bounds = getBoardBounds(nodes, positions);
+    const boardWidth = Math.max(920, Math.ceil(bounds.width * 0.85));
+    const boardHeight = Math.max(480, Math.ceil(bounds.height * 0.85));
+    svg.style.width = boardWidth + "px";
+    svg.style.height = boardHeight + "px";
+    svg.setAttribute("viewBox", [
+      bounds.x, bounds.y, bounds.width, bounds.height
+    ].join(" "));
+    svg.setAttribute("preserveAspectRatio", "xMinYMin meet");
+
+    const defs = svgElement("defs", {}, svg);
+    const marker = svgElement("marker", {
+      id: "flow-arrowhead",
+      markerWidth: 10,
+      markerHeight: 8,
+      refX: 8,
+      refY: 4,
+      orient: "auto",
+      markerUnits: "strokeWidth"
+    }, defs);
+    svgElement("path", { d: "M0,0 L9,4 L0,8 z", "class": "edge-arrow" }, marker);
+
+    const assetsById = new Map(nodes.map(function (node) { return [node.id, node]; }));
+    links.forEach(function (link) {
+      const source = assetsById.get(link.source_asset_id);
+      const target = assetsById.get(link.target_asset_id);
+      const sourcePosition = positions.get(source.id);
+      const targetPosition = positions.get(target.id);
+      const sourceSize = nodeSize(source);
+      const targetSize = nodeSize(target);
+      let path;
+      let isLoop = source.id === target.id || sourcePosition.x >= targetPosition.x;
+      if (!isLoop) {
+        const startX = sourcePosition.x + sourceSize.width / 2;
+        const endX = targetPosition.x - targetSize.width / 2;
+        const middleX = (startX + endX) / 2;
+        path = "M " + startX + " " + sourcePosition.y +
+          " C " + middleX + " " + sourcePosition.y +
+          ", " + middleX + " " + targetPosition.y +
+          ", " + endX + " " + targetPosition.y;
+      } else {
+        const startX = sourcePosition.x;
+        const startY = sourcePosition.y - sourceSize.height / 2 + 8;
+        const endX = targetPosition.x;
+        const endY = targetPosition.y - targetSize.height / 2 + 8;
+        const arcY = Math.min(startY, endY) - 70 - Math.abs(endX - startX) * 0.12;
+        path = "M " + startX + " " + startY +
+          " C " + (startX - 70) + " " + arcY +
+          ", " + (endX + 70) + " " + arcY +
+          ", " + endX + " " + endY;
+      }
+      svgElement("path", {
+        d: path,
+        "class": "flow-edge" + (isLoop ? " is-loop" : ""),
+        "marker-end": "url(#flow-arrowhead)"
+      }, svg);
+    });
+
+    nodes.forEach(function (node) {
+      drawBoardNode(svg, node, positions.get(node.id), model.assets);
+    });
+    renderInspector();
+    renderCapability();
+    renderToolbar();
+  }
+
+  function drawBoardNode(svg, node, position, allAssets) {
+    const size = nodeSize(node);
+    const group = svgElement("g", {
+      "class": "board-node kind-" + node.kind + (state.selectedAssetId === node.id ? " is-selected" : ""),
+      transform: "translate(" + position.x + " " + position.y + ")",
+      "data-node-id": node.id,
+      role: "button",
+      tabindex: 0,
+      "aria-label": kindLabel(node.kind) + " " + node.code + " " + node.name
+    }, svg);
+    svgElement("rect", {
+      x: -size.width / 2,
+      y: -size.height / 2,
+      width: size.width,
+      height: size.height,
+      rx: node.kind === "buffer" ? 22 : 12,
+      "class": "node-card"
+    }, group);
+
+    if (node.kind === "station") {
+      const machines = allAssets.filter(function (asset) {
+        return asset.kind === "machine" && asset.parent_id === node.id && asset.status === "active";
+      }).sort(function (a, b) {
+        return (a.sequence || 0) - (b.sequence || 0);
+      });
+      svgText(group, 0, -34, t("station").toUpperCase(), "node-kind", "middle");
+      svgText(group, 0, -10, node.code, "node-code", "middle");
+      svgText(group, 0, 13, node.name, "node-name", "middle");
+      svgText(group, 0, 36, machines.length + " " + t("machinesCount"), "node-meta", "middle");
+      if (node.is_line_entry) svgText(group, 0, 51, t("lineEntryTag"), "node-entry", "middle");
+    } else {
+      svgText(group, 0, -17, t("buffer").toUpperCase(), "node-kind", "middle");
+      svgText(group, 0, 7, node.code, "node-code", "middle");
+      svgText(
+        group,
+        0,
+        29,
+        node.name + (node.buffer_capacity ? " · " + t("bufferCapacityLabel") + " " + node.buffer_capacity : ""),
+        "node-name",
+        "middle"
+      );
+      if (node.is_line_entry) svgText(group, 0, 44, t("lineEntryTag"), "node-entry", "middle");
+    }
+    const title = svgElement("title", {}, group);
+    title.textContent = kindLabel(node.kind) + ": " + node.name + " (" + node.code + ")";
+  }
+
+  function renderInspector() {
+    const asset = selectedAsset();
+    const editable = canEdit();
+    show("#inspector-empty", !asset);
+    show("#asset-form", Boolean(asset && editable));
+    show("#asset-readonly", Boolean(asset && !editable));
+    show("#machine-list-panel", Boolean(asset && asset.kind === "station"));
+    show("#flow-link-form", editable && Boolean(state.selectedLineId));
+    show("#flow-link-list-panel", Boolean(state.selectedLineId));
+
+    if (!asset) {
+      $("#machine-list").replaceChildren();
+      renderFlowLinks();
+      return;
+    }
+
+    if (!editable) {
+      const readOnly = $("#asset-readonly");
+      readOnly.replaceChildren();
+      const values = [
+        [t("assetKind"), kindLabel(asset.kind)],
+        [t("assetCode"), asset.code],
+        [t("assetName"), asset.name],
+        [t("parent"), asset.parent_id || "—"]
+      ];
+      if (asset.is_line_entry) values.push([t("lineEntry"), t("active")]);
+      if (asset.kind === "station" && asset.parallel_policy) {
+        values.push([t("parallelPolicy"), asset.parallel_policy]);
+      }
+      if (asset.kind === "buffer" && asset.buffer_capacity != null) {
+        values.push([t("bufferCapacity"), String(asset.buffer_capacity)]);
+      }
+      values.forEach(function (pair) {
+        const row = document.createElement("div");
+        const label = document.createElement("span");
+        label.textContent = pair[0] + ": ";
+        row.appendChild(label);
+        row.appendChild(document.createTextNode(pair[1]));
+        readOnly.appendChild(row);
+      });
+    } else {
+      const form = $("#asset-form");
+      form.elements.code.value = asset.code || "";
+      form.elements.name.value = asset.name || "";
+      form.elements.is_line_entry.checked = asset.is_line_entry === true;
+      form.elements.parallel_policy.value = asset.parallel_policy || "";
+      form.elements.buffer_capacity.value = asset.buffer_capacity == null ? "" : String(asset.buffer_capacity);
+      form.elements.sequence.value = asset.sequence == null ? "" : String(asset.sequence);
+      show("#entry-field", asset.kind === "station" || asset.kind === "buffer");
+      show("#parallel-field", asset.kind === "station");
+      show("#capacity-field", asset.kind === "buffer");
+      show("#sequence-field", asset.kind === "machine");
+      const parent = getActiveModel().assets.find(function (item) { return item.id === asset.parent_id; });
+      $("#asset-parent").textContent = t("parent") + ": " + (parent ? parent.name + " · " + parent.code : "—");
+    }
+
+    renderMachineList(asset);
+    renderFlowLinks();
+  }
+
+  function renderMachineList(asset) {
+    const panel = $("#machine-list");
+    panel.replaceChildren();
+    if (asset.kind !== "station") return;
+    const model = getActiveModel();
+    const machines = model.assets.filter(function (item) {
+      return item.kind === "machine" && item.parent_id === asset.id && item.status === "active";
+    }).sort(function (a, b) { return (a.sequence || 0) - (b.sequence || 0); });
+    if (!machines.length) {
+      const note = document.createElement("p");
+      note.className = "muted";
+      note.textContent = t("noMachines");
+      panel.appendChild(note);
+      return;
+    }
+    machines.forEach(function (machine) {
+      const row = document.createElement("div");
+      row.className = "machine-row";
+      const label = document.createElement("span");
+      label.textContent = machine.code + " · " + machine.name + " · #" + machine.sequence;
+      row.appendChild(label);
+      if (canEdit()) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary";
+        button.textContent = t("selectMachine");
+        button.addEventListener("click", function () {
+          state.selectedAssetId = machine.id;
+          renderBoard();
+        });
+        row.appendChild(button);
+      }
+      panel.appendChild(row);
+    });
+  }
+
+  function renderFlowLinks() {
+    const model = getActiveModel();
+    const panel = $("#flow-link-list");
+    panel.replaceChildren();
+    if (!model || !state.selectedLineId) return;
+    const nodeIds = new Set(state.renderNodes.map(function (node) { return node.id; }));
+    const links = (model.flow_links || []).filter(function (link) {
+      return nodeIds.has(link.source_asset_id) && nodeIds.has(link.target_asset_id);
+    });
+    links.forEach(function (link, index) {
+      const source = model.assets.find(function (asset) { return asset.id === link.source_asset_id; });
+      const target = model.assets.find(function (asset) { return asset.id === link.target_asset_id; });
+      const row = document.createElement("div");
+      row.className = "flow-link-row";
+      const label = document.createElement("span");
+      label.textContent = (source ? source.code : link.source_asset_id) + " → " +
+        (target ? target.code : link.target_asset_id);
+      row.appendChild(label);
+      if (canEdit()) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary";
+        button.textContent = t("removeLink");
+        button.addEventListener("click", function () {
+          const draftLinkIndex = state.draft.flow_links.findIndex(function (candidate) {
+            return candidate.source_asset_id === link.source_asset_id &&
+              candidate.target_asset_id === link.target_asset_id &&
+              candidate.kind === link.kind;
+          });
+          if (draftLinkIndex >= 0) {
+            state.draft.flow_links.splice(draftLinkIndex, 1);
+            markDirty();
+            renderBoard();
+          }
+        });
+        row.appendChild(button);
+      }
+      panel.appendChild(row);
+    });
+    if (canEdit()) {
+      const sourceSelect = $("#flow-link-form").elements.source_asset_id;
+      const targetSelect = $("#flow-link-form").elements.target_asset_id;
+      [sourceSelect, targetSelect].forEach(function (select) {
+        const current = select.value;
+        select.replaceChildren();
+        state.renderNodes.forEach(function (node) {
+          const option = document.createElement("option");
+          option.value = node.id;
+          option.textContent = node.code + " · " + node.name;
+          select.appendChild(option);
+        });
+        if (state.renderNodes.some(function (node) { return node.id === current; })) select.value = current;
+      });
+    }
+  }
+
+  function renderCapability() {
+    const panel = $("#capability-panel");
+    const list = $("#capability-warnings");
+    list.replaceChildren();
+    if (state.mode !== "published" || !state.published) {
+      const pending = state.mode === "draft" && Boolean(state.draft);
+      show(panel, pending);
+      panel.classList.toggle("is-pending", pending);
+      if (pending) {
+        $("#capability-summary").textContent = t("capabilityAfterPublish");
+        list.replaceChildren();
+      }
+      return;
+    }
+    panel.classList.remove("is-pending");
+    const report = state.published.capability_report || {};
+    show(panel, true);
+    const warnings = report.warnings || [];
+    $("#capability-summary").textContent = warnings.length
+      ? t("warningCount") + ": " + warnings.length
+      : t("topologySupported");
+    warnings.forEach(function (warning) {
+      const item = document.createElement("li");
+      const codeMap = {
+        PRODUCTION_LINE_ENTRY_REQUIRED: "entryRequired",
+        FLOW_UNREACHABLE_NODES: "unreachableNodes",
+        FLOW_CYCLE: "flowCycle",
+        FLOW_SELF_LOOP: "selfLoop",
+        FLOW_LINK_ENDPOINT_UNSUPPORTED: "unsupportedEndpoint",
+        FLOW_LINK_CROSSES_PRODUCTION_LINES: "crossLineLink",
+        PARALLEL_POLICY_REQUIRED: "parallelPolicyRequired",
+        UNSUPPORTED_PARALLEL_POLICY: "unsupportedParallelPolicy"
+      };
+      item.textContent = t(codeMap[warning.code] || "warning") + " · " +
+        (warning.asset_ids || []).join(", ");
+      list.appendChild(item);
+    });
+  }
+
+  function markDirty() {
+    state.dirty = true;
+    renderToolbar();
+    renderInspector();
+  }
+
+  function cleanDraftPayload() {
+    return {
+      assets: state.draft.assets.map(function (asset) {
+        return {
+          id: asset.id,
+          kind: asset.kind,
+          code: asset.code,
+          name: asset.name,
+          parent_id: asset.parent_id == null ? null : asset.parent_id,
+          status: asset.status || "active",
+          is_line_entry: asset.is_line_entry == null ? false : asset.is_line_entry,
+          attributes: asset.attributes || {},
+          sequence: asset.sequence == null ? null : asset.sequence,
+          parallel_policy: asset.parallel_policy == null ? null : asset.parallel_policy,
+          buffer_capacity: asset.buffer_capacity == null ? null : asset.buffer_capacity,
+          layout_x: asset.layout_x == null ? null : asset.layout_x,
+          layout_y: asset.layout_y == null ? null : asset.layout_y
+        };
+      }),
+      flow_links: state.draft.flow_links.map(function (link) {
+        return {
+          source_asset_id: link.source_asset_id,
+          target_asset_id: link.target_asset_id,
+          kind: link.kind || "material_flow"
+        };
+      })
+    };
+  }
+
+  async function saveDraft() {
+    if (!canEdit() || !state.dirty) return;
+    try {
+      const saved = await api(
+        "/api/v1/factories/" + encodeURIComponent(state.factory.id) + "/model-draft",
+        {
+          method: "PUT",
+          headers: { "If-Match": state.draftEtag },
+          body: JSON.stringify(cleanDraftPayload()),
+          withMeta: true
+        }
+      );
+      state.draft = saved.data;
+      state.draftEtag = saved.etag;
+      state.dirty = false;
+      state.selectedAssetId = null;
+      renderWorkspace();
+      setMessage(t("saved"), "success");
+    } catch (error) {
+      setMessage(error.message, "error");
+      if (error.status === 412) show("#reload-draft-button", true);
+    }
+  }
+
+  async function reloadDraft() {
+    if (!state.factory || !EDIT_ROLES.has(state.factory.your_role)) return;
+    try {
+      const loaded = await api(
+        "/api/v1/factories/" + encodeURIComponent(state.factory.id) + "/model-draft",
+        { withMeta: true }
+      );
+      state.draft = loaded.data;
+      state.draftEtag = loaded.etag;
+      state.mode = "draft";
+      state.dirty = false;
+      state.selectedAssetId = null;
+      renderWorkspace();
+      setMessage(t("reloadSuccess"), "success");
+    } catch (error) {
+      setMessage(error.message, "error");
+    }
+  }
+
+  async function applyTemplate() {
+    if (!canEdit() || !state.draft || state.draft.assets.length) return;
+    try {
+      const result = await api(
+        "/api/v1/factories/" + encodeURIComponent(state.factory.id) + "/templates/packaging",
+        { method: "POST", body: "{}", withMeta: true }
+      );
+      state.draft = result.data.draft;
+      state.draftEtag = result.etag;
+      state.dirty = false;
+      state.selectedAssetId = null;
+      renderWorkspace();
+      setMessage(t("templateSuccess"), "success");
+    } catch (error) {
+      setMessage(error.message, "error");
+    }
+  }
+
+  async function publishModel() {
+    if (!canPublish()) return;
+    if (state.dirty) {
+      setMessage(t("saveFirst"), "error");
+      return;
+    }
+    try {
+      const published = await api(
+        "/api/v1/factories/" + encodeURIComponent(state.factory.id) + "/model-versions",
+        { method: "POST", headers: { "If-Match": state.draftEtag } }
+      );
+      const versions = await api(
+        "/api/v1/factories/" + encodeURIComponent(state.factory.id) + "/model-versions"
+      );
+      state.versions = versions.items || [];
+      state.published = published;
+      state.mode = "published";
+      state.selectedAssetId = null;
+      renderWorkspace();
+      setMessage(t("publishSuccess"), "success");
+    } catch (error) {
+      setMessage(error.message, "error");
+      if (error.status === 412) show("#reload-draft-button", true);
+    }
+  }
+
+  function nextCode(prefix) {
+    const allCodes = new Set((state.draft.assets || []).map(function (asset) { return asset.code; }));
+    let number = 1;
+    let code;
+    do {
+      code = prefix + "-" + String(number).padStart(2, "0");
+      number += 1;
+    } while (allCodes.has(code));
+    return code;
+  }
+
+  function addNode(kind) {
+    if (!canEdit() || !state.selectedLineId) return;
+    const model = state.draft;
+    let asset;
+    if (kind === "station") {
+      asset = {
+        id: crypto.randomUUID(),
+        kind: "station",
+        code: nextCode("ST"),
+        name: t("newStation"),
+        parent_id: state.selectedLineId,
+        status: "active",
+        is_line_entry: false,
+        attributes: {},
+        sequence: null,
+        parallel_policy: null,
+        buffer_capacity: null,
+        layout_x: null,
+        layout_y: null
+      };
+    } else if (kind === "buffer") {
+      asset = {
+        id: crypto.randomUUID(),
+        kind: "buffer",
+        code: nextCode("BUF"),
+        name: t("newBuffer"),
+        parent_id: state.selectedLineId,
+        status: "active",
+        is_line_entry: false,
+        attributes: {},
+        sequence: null,
+        parallel_policy: null,
+        buffer_capacity: 1,
+        layout_x: null,
+        layout_y: null
+      };
+    } else {
+      const parent = selectedAsset();
+      if (!parent || parent.kind !== "station") {
+        setMessage(t("selectStationFirst"), "error");
+        return;
+      }
+      const usedSequences = new Set(model.assets.filter(function (item) {
+        return item.kind === "machine" && item.parent_id === parent.id && item.status === "active";
+      }).map(function (item) { return item.sequence; }));
+      let sequence = 1;
+      while (usedSequences.has(sequence)) sequence += 1;
+      asset = {
+        id: crypto.randomUUID(),
+        kind: "machine",
+        code: nextCode("M"),
+        name: t("newMachine"),
+        parent_id: parent.id,
+        status: "active",
+        is_line_entry: false,
+        attributes: {},
+        sequence: sequence,
+        parallel_policy: null,
+        buffer_capacity: null,
+        layout_x: null,
+        layout_y: null
+      };
+    }
+    model.assets.push(asset);
+    state.selectedAssetId = asset.id;
+    markDirty();
+    renderBoard();
+    setMessage(t("nodeSavedLocally"), "success");
+  }
+
+  function applyAssetForm(event) {
+    event.preventDefault();
+    if (!canEdit()) return;
+    const asset = selectedAsset();
+    if (!asset) return;
+    const form = payload(event.currentTarget);
+    asset.code = String(form.code || "").trim();
+    asset.name = String(form.name || "").trim();
+    if (asset.kind === "station" || asset.kind === "buffer") {
+      asset.is_line_entry = $("#asset-form").elements.is_line_entry.checked;
+    }
+    if (asset.kind === "station") {
+      asset.parallel_policy = form.parallel_policy || null;
+    } else if (asset.kind === "buffer") {
+      asset.buffer_capacity = form.buffer_capacity === "" ? null : Number(form.buffer_capacity);
+    } else if (asset.kind === "machine") {
+      asset.sequence = Number(form.sequence);
+    }
+    markDirty();
+    renderBoard();
+    setMessage(t("nodeSavedLocally"), "success");
+  }
+
+  function addFlowLink(event) {
+    event.preventDefault();
+    if (!canEdit()) return;
+    const form = payload(event.currentTarget);
+    const source = form.source_asset_id;
+    const target = form.target_asset_id;
+    const duplicate = state.draft.flow_links.some(function (link) {
+      return link.source_asset_id === source &&
+        link.target_asset_id === target &&
+        link.kind === "material_flow";
+    });
+    if (duplicate) {
+      setMessage(t("duplicateFlowLink"), "error");
+      return;
+    }
+    state.draft.flow_links.push({
+      source_asset_id: source,
+      target_asset_id: target,
+      kind: "material_flow"
+    });
+    markDirty();
+    renderBoard();
+    setMessage(t("nodeSavedLocally"), "success");
+  }
+
+  function pointInSvg(event, svg) {
+    const point = svg.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return { x: 0, y: 0 };
+    const transformed = point.matrixTransform(matrix.inverse());
+    return { x: transformed.x, y: transformed.y };
+  }
+
+  function findNodeGroup(svg, id) {
+    return Array.from(svg.querySelectorAll("[data-node-id]")).find(function (group) {
+      return group.getAttribute("data-node-id") === id;
+    }) || null;
+  }
+
+  function installBoardPointerEvents() {
+    const svg = $("#model-board");
+    svg.addEventListener("click", function (event) {
+      const group = event.target.closest("[data-node-id]");
+      if (!group) return;
+      state.selectedAssetId = group.getAttribute("data-node-id");
+      renderBoard();
+    });
+    svg.addEventListener("pointerdown", function (event) {
+      if (!canEdit()) return;
+      const group = event.target.closest("[data-node-id]");
+      if (!group) return;
+      const id = group.getAttribute("data-node-id");
+      const current = state.renderPositions.get(id);
+      if (!current) return;
+      const point = pointInSvg(event, svg);
+      state.selectedAssetId = id;
+      const asset = state.draft.assets.find(function (item) { return item.id === id; });
+      state.dragging = {
+        id: id,
+        pointerId: event.pointerId,
+        offsetX: point.x - current.x,
+        offsetY: point.y - current.y,
+        originalLayoutX: asset ? asset.layout_x : null,
+        originalLayoutY: asset ? asset.layout_y : null,
+        moved: false
+      };
+      try { svg.setPointerCapture(event.pointerId); } catch (_) { /* pointer capture may be unavailable */ }
+      renderInspector();
+    });
+    svg.addEventListener("pointermove", function (event) {
+      if (!state.dragging || state.dragging.pointerId !== event.pointerId) return;
+      const point = pointInSvg(event, svg);
+      const x = point.x - state.dragging.offsetX;
+      const y = point.y - state.dragging.offsetY;
+      const asset = state.draft.assets.find(function (item) { return item.id === state.dragging.id; });
+      if (!asset) return;
+      asset.layout_x = x;
+      asset.layout_y = y;
+      state.renderPositions.set(asset.id, { x: x, y: y, stored: true });
+      const group = findNodeGroup(svg, asset.id);
+      if (group) group.setAttribute("transform", "translate(" + x + " " + y + ")");
+      state.dragging.moved = true;
+    });
+    svg.addEventListener("pointerup", function (event) {
+      if (!state.dragging || state.dragging.pointerId !== event.pointerId) return;
+      const moved = state.dragging.moved;
+      state.dragging = null;
+      if (moved) {
+        markDirty();
+        renderBoard();
+      }
+    });
+    svg.addEventListener("pointercancel", function () {
+      if (state.dragging && state.draft) {
+        const asset = state.draft.assets.find(function (item) {
+          return item.id === state.dragging.id;
+        });
+        if (asset) {
+          asset.layout_x = state.dragging.originalLayoutX;
+          asset.layout_y = state.dragging.originalLayoutY;
+        }
+      }
+      state.dragging = null;
+      renderBoard();
+    });
+    svg.addEventListener("keydown", function (event) {
+      const group = event.target.closest("[data-node-id]");
+      if (!group) return;
+      const id = group.getAttribute("data-node-id");
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        state.selectedAssetId = id;
+        renderBoard();
+        const selectedGroup = findNodeGroup(svg, id);
+        if (selectedGroup) selectedGroup.focus();
+        return;
+      }
+      if (!canEdit()) return;
+      const movement = {
+        ArrowLeft: [-20, 0],
+        ArrowRight: [20, 0],
+        ArrowUp: [0, -20],
+        ArrowDown: [0, 20]
+      }[event.key];
+      if (!movement) return;
+      event.preventDefault();
+      const position = state.renderPositions.get(id);
+      const asset = state.draft.assets.find(function (item) { return item.id === id; });
+      if (!position || !asset) return;
+      asset.layout_x = position.x + movement[0];
+      asset.layout_y = position.y + movement[1];
+      state.selectedAssetId = id;
+      markDirty();
+      renderBoard();
+      const nextGroup = findNodeGroup(svg, id);
+      if (nextGroup) nextGroup.focus();
+    });
+  }
+
+  async function createFactoryAndAssignSelf(event) {
+    event.preventDefault();
+    if (!state.currentUser) return;
+    const form = payload(event.currentTarget);
+    try {
+      const factory = await api("/api/v1/admin/factories", {
+        method: "POST",
+        body: JSON.stringify({ name: form.name, timezone: form.timezone })
+      });
+      await api(
+        "/api/v1/admin/users/" + encodeURIComponent(state.currentUser.id) + "/factory-memberships",
+        {
+          method: "POST",
+          body: JSON.stringify({ factory_id: factory.id, role: "Factory Manager" })
+        }
+      );
+      requireReauthentication(t("factoryCreatedReauth"));
+    } catch (error) {
+      setMessage(error.message || t("createFactoryError"), "error");
+    }
+  }
+
+  function initializeEvents() {
+    $("#language-toggle").addEventListener("click", function () {
+      setLanguage(state.language === "ar" ? "en" : "ar");
+    });
+    $("#setup-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const form = payload(event.currentTarget);
+      try {
+        await api("/api/v1/setup/initial-admin", {
+          method: "POST",
+          headers: { "X-Setup-Token": form.setupToken },
+          body: JSON.stringify({
+            organization_name: form.organizationName,
+            organization_slug: form.organizationSlug,
+            admin_name: form.adminName,
+            admin_email: form.adminEmail,
+            password: form.adminPassword
+          })
+        });
+        setMessage(t("setupSuccess"), "success");
+        await login(form.organizationSlug, form.adminEmail, form.adminPassword);
+      } catch (error) {
+        setMessage(error.message || t("authError"), "error");
+      }
+    });
+    $("#login-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const form = payload(event.currentTarget);
+      try {
+        await login(form.organizationSlug, form.email, form.password);
+      } catch (error) {
+        setMessage(error.message || t("authError"), "error");
+      }
+    });
+    $("#password-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const form = payload(event.currentTarget);
+      try {
+        await api("/api/v1/auth/change-password", {
+          method: "POST",
+          body: JSON.stringify({
+            current_password: form.currentPassword,
+            new_password: form.newPassword
+          })
+        });
+        state.csrfToken = null;
+        show("#account-panel", false);
+        show("#factory-workspace", false);
+        show("#login-panel", true);
+        setLoginPrefill();
+        setMessage(t("passwordChanged"), "success");
+      } catch (error) {
+        setMessage(error.message || t("authError"), "error");
+      }
+    });
+    $("#logout-button").addEventListener("click", async function () {
+      try {
+        await api("/api/v1/auth/logout", { method: "POST", body: "{}" });
+      } catch (_) {
+        /* An expired session is already signed out. */
+      }
+      state.csrfToken = null;
+      show("#account-panel", false);
+      show("#factory-workspace", false);
+      show("#login-panel", true);
+      setMessage(t("loggedOut"), "success");
+    });
+    $("#create-factory-form").addEventListener("submit", createFactoryAndAssignSelf);
+    $("#factory-select").addEventListener("change", function (event) {
+      if (state.dirty) {
+        event.currentTarget.value = state.factory ? state.factory.id : "";
+        setMessage(t("saveOrReloadBeforeSwitch"), "error");
+        return;
+      }
+      loadFactory(event.currentTarget.value);
+    });
+    $("#model-view-select").addEventListener("change", async function (event) {
+      const value = event.currentTarget.value;
+      if (state.dirty && value.indexOf("published:") === 0) {
+        event.currentTarget.value = "draft";
+        setMessage(t("saveOrReloadBeforeSwitch"), "error");
+        return;
+      }
+      if (value === "draft") {
+        state.mode = "draft";
+        state.published = null;
+        state.selectedAssetId = null;
+        renderWorkspace();
+      } else if (value.indexOf("published:") === 0) {
+        const number = Number(value.split(":")[1]);
+        try {
+          await loadPublishedVersion(number);
+        } catch (error) {
+          setMessage(error.message, "error");
+        }
+      }
+    });
+    $("#line-select").addEventListener("change", function (event) {
+      state.selectedLineId = event.currentTarget.value;
+      state.selectedAssetId = null;
+      renderBoard();
+    });
+    $("#template-button").addEventListener("click", applyTemplate);
+    $("#add-station-button").addEventListener("click", function () { addNode("station"); });
+    $("#add-buffer-button").addEventListener("click", function () { addNode("buffer"); });
+    $("#add-machine-button").addEventListener("click", function () { addNode("machine"); });
+    $("#save-draft-button").addEventListener("click", saveDraft);
+    $("#reload-draft-button").addEventListener("click", reloadDraft);
+    $("#publish-button").addEventListener("click", publishModel);
+    $("#asset-form").addEventListener("submit", applyAssetForm);
+    $("#flow-link-form").addEventListener("submit", addFlowLink);
+    installBoardPointerEvents();
+  }
+
   async function initialize() {
     setLanguage("ar");
+    initializeEvents();
     const status = await api("/api/v1/setup/status");
     $("#system-status").textContent = t("ready");
     $("#system-status").classList.remove("warn");
     if (await refreshSession()) return;
-    show($("#login-panel"), !status.setup_required);
-    show($("#setup-panel"), status.setup_required);
+    show("#login-panel", !status.setup_required);
+    show("#setup-panel", status.setup_required);
     if (status.setup_required && !status.setup_token_issued) {
       $("#system-status").textContent = t("needToken");
       $("#system-status").classList.add("warn");
@@ -96,38 +1626,9 @@
     }
   }
 
-  $("#language-toggle").addEventListener("click", () => setLanguage(state.language === "ar" ? "en" : "ar"));
-  $("#setup-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const form = payload(event.currentTarget);
-    try {
-      await api("/api/v1/setup/initial-admin", {
-        method: "POST", headers: { "X-Setup-Token": form.setupToken },
-        body: JSON.stringify({ organization_name: form.organizationName, organization_slug: form.organizationSlug,
-          admin_name: form.adminName, admin_email: form.adminEmail, password: form.adminPassword })
-      });
-      setMessage(t("setupSuccess"), "success");
-      await login(form.organizationSlug, form.adminEmail, form.adminPassword);
-    } catch (error) { setMessage(error.message || t("authError"), "error"); }
+  initialize().catch(function (error) {
+    $("#system-status").textContent = "API unavailable";
+    $("#system-status").classList.add("warn");
+    setMessage(error.message, "error");
   });
-  $("#login-form").addEventListener("submit", async (event) => {
-    event.preventDefault(); const form = payload(event.currentTarget);
-    try { await login(form.organizationSlug, form.email, form.password); }
-    catch (error) { setMessage(error.message || t("authError"), "error"); }
-  });
-  $("#password-form").addEventListener("submit", async (event) => {
-    event.preventDefault(); const form = payload(event.currentTarget);
-    try {
-      await api("/api/v1/auth/change-password", { method: "POST", body: JSON.stringify({ current_password: form.currentPassword, new_password: form.newPassword }) });
-      state.csrfToken = null; show($("#account-panel"), false); show($("#login-panel"), true);
-      setMessage(t("passwordChanged"), "success");
-    } catch (error) { setMessage(error.message || t("authError"), "error"); }
-  });
-  $("#logout-button").addEventListener("click", async () => {
-    try { await api("/api/v1/auth/logout", { method: "POST", body: "{}" }); }
-    catch (_) { /* an expired session is already signed out */ }
-    state.csrfToken = null; show($("#account-panel"), false); show($("#login-panel"), true); setMessage(t("loggedOut"), "success");
-  });
-
-  initialize().catch(error => { $("#system-status").textContent = "API unavailable"; $("#system-status").classList.add("warn"); setMessage(error.message, "error"); });
 })();

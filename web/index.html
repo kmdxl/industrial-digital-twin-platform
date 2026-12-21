@@ -6,19 +6,19 @@
   <meta name="color-scheme" content="dark light">
   <title>Industrial Digital Twin Platform</title>
   <link rel="stylesheet" href="/assets/app.css">
-  <script src="/assets/app.js" defer></script>
+  <script type="module" src="/assets/app.js"></script>
 </head>
 <body>
   <main class="shell">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark">ID</span><div><strong>Industrial Digital Twin</strong><small>Platform · M0a Foundation</small></div></div>
+      <div class="brand"><span class="brand-mark">ID</span><div><strong>Industrial Digital Twin</strong><small>Platform · Factory Model</small></div></div>
       <button id="language-toggle" class="language" type="button">English</button>
     </header>
 
     <section class="hero">
       <p class="eyebrow" data-i18n="eyebrow">بيئة تشغيل محلية</p>
       <h1 data-i18n="title">الأساس الصناعي يبدأ من هنا.</h1>
-      <p class="intro" data-i18n="intro">واجهة أولية لإعداد المسؤول وتسجيل الدخول وإدارة جلسة الوصول. لا تتصل المنصة بمعدات المصنع ولا ترسل أوامر تحكم.</p>
+      <p class="intro" data-i18n="intro">نموذج رقمي قابل للتكوين لخطوط الإنتاج. لا تتصل المنصة بمعدات المصنع ولا ترسل أوامر تحكم.</p>
       <div id="system-status" class="status" role="status" aria-live="polite">...</div>
     </section>
 
@@ -64,8 +64,124 @@
       <button id="logout-button" class="secondary" type="button" data-i18n="logout">تسجيل الخروج</button>
     </section>
 
+    <section id="factory-workspace" class="workspace" hidden>
+      <div class="workspace-heading">
+        <div>
+          <p class="eyebrow" data-i18n="workspaceEyebrow">FACTORY MODEL</p>
+          <h2 data-i18n="workspaceTitle">لوحة نموذج المصنع</h2>
+          <p class="muted" data-i18n="workspaceIntro">اعرض تدفق المواد وعدّل مسودة النموذج. النسخ المنشورة ثابتة وتُعرض للقراءة فقط.</p>
+        </div>
+        <label class="factory-picker">
+          <span data-i18n="factory">المصنع</span>
+          <select id="factory-select" aria-label="Factory"></select>
+        </label>
+      </div>
+
+      <section id="admin-factory-panel" class="panel admin-factory-panel" hidden>
+        <div class="panel-heading"><div><p class="eyebrow" data-i18n="adminSetup">ORGANIZATION ADMIN</p><h3 data-i18n="createFactoryTitle">إنشاء مصنع والوصول إليه</h3></div><span class="step">03</span></div>
+        <p class="muted" data-i18n="adminFactoryHint">لا يملك المسؤول وصولاً تلقائياً إلى بيانات المصنع. يمكنك إنشاء مصنع وتعيين دور مدير مصنع لحسابك صراحةً؛ سيُطلب منك تسجيل الدخول مجدداً بعد تغيير الدور.</p>
+        <form id="create-factory-form">
+          <div class="two-col">
+            <label><span data-i18n="factoryName">اسم المصنع</span><input name="name" minlength="2" maxlength="160" required></label>
+            <label><span data-i18n="factoryTimezone">منطقة المصنع الزمنية (IANA)</span><input name="timezone" minlength="1" maxlength="80" placeholder="Asia/Damascus" data-i18n-placeholder="timezoneExample" required></label>
+          </div>
+          <button class="primary" type="submit" data-i18n="createFactoryAssign">إنشاء المصنع وتعيين نفسي مديراً</button>
+        </form>
+      </section>
+
+      <section id="workspace-empty" class="empty-state panel" hidden>
+        <h3 data-i18n="noFactoryAccess">لا يوجد مصنع متاح لهذا الحساب</h3>
+        <p class="muted" data-i18n="noFactoryAccessHint">تحتاج إلى عضوية صريحة في المصنع بدور مدير مصنع أو مهندس/محلل أو مشاهد.</p>
+      </section>
+
+      <section id="board-panel" class="board-panel panel" hidden>
+        <div class="board-toolbar">
+          <div class="board-toolbar-title">
+            <p class="eyebrow" data-i18n="diagramBoard">2D MODEL BOARD</p>
+            <h3 id="board-factory-name">...</h3>
+            <p id="factory-demo-notice" class="demo-notice" hidden data-i18n="demoNotice">بيانات توضيحية فقط، وليست تمثيلاً معتمداً لمصنع حقيقي.</p>
+            <p id="board-state" class="board-state" role="status" aria-live="polite"></p>
+          </div>
+          <div class="board-toolbar-controls">
+            <label><span data-i18n="modelView">العرض</span><select id="model-view-select"></select></label>
+            <label><span data-i18n="productionLine">خط الإنتاج</span><select id="line-select"></select></label>
+          </div>
+        </div>
+
+        <div id="board-actions" class="board-actions">
+          <button id="template-button" class="secondary action-button" type="button" data-i18n="applyTemplate" hidden>إضافة قالب التعبئة</button>
+          <button id="add-station-button" class="secondary action-button" type="button" data-i18n="addStation">إضافة محطة</button>
+          <button id="add-buffer-button" class="secondary action-button" type="button" data-i18n="addBuffer">إضافة مخزن</button>
+          <button id="add-machine-button" class="secondary action-button" type="button" data-i18n="addMachine">إضافة آلة للمحطة المحددة</button>
+          <button id="save-draft-button" class="primary action-button" type="button" data-i18n="saveDraft" disabled>حفظ المسودة</button>
+          <button id="publish-button" class="gold-outline action-button" type="button" data-i18n="publishModel" hidden>نشر إصدار</button>
+          <button id="reload-draft-button" class="secondary action-button" type="button" data-i18n="reloadDraft" hidden>إعادة تحميل المسودة</button>
+        </div>
+
+        <div class="board-layout">
+          <div class="board-surface">
+            <div class="board-surface-heading">
+              <span data-i18n="materialFlow">تدفق المواد</span>
+              <span id="board-node-count" class="muted"></span>
+            </div>
+            <div class="board-scroll" dir="ltr">
+              <svg id="model-board" role="img" aria-label="Production line material flow" viewBox="0 0 920 480"></svg>
+            </div>
+            <p class="board-help" data-i18n="boardHelp">اسحب المحطة أو المخزن لتغيير موضعه، ثم احفظ المسودة. اتجاه التدفق يبقى من اليسار إلى اليمين.</p>
+            <div id="board-empty" class="board-empty" hidden>
+              <p data-i18n="emptyModel">لا يحتوي النموذج على خط إنتاج بعد.</p>
+            </div>
+          </div>
+
+          <aside class="inspector" aria-labelledby="inspector-title">
+            <div class="inspector-heading">
+              <p class="eyebrow" data-i18n="inspector">MODEL INSPECTOR</p>
+              <h3 id="inspector-title" data-i18n="selectedAsset">العنصر المحدد</h3>
+            </div>
+            <p id="inspector-empty" class="muted" data-i18n="selectNodeHint">اختر محطة أو مخزناً من اللوحة لعرض خصائصه.</p>
+            <form id="asset-form" hidden>
+              <label><span data-i18n="assetCode">الرمز</span><input name="code" maxlength="64" required></label>
+              <label><span data-i18n="assetName">الاسم</span><input name="name" maxlength="160" required></label>
+              <label id="entry-field" class="inline-field" hidden><input name="is_line_entry" type="checkbox"><span data-i18n="lineEntry">نقطة دخول الخط</span></label>
+              <label id="parallel-field" hidden><span data-i18n="parallelPolicy">سياسة الآلات المتوازية</span>
+                <select name="parallel_policy"><option value="" data-i18n="noParallelPolicy">غير محددة</option><option value="shared_queue">shared_queue</option></select>
+              </label>
+              <label id="capacity-field" hidden><span data-i18n="bufferCapacity">سعة المخزن</span><input name="buffer_capacity" type="number" min="1" step="1"></label>
+              <label id="sequence-field" hidden><span data-i18n="machineSequence">تسلسل الآلة داخل المحطة</span><input name="sequence" type="number" min="1" step="1" required></label>
+              <p id="asset-parent" class="muted"></p>
+              <button class="secondary" type="submit" data-i18n="applyAssetChanges">تطبيق التعديل</button>
+            </form>
+            <div id="asset-readonly" class="readonly-details" hidden></div>
+
+            <div id="machine-list-panel" class="subpanel" hidden>
+              <h4 data-i18n="machinesAtStation">آلات المحطة</h4>
+              <div id="machine-list"></div>
+            </div>
+
+            <form id="flow-link-form" class="subpanel" hidden>
+              <h4 data-i18n="addFlowConnection">إضافة وصلة تدفق</h4>
+              <label><span data-i18n="sourceNode">من</span><select name="source_asset_id" required></select></label>
+              <label><span data-i18n="targetNode">إلى</span><select name="target_asset_id" required></select></label>
+              <button class="secondary" type="submit" data-i18n="addConnection">إضافة الوصلة</button>
+            </form>
+
+            <div id="flow-link-list-panel" class="subpanel" hidden>
+              <h4 data-i18n="currentConnections">وصلات التدفق</h4>
+              <div id="flow-link-list"></div>
+            </div>
+          </aside>
+        </div>
+
+        <section id="capability-panel" class="capability-panel" hidden>
+          <h4 data-i18n="capabilityStatus">توافق النموذج</h4>
+          <p id="capability-summary" class="muted"></p>
+          <ul id="capability-warnings"></ul>
+        </section>
+      </section>
+    </section>
+
     <div id="message" class="message" role="status" aria-live="polite"></div>
-    <footer><span>Offline-capable · Read-only factory boundary</span><span>v0.1.0 · M0a</span></footer>
+    <footer><span data-i18n="footerBoundary">محلي وقابل للعمل دون اتصال · لا توجد أوامر تحكم صناعي</span><span>v0.1.0 · M1-C</span></footer>
   </main>
 </body>
 </html>
