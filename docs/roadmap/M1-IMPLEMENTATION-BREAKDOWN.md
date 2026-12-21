@@ -260,7 +260,7 @@ Latest evidence: Run #198 passed 74 SQLite/application tests, all four dependenc
 
 ## 9. M1-A3 Packaging template implementation contract (Implemented and CI-verified)
 
-M1-A3 is the next bounded backend increment. It must create a sample Packaging production line over an empty draft without silently replacing user-authored model data.
+This section records the implemented M1-A3 contract and acceptance boundary. The first Packaging sample template is now implemented and CI-verified; later template versions must preserve these non-destructive and idempotent guarantees.
 
 - Use a versioned, system-owned template definition. Do not add a new runtime dependency; keep the template definition in the application repository and validate it with the existing Pydantic/SQLAlchemy stack.
 - Include 6–8 sequential stations (the initial template may use eight), several parallel-machine stations, and buffers between stations.
