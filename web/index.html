@@ -178,6 +178,70 @@
           <ul id="capability-warnings"></ul>
         </section>
       </section>
+
+      <section id="calendar-panel" class="calendar-panel panel" hidden>
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow" data-i18n="calendarEyebrow">LINE CALENDAR</p>
+            <h3 data-i18n="calendarTitle">تقويم خط الإنتاج</h3>
+            <p id="calendar-timezone" class="muted"></p>
+          </div>
+          <span id="calendar-revision" class="step"></span>
+        </div>
+        <p class="muted" data-i18n="calendarHint">حدد نمط الورديات والاستثناءات والتوقفات المخططة. تستخدم الأوقات المحلية منطقة المصنع الزمنية، وتبقى حدود التوقيت الصيفي غير المحسومة ظاهرة للتحقق.</p>
+        <div id="calendar-row-list" class="calendar-row-list"></div>
+        <form id="calendar-row-form" class="calendar-row-form">
+          <div class="two-col">
+            <label><span data-i18n="calendarRowType">نوع الصف</span>
+              <select name="row_type" required>
+                <option value="shift" data-i18n="calendarShift">وردية أسبوعية</option>
+                <option value="exception" data-i18n="calendarException">استثناء بتاريخ</option>
+                <option value="planned_stop" data-i18n="calendarPlannedStop">توقف مخطط</option>
+              </select>
+            </label>
+            <label class="calendar-shift-only"><span data-i18n="calendarShiftCode">رمز الوردية</span><input name="shift_code" maxlength="40"></label>
+          </div>
+          <div class="two-col">
+            <label class="calendar-weekday-field"><span data-i18n="calendarWeekday">اليوم</span>
+              <select name="weekday">
+                <option value="1" data-i18n="monday">الاثنين</option>
+                <option value="2" data-i18n="tuesday">الثلاثاء</option>
+                <option value="3" data-i18n="wednesday">الأربعاء</option>
+                <option value="4" data-i18n="thursday">الخميس</option>
+                <option value="5" data-i18n="friday">الجمعة</option>
+                <option value="6" data-i18n="saturday">السبت</option>
+                <option value="7" data-i18n="sunday">الأحد</option>
+              </select>
+            </label>
+            <label class="calendar-date-field"><span data-i18n="calendarDate">التاريخ</span><input name="date" type="date"></label>
+          </div>
+          <label class="calendar-exception-only"><span data-i18n="calendarExceptionKind">نوع الاستثناء</span>
+            <select name="exception_kind">
+              <option value="non_working" data-i18n="nonWorking">يوم/فترة غير عاملة</option>
+              <option value="extra_working" data-i18n="extraWorking">عمل إضافي</option>
+            </select>
+          </label>
+          <div class="two-col">
+            <label class="calendar-time-field"><span data-i18n="calendarStart">البداية المحلية</span><input name="start_local_time" type="time"></label>
+            <label class="calendar-time-field"><span data-i18n="calendarEnd">النهاية المحلية</span><input name="end_local_time" type="time"></label>
+          </div>
+          <div class="two-col calendar-shift-only">
+            <label><span data-i18n="calendarValidFrom">ساري من (اختياري)</span><input name="valid_from" type="date"></label>
+            <label><span data-i18n="calendarValidTo">ساري حتى (اختياري)</span><input name="valid_to" type="date"></label>
+          </div>
+          <div class="two-col calendar-offset-fields">
+            <label><span data-i18n="calendarStartOffset">إزاحة البداية (اختياري)</span><input name="start_utc_offset" placeholder="+02:00" pattern="[+-][0-2][0-9]:[0-5][0-9]"></label>
+            <label><span data-i18n="calendarEndOffset">إزاحة النهاية (اختياري)</span><input name="end_utc_offset" placeholder="+02:00" pattern="[+-][0-2][0-9]:[0-5][0-9]"></label>
+          </div>
+          <label><span data-i18n="calendarNote">ملاحظة (اختياري)</span><input name="note" maxlength="500"></label>
+          <div class="calendar-form-actions">
+            <button class="secondary" type="submit" data-i18n="calendarAddRow">إضافة الصف</button>
+            <button id="calendar-save-button" class="primary" type="button" data-i18n="calendarSave" disabled>حفظ التقويم</button>
+            <button id="calendar-reload-button" class="secondary" type="button" data-i18n="calendarReload">إعادة تحميل</button>
+          </div>
+        </form>
+        <p id="calendar-state" class="board-state" role="status" aria-live="polite"></p>
+      </section>
     </section>
 
     <div id="message" class="message" role="status" aria-live="polite"></div>
