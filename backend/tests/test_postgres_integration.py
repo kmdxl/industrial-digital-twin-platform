@@ -11,7 +11,17 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.main import create_app
-from app.models import AuditEvent, Membership, Organization, User
+from app.models import (
+    ASSET_KINDS,
+    Asset,
+    AssetType,
+    AuditEvent,
+    Factory,
+    FlowLink,
+    Membership,
+    Organization,
+    User,
+)
 from app.security import hash_password
 from app.services.auth import issue_initial_setup_token
 
@@ -231,3 +241,133 @@ def test_postgres_roles_migrations_and_concurrent_admin_governance():
         app.state.engine.dispose()
         runtime_engine.dispose()
         migrator_engine.dispose()
+
+def test_postgres_m1_catalogue_privileges_and_physical_schema():
+    assert RUNTIME_URL and MIGRATOR_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    migrator_engine = create_engine(MIGRATOR_URL, pool_pre_ping=True)
+    try:
+        with runtime_engine.connect() as connection:
+            assert connection.scalar(text("SELECT current_user")) == "app_runtime"
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_runtime', 'asset_types', 'SELECT')"
+            )) is True
+            for privilege in ("INSERT", "UPDATE", "DELETE", "TRUNCATE"):
+                allowed = connection.scalar(
+                    text("SELECT has_table_privilege('app_runtime', 'asset_types', :privilege)"),
+                    {"privilege": privilege},
+                )
+                assert allowed is False
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_backup', 'asset_types', 'SELECT')"
+            )) is True
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_backup', 'asset_types', 'INSERT')"
+            )) is False
+            assert connection.scalar(text("SELECT count(*) FROM asset_types")) == len(ASSET_KINDS)
+
+        with migrator_engine.connect() as connection:
+            connection.exec_driver_sql("SET ROLE app_owner")
+            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
+                "0002_m1_factory_model_core"
+            )
+            fk_names = {
+                row[0]
+                for row in connection.execute(text(
+                    "SELECT conname FROM pg_constraint "
+                    "WHERE conrelid IN ('assets'::regclass, 'flow_links'::regclass) AND contype = 'f'"
+                ))
+            }
+            assert {
+                "fk_assets_factory_org",
+                "fk_assets_parent_scope",
+                "fk_assets_type_kind",
+                "fk_flow_links_factory_org",
+                "fk_flow_links_source_scope",
+                "fk_flow_links_target_scope",
+            } <= fk_names
+            index = connection.execute(text(
+                "SELECT indisunique, indpred IS NOT NULL, pg_get_indexdef(indexrelid) "
+                "FROM pg_index WHERE indexrelid = 'uq_assets_active_machine_sequence'::regclass"
+            )).one()
+            assert index[0] is True and index[1] is True
+            assert "parent_id, sequence" in index[2]
+            assert "'machine'" in index[2] and "'archived'" in index[2]
+            connection.rollback()
+    finally:
+        runtime_engine.dispose()
+        migrator_engine.dispose()
+
+
+def test_postgres_m1_tenant_scope_and_cyclic_draft_graph():
+    assert RUNTIME_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        with Session(runtime_engine) as db:
+            org_a = Organization(name="M1 Scope A", slug=f"m1-a-{uuid4().hex[:10]}")
+            org_b = Organization(name="M1 Scope B", slug=f"m1-b-{uuid4().hex[:10]}")
+            db.add_all([org_a, org_b])
+            db.flush()
+            factory_a = Factory(
+                organization_id=org_a.id,
+                name="M1 Factory A",
+                timezone="Europe/Istanbul",
+            )
+            factory_b = Factory(
+                organization_id=org_b.id,
+                name="M1 Factory B",
+                timezone="Europe/Istanbul",
+            )
+            db.add_all([factory_a, factory_b])
+            db.flush()
+            type_ids = dict(db.execute(select(AssetType.kind, AssetType.id)).all())
+
+            def add_asset(org_id, factory, kind, code, parent=None, **fields):
+                item = Asset(
+                    organization_id=org_id,
+                    factory_id=factory.id,
+                    parent_id=parent.id if parent is not None else None,
+                    asset_type_id=type_ids[kind],
+                    kind=kind,
+                    code=code,
+                    name=code,
+                    **fields,
+                )
+                db.add(item)
+                db.flush()
+                return item
+
+            department_a = add_asset(org_a.id, factory_a, "department", "DEP")
+            line_a = add_asset(org_a.id, factory_a, "production_line", "LINE", department_a)
+            station_a = add_asset(org_a.id, factory_a, "station", "ST-1", line_a)
+            station_b = add_asset(org_a.id, factory_a, "station", "ST-2", line_a)
+            add_asset(org_a.id, factory_a, "machine", "M-1", station_a, sequence=1)
+            add_asset(org_a.id, factory_a, "machine", "M-2", station_b, sequence=1)
+
+            db.add_all([
+                FlowLink(
+                    organization_id=org_a.id,
+                    factory_id=factory_a.id,
+                    source_asset_id=station_a.id,
+                    target_asset_id=station_b.id,
+                ),
+                FlowLink(
+                    organization_id=org_a.id,
+                    factory_id=factory_a.id,
+                    source_asset_id=station_b.id,
+                    target_asset_id=station_a.id,
+                ),
+                FlowLink(
+                    organization_id=org_a.id,
+                    factory_id=factory_a.id,
+                    source_asset_id=station_a.id,
+                    target_asset_id=station_a.id,
+                ),
+            ])
+            db.flush()
+
+            with pytest.raises(DBAPIError):
+                add_asset(org_b.id, factory_b, "station", "CROSS-TENANT", station_a)
+            db.rollback()
+    finally:
+        runtime_engine.dispose()
