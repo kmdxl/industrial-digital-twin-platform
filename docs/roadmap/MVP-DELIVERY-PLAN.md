@@ -48,14 +48,14 @@ As of 2026-12-21 (live GitHub checkpoint):
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Code/test checkpoint | `c2992720c5fbe919ef61190d19d1a1aa45e34fd4` |
+| Code/test checkpoint | `67f171be9ab86558a21b1c37abb2acb8efb387ba` (Run #220, all jobs passed) |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
 | Trixie evaluation branch | `eval/debian-trixie-base-images` (kept separate) |
 | M0a acceptance | Pending owner acceptance |
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | In Progress. A1/A2/A3 and M1-B publication/versioning plus explicit entry/reachability semantics are implemented; new Migration 0006 and Capability Profile v2 await CI verification; M1-C board and M1-D calendar remain |
+| M1 | In Progress. M1-A1/A2/A3 and M1-B publication/versioning plus explicit entry/reachability semantics are implemented and CI-verified by Run #220; M1-C bilingual board and M1-D factory calendar remain |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -170,19 +170,21 @@ Only after the M1 model workflow is stable:
 
 ## 6. Immediate status and next action
 
-**Current state (verified 2026-12-21):** M0a backend image hardening is CI-validated by Run #159, but M0a owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/Migrations 0002, M1-A2/Migration 0003 and authenticated GET/PUT, M1-A3/Migration 0004 with the versioned Packaging template, and the first M1-B publication/versioning backend slice including Migration 0005 are implemented. Current verified code checkpoint: `c2992720c5fbe919ef61190d19d1a1aa45e34fd4`.
+**Current state (verified 2026-12-21):** M0a backend image hardening is CI-validated by Run #159, but M0a owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/Migrations 0002, M1-A2/Migration 0003 and authenticated GET/PUT, M1-A3/Migration 0004 with the versioned Packaging template, and M1-B immutable publication, Migration 0005, explicit entry-node contract and Migration 0006 are implemented. Current verified code checkpoint: `67f171be9ab86558a21b1c37abb2acb8efb387ba`.
 
-**Run #215 completed successfully** on this checkpoint:
-- Python Quality/Security: 92 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed; Ruff passed.
-- PostgreSQL Integration: 7 tests passed, including migrations through 0005, publication concurrency, runtime/backup grants, and database-enforced snapshot immutability.
-- Compose Smoke: configuration/build, isolation and backend-hardening assertions, HTTPS/readiness/first-run setup, offline image export/reload/install, SPDX/Syft SBOM generation/upload, Grype scan/report upload, and cleanup all passed.
-- Run #215: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50877017580
+**Run #220 completed successfully on the current checkpoint (`67f171b`):**
+- Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.
+- PostgreSQL Integration: 7 tests passed. Alembic applied through Migration 0006, including the entry-marker CHECK constraint; PostgreSQL role separation, concurrency and publication integrity checks passed.
+- Compose Smoke: all services built and started; backend image security checks, HTTPS/readiness/first-run setup, offline image export/reload/install, SPDX and Syft SBOM generation/upload, Grype report generation/upload, and cleanup passed.
+- Run #220: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50889558596
 
-**Security report qualification:** Grype runs in report-only mode. The five image reports recorded 230 unique CVE IDs (5 critical, 45 high, 93 medium, 18 low, 60 negligible, 9 unknown) and 588 package/advisory findings. These are matches for triage, not a CI failure or proof that each finding is exploitable. The SBOM and vulnerability-report artifacts are attached to Run #215. The four Python dependency audits did not report known vulnerabilities.
+**Security report qualification:** Grype remains report-only, not a blocking vulnerability threshold. Five image reports were validated: 230 unique vulnerability identifiers (5 critical, 45 high, 93 medium, 18 low, 60 negligible, 9 unknown) across 1,352 package/advisory matches. These are scanner matches for triage, not proof that each finding is exploitable. The SBOM and vulnerability-report artifacts are attached to Run #220. The four Python dependency audits reported no known vulnerabilities.
 
-**Current increment (2026-12-21):** ADR-0019 records the owner-approved entry-node contract. Migration 0006 adds `assets.is_line_entry` (default false for existing rows) and a database CHECK restricting it to active stations/buffers. Packaging template `1.1.0` declares `PKG-ST-01` as the first entry while leaving `1.0.0` and prior snapshots unchanged. Snapshot schema v2 hashes the flag; Capability Profile v2 performs multi-source reachability across each line's active stations/buffers and reports missing entries, unreachable nodes, unsupported endpoints, and cross-line links as warnings. Publication remains non-blocking; M4 owns runtime refusal. Tests include SQLite migration backfill/constraints, profile edge cases, a 4,999-node graph, and PostgreSQL migration/template/publication checks. CI evidence is pending.
+**M1-B entry/reachability increment (implemented and CI-verified):** ADR-0019 records the owner-approved entry-node contract. Migration 0006 adds `assets.is_line_entry` (default false for existing rows) and a database CHECK restricting it to active stations/buffers. Packaging template `1.1.0` declares `PKG-ST-01` as its entry while leaving `1.0.0` applications and prior snapshots unchanged. Snapshot schema v2 hashes the flag; Capability Profile v2 performs multi-source reachability over each line's active stations/buffers and reports missing entries, unreachable nodes, unsupported endpoints, and cross-line links as warnings. Publication remains non-blocking; runtime refusal stays in M4. Tests cover migration backfill and constraints, compatibility with old draft clients, profile edge cases, a 4,999-node graph, and PostgreSQL migration/template/publication behavior.
 
-When resuming, verify the live branch HEAD and latest workflow run, then continue from the first incomplete action. Do not recreate completed work.
+**Next work:** M1-C bilingual 2D diagram board, followed by M1-D factory calendar with IANA time-zone/DST semantics. M2 ingestion and synthetic data, M3 versioned KPIs/dashboards, M4 deterministic simulation (after golden cases G1–G7), and M5 analysis/reporting follow in that order. M1 remains In Progress; this increment does not claim full M1 acceptance or industrial validation.
+
+When resuming,
 
 ## 7. Step 1 non-code inspection record (2026-12-20)
 
@@ -284,14 +286,14 @@ The M1 requirements-to-implementation breakdown is recorded in `docs/roadmap/M1-
 - Run #197: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50852087767
 - Run #198: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50852512973
 
-## 14. Current checkpoint and next action
+## 14. Historical checkpoint (superseded by section 17)
 
 - Working branch: `feature/mvp-demo-slice`.
-- Latest verified implementation commit: `eddbc4db2d497891585694496361305b3cca1359`.
+- Historical verified implementation commit at that time: `eddbc4db2d497891585694496361305b3cca1359`.
 - M0a backend hardening: complete and CI-validated; owner acceptance remains pending.
 - M1-A1/A2/A3 backend increments: implemented and validated. Run #209 completed successfully on all three CI jobs: 84 SQLite/application tests, 6 PostgreSQL tests, dependency audits, Ruff, Compose smoke, offline bundle, SBOM, Grype report upload, and cleanup.
 - M1-B published snapshots, M1-C board, and M1-D calendar remain outstanding. M1 overall is not complete.
-- **Next:** begin M1-B design/implementation, preserving all A1/A2/A3 work and their tests.
+- **Historical next action:** begin M1-B design/implementation, preserving all A1/A2/A3 work and their tests. This was completed and is superseded by section 17.
 ## 15. Run #204: strict database type verification and full CI success (2026-12-21)
 
 - The schema verifier now compares the dialect-compiled physical SQL type rather than SQLAlchemy's generic affinity, so `JSON` vs `JSONB` and `INTEGER` vs `BIGINT` are not silently treated as equal.
@@ -314,3 +316,19 @@ The M1 requirements-to-implementation breakdown is recorded in `docs/roadmap/M1-
 - Run #209 completed all jobs successfully on `eddbc4db2d497891585694496361305b3cca1359`: 84 SQLite/application tests and 6 PostgreSQL integration tests; four PyPI/OSV audits; Ruff; Compose/HTTPS/offline installation; SPDX/Syft SBOM; Grype scan/report upload; cleanup.
 - Run #209: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50861094390
 - **Remaining A3 limitation:** the template is exposed through a backend API; no graphical board or screen-level persistent demo badge exists yet. M2 must also prevent mixing real historical data with a demo factory. These are explicitly not claimed complete.
+
+
+## 17. M1-B explicit entry/reachability contract implemented and fully verified (2026-12-21)
+
+- Current branch: \`feature/mvp-demo-slice\`.
+- Verified HEAD: \`67f171be9ab86558a21b1c37abb2acb8efb387ba\`.
+- The owner-approved ADR-0019 defines one or more explicit entry nodes per active production line. Only active \`station\` and \`buffer\` assets may be marked as entries.
+- Migration 0006 adds \`assets.is_line_entry\`, defaults legacy rows to false, and enforces the allowed kind/status with a database CHECK constraint. Migration 0002 retains its historical schema verification while allowing only the documented forward-compatible addition for pre-created current ORM schemas.
+- Draft PUT remains compatible with older clients: omitting the new field preserves the stored entry marker; explicit false clears it.
+- Packaging template \`1.1.0\` designates \`PKG-ST-01\` as its entry. Template \`1.0.0\` applications and already-published Snapshot v1 records are not rewritten.
+- Snapshot schema v2 includes the entry marker in canonical SHA-256 content. Capability Profile v2 performs multi-source reachability over active stations and buffers within each line; it warns on missing entry nodes, unreachable nodes, unsupported endpoints, cross-line links, cycles, self-loops, and unsupported parallel policy. Publication remains non-blocking; the runtime rejection gate remains in M4.
+- Validation: Run #220 passed all three jobs. Python Quality/Security: 100 tests passed, all four dependency audits passed, Ruff passed. PostgreSQL Integration: 7 tests passed, including Migration 0006 and database constraints. Compose Smoke: HTTPS/readiness, offline image installation, SBOM generation, five Grype reports, artifact uploads and cleanup passed.
+- Run #220: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50889558596
+- Grype report-only summary: 230 unique vulnerability identifiers across five images; 5 critical, 45 high, 93 medium, 18 low, 60 negligible, and 9 unknown; 1,352 package/advisory matches. Reports require triage and do not establish exploitability.
+- Artifacts: SBOM \`m0a-container-sboms-67f171be9ab86558a21b1c37abb2acb8efb387ba\` (ID \`17477080993\`); vulnerability reports \`m0a-container-vulnerability-reports-67f171be9ab86558a21b1c37abb2acb8efb387ba\` (ID \`17475468342\`).
+- Remaining M1 work: M1-C bilingual diagram board and M1-D factory calendar with IANA/DST semantics. M1 as a whole remains In Progress. M0a owner acceptance also remains pending.
