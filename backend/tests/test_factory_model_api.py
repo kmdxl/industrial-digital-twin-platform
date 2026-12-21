@@ -293,7 +293,10 @@ def test_archive_transition_is_audited_once_per_batch_not_per_save(system):
         json=graph,
     )
     assert saved.status_code == 200, saved.text
-    smaller = {"assets": [item for item in graph["assets"] if item["id"] != omitted_id], "flow_links": graph["flow_links"]}
+    smaller = {
+        "assets": [item for item in graph["assets"] if item["id"] != omitted_id],
+        "flow_links": graph["flow_links"],
+    }
     archived = system.client.put(
         f"/api/v1/factories/{factory_id}/model-draft",
         headers={**csrf_headers(csrf), "If-Match": '"1"'},
