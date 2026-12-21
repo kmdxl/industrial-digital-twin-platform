@@ -6,7 +6,6 @@ from uuid import UUID
 
 import pydantic
 
-
 AssetKind = Literal["department", "production_line", "station", "machine", "buffer"]
 AssetStatus = Literal["active", "archived"]
 

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import os
-from threading import Barrier
 from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from uuid import uuid4
 
 import pytest
