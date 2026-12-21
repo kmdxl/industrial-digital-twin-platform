@@ -34,7 +34,9 @@ def _as_date(value: date | str | None) -> date | None:
     if value is None or (isinstance(value, date) and not isinstance(value, datetime)):
         return value
     try:
-        return date.fromisoformat(str(value))
+        return date.fromisoformat(
+            str(value)
+        )
     except (TypeError, ValueError) as exc:
         raise CalendarDefinitionError("INVALID_CALENDAR_DATE", "Calendar dates must use ISO YYYY-MM-DD format.") from exc
 
@@ -53,7 +55,10 @@ def _as_time(value: time | str | None) -> time | None:
             "INVALID_LOCAL_TIME", "Calendar local times must use HH:MM format."
         ) from exc
     if parsed.second or parsed.microsecond or parsed.tzinfo is not None:
-        raise CalendarDefinitionError("INVALID_LOCAL_TIME", "Calendar local times must use HH:MM without seconds or offsets.")
+        raise CalendarDefinitionError(
+            "INVALID_LOCAL_TIME",
+            "Calendar local times must use HH:MM without seconds or offsets.",
+        )
     return parsed
 
 
@@ -72,7 +77,10 @@ def _offset_delta(value: str | None) -> timedelta | None:
             "INVALID_CALENDAR_UTC_OFFSET", "UTC offsets must use the exact ±HH:MM format."
         ) from exc
     if hours > 23 or minutes > 59 or value == "-00:00":
-        raise CalendarDefinitionError("INVALID_CALENDAR_UTC_OFFSET", "The supplied UTC offset is not a known valid offset.")
+        raise CalendarDefinitionError(
+            "INVALID_CALENDAR_UTC_OFFSET",
+            "The supplied UTC offset is not a known valid offset.",
+        )
     result = timedelta(hours=hours, minutes=minutes)
     return result if value[0] == "+" else -result
 
