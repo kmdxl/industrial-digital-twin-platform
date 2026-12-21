@@ -216,7 +216,10 @@ def evaluate_capability_profile(
                 "code": "FLOW_CYCLE",
                 "asset_ids": sorted(set(path)),
                 "path": path,
-                "message": "A directed material-flow cycle is stored in the draft and is not supported by the first production-line profile.",
+                "message": (
+                    "A directed material-flow cycle is stored in the draft and is not supported "
+                    "by the first production-line profile."
+                ),
             }
         )
 
