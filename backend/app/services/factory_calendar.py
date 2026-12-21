@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.factory_calendar_schemas import FactoryCalendarRowInput
@@ -158,7 +159,10 @@ def replace_production_line_calendar(
             updated_at=utc_now(),
         )
         db.add(calendar)
-        db.flush()
+        try:
+            db.flush()
+        except IntegrityError as exc:
+            raise CalendarRevisionConflict from exc
     else:
         result = db.execute(
             update(ProductionLineCalendar)

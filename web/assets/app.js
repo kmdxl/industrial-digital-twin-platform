@@ -1270,8 +1270,6 @@ import {
     }
     if (row.start_local_time && row.end_local_time) {
       parts.push(row.start_local_time + "–" + row.end_local_time);
-    } else if (row.row_type === "exception" && row.exception_kind === "non_working") {
-      parts.push(t("nonWorking"));
     }
     if (row.start_utc_offset || row.end_utc_offset) {
       parts.push([row.start_utc_offset, row.end_utc_offset].filter(Boolean).join(" / "));
@@ -1348,6 +1346,10 @@ import {
     const isShift = type === "shift";
     const isException = type === "exception";
     const isStop = type === "planned_stop";
+    const isFullDayNonWorking = isException &&
+      form.elements.exception_kind.value === "non_working" &&
+      !form.elements.start_local_time.value &&
+      !form.elements.end_local_time.value;
     form.querySelectorAll(".calendar-shift-only").forEach(function (item) {
       show(item, isShift);
     });
@@ -1374,8 +1376,12 @@ import {
       (isException && form.elements.exception_kind.value === "extra_working");
     form.elements.end_local_time.required = form.elements.start_local_time.required;
     form.elements.exception_kind.required = isException;
-    form.elements.start_utc_offset.disabled = isShift;
-    form.elements.end_utc_offset.disabled = isShift;
+    form.elements.start_utc_offset.disabled = isShift || isFullDayNonWorking;
+    form.elements.end_utc_offset.disabled = isShift || isFullDayNonWorking;
+    if (isShift || isFullDayNonWorking) {
+      form.elements.start_utc_offset.value = "";
+      form.elements.end_utc_offset.value = "";
+    }
   }
 
   async function loadCalendar() {
@@ -2086,12 +2092,21 @@ import {
     $("#asset-form").addEventListener("submit", applyAssetForm);
     $("#flow-link-form").addEventListener("submit", addFlowLink);
     $("#calendar-row-form").addEventListener("submit", addCalendarRow);
-    $("#calendar-row-form").elements.row_type.addEventListener("change", function () {
-      $("#calendar-row-form").elements.weekday.value = "";
-      $("#calendar-row-form").elements.date.value = "";
+    const calendarRowForm = $("#calendar-row-form");
+    calendarRowForm.elements.row_type.addEventListener("change", function () {
+      [
+        "weekday", "date", "shift_code", "start_local_time", "end_local_time",
+        "valid_from", "valid_to", "start_utc_offset", "end_utc_offset", "note"
+      ].forEach(function (name) {
+        calendarRowForm.elements[name].value = "";
+      });
+      calendarRowForm.elements.exception_kind.value = "non_working";
       updateCalendarFormFields();
     });
-    $("#calendar-row-form").elements.exception_kind.addEventListener("change", updateCalendarFormFields);
+    calendarRowForm.elements.exception_kind.addEventListener("change", updateCalendarFormFields);
+    ["start_local_time", "end_local_time"].forEach(function (name) {
+      calendarRowForm.elements[name].addEventListener("input", updateCalendarFormFields);
+    });
     $("#calendar-evaluate-form").addEventListener("submit", evaluateCalendar);
     $("#calendar-save-button").addEventListener("click", saveCalendar);
     $("#calendar-reload-button").addEventListener("click", reloadCalendar);

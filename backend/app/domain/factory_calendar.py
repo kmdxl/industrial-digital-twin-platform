@@ -339,7 +339,6 @@ def _validate_conflicts(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             right_window = _window_definition(right)
             right_kind = right.get("exception_kind")
             if left_kind != right_kind:
-                non_working_row = left if left_kind == "non_working" else right
                 extra_working_row = left if left_kind == "extra_working" else right
                 non_working_window = left_window if left_kind == "non_working" else right_window
                 extra_working_window = left_window if left_kind == "extra_working" else right_window
