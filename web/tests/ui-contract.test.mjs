@@ -48,7 +48,7 @@ test("all static JavaScript id selectors resolve to an element in the HTML", fun
   const selectors = Array.from(app.matchAll(/\$\("#([^"]+)"\)/g))
     .map(function (match) { return match[1]; });
   const unresolved = selectors.filter(function (selector) {
-    const match = selector.slice(1).match(/^[A-Za-z0-9_-]+/);
+    const match = selector.match(/^[A-Za-z0-9_-]+/);
     return !match || !ids.has(match[0]);
   });
   assert.deepEqual(Array.from(new Set(unresolved)), []);
