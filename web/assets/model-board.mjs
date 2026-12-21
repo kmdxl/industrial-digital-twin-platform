@@ -78,15 +78,19 @@ export function computeFallbackPositions(assets, links, options) {
   });
 
   const positions = new Map();
+  let nextColumn = 0;
   Array.from(rowsByDepth.keys()).sort(function (a, b) { return a - b; })
     .forEach(function (layer) {
       const items = rowsByDepth.get(layer).slice().sort(compareCode);
       items.forEach(function (node, index) {
+        const columnOffset = Math.floor(index / settings.rowsPerColumn);
+        const row = index % settings.rowsPerColumn;
         positions.set(String(node.id), {
-          x: settings.marginX + layer * settings.columnSpacing,
-          y: settings.marginY + index * settings.rowSpacing
+          x: settings.marginX + (nextColumn + columnOffset) * settings.columnSpacing,
+          y: settings.marginY + row * settings.rowSpacing
         });
       });
+      nextColumn += Math.max(1, Math.ceil(items.length / settings.rowsPerColumn));
     });
 
   return positions;

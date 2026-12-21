@@ -62,16 +62,25 @@ test("fallback is deterministic for cycles, self links and isolated nodes", func
 });
 
 
-test("multiple entry nodes in the same layer never overlap", function () {
+test("multiple entry nodes use bounded rows and the next layer never overlaps them", function () {
   const assets = [];
+  const links = [];
   for (let index = 0; index < 12; index += 1) {
-    assets.push(asset("ST-" + String(index).padStart(2, "0"), "station", "LINE", {
-      is_line_entry: true
-    }));
+    const id = "ST-" + String(index).padStart(2, "0");
+    assets.push(asset(id, "station", "LINE", { is_line_entry: true }));
+    links.push({ source_asset_id: id, target_asset_id: "BUF-NEXT" });
   }
-  const positions = computeFallbackPositions(assets, []);
-  const rows = assets.map(function (node) { return positions.get(node.id).y; });
-  assert.equal(new Set(rows).size, assets.length);
+  assets.push(asset("BUF-NEXT", "buffer", "LINE"));
+  const positions = computeFallbackPositions(assets, links);
+  const entryPositions = assets
+    .filter(function (node) { return node.kind === "station"; })
+    .map(function (node) { return positions.get(node.id); });
+  const coordinateKeys = entryPositions.map(function (pos) { return pos.x + ":" + pos.y; });
+  assert.equal(new Set(coordinateKeys).size, entryPositions.length);
+  assert.ok(
+    positions.get("BUF-NEXT").x > Math.max.apply(null, entryPositions.map(function (pos) { return pos.x; }))
+  );
+  assert.ok(new Set(entryPositions.map(function (pos) { return pos.y; })).size <= 6);
 });
 
 test("stored coordinates override fallback coordinates independently for each node", function () {
