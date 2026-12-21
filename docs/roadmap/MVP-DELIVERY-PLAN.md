@@ -55,7 +55,7 @@ As of 2026-12-21 (live GitHub checkpoint):
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | In Progress. M1-A1/A2/A3 and M1-B publication/versioning plus explicit entry/reachability semantics are implemented and CI-verified by Run #220; M1-C bilingual board and M1-D factory calendar remain |
+| M1 | In Progress. M1-A1/A2/A3, M1-B publication/versioning and entry/reachability, and M1-C bilingual SVG board are implemented; M1-D IANA/DST factory calendar remains |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -170,7 +170,7 @@ Only after the M1 model workflow is stable:
 
 ## 6. Immediate status and next action
 
-**Current state (verified 2026-12-21):** M0a backend image hardening is CI-validated by Run #159, but M0a owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/Migrations 0002, M1-A2/Migration 0003 and authenticated GET/PUT, M1-A3/Migration 0004 with the versioned Packaging template, and M1-B immutable publication, Migration 0005, explicit entry-node contract and Migration 0006 are implemented. Current verified code checkpoint: `67f171be9ab86558a21b1c37abb2acb8efb387ba`.
+**Current state (verified 2026-12-21):** M0a backend image hardening is CI-validated by Run #159, but M0a owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/Migrations 0002, M1-A2/Migration 0003 and authenticated GET/PUT, M1-A3/Migration 0004 with the versioned Packaging template, M1-B immutable publication/Migrations 0005-0006 and entry-node reachability, and M1-C bilingual SVG board are implemented. M1-B code is verified at `67f171b`; M1-C is verified at the current checkpoint `42fce6050f23559c3ee4bf6b7d76d9fe0a817b8a` by Runs #225-#227.
 
 **Run #220 completed successfully on the current checkpoint (`67f171b`):**
 - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.
@@ -182,7 +182,15 @@ Only after the M1 model workflow is stable:
 
 **M1-B entry/reachability increment (implemented and CI-verified):** ADR-0019 records the owner-approved entry-node contract. Migration 0006 adds `assets.is_line_entry` (default false for existing rows) and a database CHECK restricting it to active stations/buffers. Packaging template `1.1.0` declares `PKG-ST-01` as its entry while leaving `1.0.0` applications and prior snapshots unchanged. Snapshot schema v2 hashes the flag; Capability Profile v2 performs multi-source reachability over each line's active stations/buffers and reports missing entries, unreachable nodes, unsupported endpoints, and cross-line links as warnings. Publication remains non-blocking; runtime refusal stays in M4. Tests cover migration backfill and constraints, compatibility with old draft clients, profile edge cases, a 4,999-node graph, and PostgreSQL migration/template/publication behavior.
 
-**Next work:** M1-C bilingual 2D diagram board, followed by M1-D factory calendar with IANA time-zone/DST semantics. M2 ingestion and synthetic data, M3 versioned KPIs/dashboards, M4 deterministic simulation (after golden cases G1–G7), and M5 analysis/reporting follow in that order. M1 remains In Progress; this increment does not claim full M1 acceptance or industrial validation.
+**M1-C implementation and evidence:** The board is implemented using the existing static HTML/CSS/Vanilla JS frontend with native SVG and no graph-rendering runtime dependency. It reconstructs the view from persisted model/API data, uses deterministic fallback layout when coordinates are absent, preserves optional display coordinates, keeps material flow LTR within Arabic RTL, and applies the current role contract (Manager/Analyst edit drafts, Viewer reads published versions, Manager publishes). Draft saves use ETag/If-Match to surface concurrent edits. The board supports line/node inspection, station-machine details, property editing, entry markers, flow-link management, node repositioning and zoom/pan, with translated loading/empty/error/saved/stale/read-only/capability states and responsive CSS.
+
+**Run #225 completed successfully:** https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50895343713. All four jobs passed: Python/security, PostgreSQL, web-quality, and Compose. `web-quality` passed ES-module syntax validation and 12 tests (7 model-board layout and 5 frontend contract tests). Compose verified the `.mjs` MIME type over HTTPS, offline image export/reload/install, SBOM generation/upload, report-only Grype scanning/upload, and cleanup. This is not a comprehensive visual browser matrix.
+
+**Run #226 completed successfully:** https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50896375925. It verified the shell-i18n refinement for the page title, brand subtitle, and API-unavailable state.
+
+**Run #227 completed successfully:** https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50896884359. It verified compact row/column placement for multiple entry nodes, including twelve concurrent entries, in addition to all previous checks; all four jobs passed, and Compose completed SBOM, Grype report upload, and cleanup.
+
+**Next work:** M1-D factory calendar with IANA time-zone/DST semantics. M2 ingestion and synthetic data, M3 versioned KPIs/dashboards, M4 deterministic simulation (after golden cases G1–G7), and M5 analysis/reporting follow in that order. Runtime capability refusal remains M4. M1 remains In Progress; this increment does not claim full M1 acceptance or industrial validation.
 
 When resuming,
 
@@ -331,4 +339,4 @@ The M1 requirements-to-implementation breakdown is recorded in `docs/roadmap/M1-
 - Run #220: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50889558596
 - Grype report-only summary: 230 unique vulnerability identifiers across five images; 5 critical, 45 high, 93 medium, 18 low, 60 negligible, and 9 unknown; 1,352 package/advisory matches. Reports require triage and do not establish exploitability.
 - Artifacts: SBOM \`m0a-container-sboms-67f171be9ab86558a21b1c37abb2acb8efb387ba\` (ID \`17477080993\`); vulnerability reports \`m0a-container-vulnerability-reports-67f171be9ab86558a21b1c37abb2acb8efb387ba\` (ID \`17475468342\`).
-- Remaining M1 work: M1-C bilingual diagram board and M1-D factory calendar with IANA/DST semantics. M1 as a whole remains In Progress. M0a owner acceptance also remains pending.
+- Remaining M1 work: M1-D factory calendar with IANA/DST semantics. M1 as a whole remains In Progress. M0a owner acceptance also remains pending.

@@ -1,9 +1,9 @@
 # Technology Stack
 ## Industrial Digital Twin Platform
 
-**Last reviewed:** 2026-12-17  
-**Repository branch reviewed:** `fix/m0a-nginx-alpine-security`  
-**Scope:** Current M0a implementation and the documented target architecture.
+**Last reviewed:** 2026-12-21  
+**Repository branch reviewed:** `feature/mvp-demo-slice`  
+**Scope:** Current M0a and M1-C implementation, plus the documented target architecture.
 
 > This document distinguishes technologies that are present in the repository today from technologies that are planned, proposed, or still awaiting a decision. A technology appearing in the target architecture does not mean it has already been implemented.
 
@@ -60,8 +60,13 @@ Current frontend source:
 - `web/index.html`
 - `web/assets/app.css`
 - `web/assets/app.js`
+- `web/assets/model-board.mjs`
+- `web/tests/model-board.test.mjs`
+- `web/tests/ui-contract.test.mjs`
 
-The current repository does **not** contain a React application, TypeScript build configuration, a Node.js package manifest, or a Vite build pipeline.
+**M1-C delivery:** The bilingual factory-model board uses native SVG and Vanilla JavaScript. `model-board.mjs` computes deterministic fallback positions from persisted model data; SVG is a view, not a second database. Layout coordinates are optional presentation metadata and are excluded from computational snapshot hashing. No graph-rendering package or browser runtime dependency was added.
+
+Node.js 24.16.0 is used **only in GitHub Actions** to syntax-check the browser ES modules and run the built-in `node:test` suites. Node.js/npm are not required by the deployed application, and there is no npm package manifest or frontend build step.
 
 ### Infrastructure and deployment
 
@@ -88,7 +93,7 @@ The Compose database service builds `idtp-postgres:18.7-bookworm-security1` from
 | Git | Host-installed version | Version control | In use |
 | GitHub Actions | Hosted service | Automated validation | In use |
 
-The CI workflow is defined in `.github/workflows/ci.yml`. It covers Python compilation, application/deployment-contract tests, a FastAPI patched-version policy check, dependency audits against both the PyPA advisory database and OSV, Ruff, PostgreSQL migration and integration tests, Docker Compose smoke tests, HTTPS/API readiness, offline image-bundle verification, SPDX and native Syft JSON SBOM generation for the five deployment images, and report-only Grype vulnerability scanning of the native Syft JSON outputs with retained per-image reports. The two Docker-dependent CI jobs configure the Google Artifact Registry public Docker Hub cache on the GitHub-hosted Docker daemon; this is CI-only and does not change product deployment image names or require a Google Cloud account.
+The CI workflow is defined in `.github/workflows/ci.yml`. It covers Python compilation, application/deployment-contract tests, a FastAPI patched-version policy check, dependency audits against both the PyPA advisory database and OSV, Ruff, PostgreSQL migration and integration tests, a `web-quality` job (browser ES-module syntax, 7 model-board layout tests and 5 frontend contract tests), Docker Compose smoke tests, HTTPS/API readiness, browser ES-module MIME verification, offline image-bundle verification, SPDX and native Syft JSON SBOM generation for the five deployment images, and report-only Grype vulnerability scanning of the native Syft JSON outputs with retained per-image reports. The two Docker-dependent CI jobs configure the Google Artifact Registry public Docker Hub cache on the GitHub-hosted Docker daemon; this is CI-only and does not change product deployment image names or require a Google Cloud account.
 
 ---
 
@@ -103,11 +108,11 @@ The documented target architecture proposes a more structured frontend. These ar
 | Vite | Frontend development server and build tool | Planned |
 | TanStack Query | Server-state and API data management | Planned |
 | OpenAPI | Backend API contract | FastAPI provides the API schema; frontend type-generation workflow is not implemented yet |
-| React Flow | Factory layout / graph visualization | Candidate; selection requires license, bundle-size, and RTL review |
+| React Flow | Optional future graph-editor library | Reviewed but not selected for M1-C; native SVG preserves the approved static frontend without another runtime dependency. Reconsider only if interaction complexity or measured performance justifies it. |
 
 The frontend migration should preserve the existing API boundary and support Arabic RTL and English LTR. It should not be treated as complete until the application, build pipeline, and automated tests exist in the repository.
 
-Node.js and npm are therefore not part of the current M0a frontend build toolchain.
+Node.js and npm are not part of the production frontend runtime or current M0a build toolchain. Node.js is installed in CI only for the M1-C browser-module and frontend test job; the deployed frontend remains static HTML/CSS/ES modules.
 
 ---
 

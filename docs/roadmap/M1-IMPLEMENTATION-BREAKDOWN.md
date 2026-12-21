@@ -2,7 +2,7 @@
 
 **Project:** Industrial Digital Twin Platform  
 **Updated:** 2026-12-21  
-**Status:** M1-A1/A2/A3 and the first M1-B publication/versioning backend slice are implemented and CI-verified. M1 remains In Progress: reachability semantics and runtime capability enforcement remain open; M1-C board and M1-D calendar are outstanding.  
+**Status:** M1-A1/A2/A3, M1-B publication/versioning and entry/reachability semantics, and M1-C bilingual 2D board are implemented and CI-verified. M1 remains In Progress: M1-D factory calendar with IANA/DST semantics is outstanding; runtime capability refusal remains in M4.
 **Working branch:** `feature/mvp-demo-slice`  
 **Continuity parent:** `a35d468212341e61cbc17eb3464a36d337dd6a8a`
 
@@ -35,10 +35,10 @@ M1 is still a Digital Model. It must not be marketed in the UI as a validated in
 At the current implementation checkpoint:
 - Backend is FastAPI + SQLAlchemy + Alembic + Psycopg; PostgreSQL is production, SQLite is development/test.
 - Domain ORM now includes `AssetType`, `Asset`, `FlowLink`, and `FactoryModelDraft`; Alembic revisions 0002 and 0003 support the fresh-install and upgrade paths.
-- Separate factory-model GET/PUT API and transactional domain service exist. The UI is still static HTML/CSS/Vanilla JS and has no factory-model board.
+- Separate factory-model GET/PUT API and transactional domain service exist. The bilingual M1-C board is implemented in the existing static HTML/CSS/Vanilla JS frontend using native SVG; no frontend framework or runtime graph package was added.
 - `ROLE_PERMISSIONS` already defines `edit_model` and `publish_model`. Do not invent Admin's implicit factory access.
 - `require_factory_access(db, context, factory_id, action)` filters factory by authenticated organization, active status, and explicit factory membership; denial is audited and concealed as not-found.
-- The current UI is static HTML/CSS/Vanilla JS, Arabic/English language toggle, and has no component board yet.
+- The current UI is static HTML/CSS/Vanilla JS with Arabic/English language toggle and an SVG factory-model board. The board keeps material-flow direction left-to-right while the surrounding shell supports RTL/LTR.
 - Keep the current static frontend for this MVP increment. Do not add React, Vite, n8n, or dependencies unless the owner explicitly changes the architecture decision.
 - M0a image hardening was completed and validated by Run #159. Run #160 verified the preceding documentation checkpoint. The Trixie evaluation branch remains independent.
 
@@ -161,6 +161,10 @@ Keep the first coding increment deliberately narrow:
 - Add explicit loading, empty, error, saved, stale/conflict, unsupported-capability, and read-only states.
 - All text must have Arabic and English translations; no hardcoded UI copy.
 
+**M1-C implementation and verification (2026-12-21):** Implemented in `web/index.html`, `web/assets/app.css`, `web/assets/app.js`, and `web/assets/model-board.mjs`. The board rebuilds from the backend model, deterministically lays out models without saved coordinates, preserves saved display coordinates, and displays active stations, buffers, machines, entry markers, and material-flow links. Factory Manager and Process Engineer / Analyst edit drafts; Viewer reads published versions; only Factory Manager publishes. Draft saves use ETag/If-Match and expose stale-version conflicts instead of overwriting concurrent edits. Published snapshots remain read-only. Arabic/English strings cover the application shell and board; flow direction remains LTR within the RTL Arabic interface. The UI supports node selection and repositioning, link add/remove, property editing, zoom/pan, and explicit loading/empty/error/saved/stale/read-only/capability states with responsive CSS.
+
+**Automated evidence:** Run #225 (`50895343713`) passed all four jobs on commit `f3e3e397e6e1d1d252e0ef6b61399d0c2e14fd3b`. The `web-quality` job passed both ES-module syntax checks and 12 Node tests (7 model-board layout tests and 5 frontend contract tests). Compose verified the `.mjs` MIME type over HTTPS, offline image installation, SBOM generation/upload, report-only Grype scanning/upload, and cleanup. Run #226 (`50896375925`) passed the shell-i18n refinement. Run #227 (`50896884359`) passed all four CI jobs on the latest board-layout fix `42fce605`, including the multi-entry layout compaction test, PostgreSQL, dependency audits/Ruff, SBOM/Grype and cleanup.
+
 ### M1-D: Factory calendar
 
 Implement `FR-CAL-01` and the relevant rules in `import-templates.md` §3.4:
@@ -236,12 +240,12 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
   - SQLite and PostgreSQL triggers reject update/delete of published versions. PostgreSQL grants `app_runtime` SELECT/INSERT only and `app_backup` SELECT only. The publication row lock and PostgreSQL integration test verify sequential version assignment under concurrent publication.
   - Tests cover known canonical bytes/digest, key ordering, layout-independent hashes, publication/read-back/audit, capability warnings, permission separation, empty-draft rejection, immutability, and concurrency.
 - **M1-B entry/reachability increment (implemented and CI-verified in Run #220):** ADR-0019 records one or more explicit active station/buffer entry nodes per production line. Migration 0006 adds the boolean marker with a SQL CHECK and defaults legacy rows to false; Packaging template 1.1.0 flags PKG-ST-01; Snapshot schema v2 includes the flag while preserving old v1 snapshots. Draft PUT requests from older clients preserve the marker when the field is omitted. Capability Profile v2 performs multi-source BFS over active stations/buffers within each line and warns on missing entry nodes, unreachable nodes, unsupported endpoints, and cross-line links. Publication remains non-blocking; runtime refusal stays in M4. ADR-0003 decimal-string rules and snapshot upcasters remain future work when decimal properties or later schema evolution require them.
-- Working branch: `feature/mvp-demo-slice`; verified code checkpoint: `67f171be9ab86558a21b1c37abb2acb8efb387ba`.
+- Working branch: `feature/mvp-demo-slice`; M1-B verified checkpoint: `67f171be9ab86558a21b1c37abb2acb8efb387ba`; M1-C verified checkpoint: `42fce6050f23559c3ee4bf6b7d76d9fe0a817b8a`.
 - Run #220 passed all three CI jobs: 100 SQLite/application/API tests, 7 PostgreSQL integration tests including Migration 0006, four PyPA/OSV dependency audits, Ruff, PostgreSQL role/concurrency checks, Compose/HTTPS/readiness, offline image export/reload/install, SPDX/Syft SBOM generation, five Grype reports and cleanup.
 - Run #220: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50889558596
 - Grype is report-only, not a blocking vulnerability gate. Run #220's five image reports contained 230 unique vulnerability identifiers (5 critical, 45 high, 93 medium, 18 low, 60 negligible, 9 unknown; 1,352 package/advisory matches). These are scanner matches requiring triage, not proof that each issue is exploitable; reports and SBOMs are available as run artifacts.
 - Migration 0004 and the Packaging sample remain unchanged. M2 must still enforce source-kind/data-boundary rules so real historical data cannot be mixed into a demo factory.
-- Remaining M1 work: M1-C bilingual diagram board; M1-D factory calendar with IANA/DST rules. Runtime capability refusal remains M4.
+- Remaining M1 work: M1-D factory calendar with IANA/DST rules. Runtime capability refusal remains M4.
 - FR-ORG-01 language/units and visible demo badges in the full UI remain outstanding. FR-SYN-02 screen-level labels and ingestion-time no-mixing guards remain required in M2/M3.
 - M1 overall remains In Progress; M0a owner acceptance remains pending. ADR-0003 and ADR-0008 remain Proposed. This backend increment is not full M1 acceptance and is not an industrially validated Digital Twin.
 
