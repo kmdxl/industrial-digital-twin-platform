@@ -11,7 +11,9 @@ from alembic.config import Config
 from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import create_engine, inspect, select, text
+from sqlalchemy import BigInteger, Integer, JSON, create_engine, inspect, select, text
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -411,4 +413,17 @@ def test_migration_rejects_a_modified_system_asset_type_schema(migrated, monkeyp
 
     with pytest.raises(RuntimeError, match="unexpected id or attribute schema"):
         _run_revision_again(url, _config(monkeypatch, url))
+
+
+def test_migration_type_matcher_rejects_same_affinity_but_different_physical_types(tmp_path, monkeypatch):
+    config = _config(monkeypatch, _url(tmp_path / "type-signatures.db"))
+    module = ScriptDirectory.from_config(config).get_revision(HEAD_REVISION).module
+
+    postgres_dialect = postgresql.dialect()
+    sqlite_dialect = create_engine("sqlite://").dialect
+
+    assert module._type_matches(JSONB(), JSONB(), postgres_dialect)
+    assert not module._type_matches(JSONB(), JSON(), postgres_dialect)
+    assert module._type_matches(Integer(), Integer(), sqlite_dialect)
+    assert not module._type_matches(Integer(), BigInteger(), sqlite_dialect)
 

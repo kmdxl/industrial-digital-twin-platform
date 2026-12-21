@@ -248,14 +248,15 @@ def _postgres_expected_index_predicate(bind, table: sa.Table, index: sa.Index) -
 
 
 
-def _type_matches(expected: sa.types.TypeEngine, actual: sa.types.TypeEngine, dialect_name: str) -> bool:
-    if expected._type_affinity is not actual._type_affinity:
-        return False
-    if isinstance(expected, sa.String) and isinstance(actual, sa.String):
-        return expected.length == actual.length
-    if isinstance(expected, sa.DateTime) and isinstance(actual, sa.DateTime):
-        return dialect_name == "sqlite" or expected.timezone == actual.timezone
-    return True
+def _type_matches(
+    expected: sa.types.TypeEngine,
+    actual: sa.types.TypeEngine,
+    dialect: sa.engine.Dialect,
+) -> bool:
+    """Compare physical SQL type declarations using the active dialect's compiler."""
+    expected_sql = " ".join(str(expected.compile(dialect=dialect)).upper().split())
+    actual_sql = " ".join(str(actual.compile(dialect=dialect)).upper().split())
+    return expected_sql == actual_sql
 
 
 def _verify_existing_table(bind: sa.engine.Connection, table: sa.Table) -> None:
@@ -274,7 +275,7 @@ def _verify_existing_table(bind: sa.engine.Connection, table: sa.Table) -> None:
             issues.append(f"missing column {expected.name}")
             continue
         expected_type = expected.type.dialect_impl(bind.dialect)
-        if not _type_matches(expected_type, actual["type"], bind.dialect.name):
+        if not _type_matches(expected_type, actual["type"], bind.dialect):
             issues.append(f"column {expected.name} has incompatible type {actual['type']}")
         if bool(actual["nullable"]) != bool(expected.nullable):
             issues.append(f"column {expected.name} nullability differs")
