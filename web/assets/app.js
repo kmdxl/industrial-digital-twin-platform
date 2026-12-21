@@ -237,7 +237,20 @@ import {
       calendarOffsetHint: "صيغة الإزاحة المطلوبة: ±HH:MM",
       calendarConflict: "يوجد تعارض في تعريف التقويم.",
       calendarStale: "تغير التقويم في جلسة أخرى. أعد تحميله قبل الحفظ.",
-      calendarSaveBeforeSwitch: "احفظ تغييرات التقويم أو أعد تحميله قبل تبديل الخط أو العرض."
+      calendarSaveBeforeSwitch: "احفظ تغييرات التقويم أو أعد تحميله قبل تبديل الخط أو العرض.",
+      chooseWeekday: "اختر يوماً",
+      calendarEvaluateTitle: "تقييم مدة الإنتاج المخطط",
+      calendarEvaluateHint: "أدخل بداية ونهاية الفترة بصيغة ISO 8601 مع إزاحة صريحة، مثل 2026-12-21T06:00:00+03:00.",
+      calendarPeriodStart: "بداية الفترة",
+      calendarPeriodEnd: "نهاية الفترة",
+      calendarEvaluate: "احسب الفترة",
+      calendarAvailable: "الفترة قابلة للتقييم",
+      calendarUnavailable: "تعذر تقييم الفترة بسبب حد زمني غير محسوم بالتوقيت الصيفي.",
+      calendarScheduledDuration: "مدة العمل المجدولة",
+      calendarPlannedDuration: "مدة الإنتاج المخطط",
+      calendarUnresolvedDate: "حد غير محسوم",
+      calendarHours: "ساعة",
+      calendarMinutes: "دقيقة"
     },
     en: {
       pageTitle: "Industrial Digital Twin Platform",
@@ -441,7 +454,20 @@ import {
       calendarOffsetHint: "Required offset format: ±HH:MM",
       calendarConflict: "The calendar definition contains a conflict.",
       calendarStale: "The calendar changed in another session. Reload it before saving.",
-      calendarSaveBeforeSwitch: "Save or reload calendar changes before switching lines or views."
+      calendarSaveBeforeSwitch: "Save or reload calendar changes before switching lines or views.",
+      chooseWeekday: "Choose a day",
+      calendarEvaluateTitle: "Evaluate planned production time",
+      calendarEvaluateHint: "Enter the period start and end as ISO 8601 values with explicit offsets, for example 2026-12-21T06:00:00+03:00.",
+      calendarPeriodStart: "Period start",
+      calendarPeriodEnd: "Period end",
+      calendarEvaluate: "Evaluate period",
+      calendarAvailable: "The period is available for evaluation",
+      calendarUnavailable: "The period cannot be evaluated because a daylight-saving boundary is unresolved.",
+      calendarScheduledDuration: "Scheduled time",
+      calendarPlannedDuration: "Planned production time",
+      calendarUnresolvedDate: "Unresolved boundary",
+      calendarHours: "h",
+      calendarMinutes: "min"
     }
   };
 
@@ -1432,6 +1458,69 @@ import {
     setMessage(t("calendarRowAdded"), "success");
   }
 
+  function durationLabel(milliseconds) {
+    const totalMinutes = Math.floor(milliseconds / 60_000);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    return (hours ? hours + " " + t("calendarHours") + " " : "") +
+      (minutes ? minutes + " " + t("calendarMinutes") : (!hours ? "0 " + t("calendarMinutes") : ""));
+  }
+
+  async function evaluateCalendar(event) {
+    event.preventDefault();
+    const url = calendarApiUrl();
+    if (!url || !state.calendar) return;
+    if (state.calendarDirty) {
+      setMessage(t("calendarSaveBeforeSwitch"), "error");
+      return;
+    }
+    const form = payload(event.currentTarget);
+    const output = $("#calendar-evaluation");
+    output.replaceChildren();
+    try {
+      const result = await api(url + "/evaluate", {
+        method: "POST",
+        body: JSON.stringify({
+          period_start: form.period_start.trim(),
+          period_end: form.period_end.trim()
+        })
+      });
+      const heading = document.createElement("p");
+      heading.className = result.available ? "calendar-result-success" : "calendar-result-warning";
+      heading.textContent = result.available ? t("calendarAvailable") : t("calendarUnavailable");
+      output.appendChild(heading);
+
+      if (result.available) {
+        const scheduled = document.createElement("p");
+        scheduled.textContent = t("calendarScheduledDuration") + ": " +
+          durationLabel(result.t_sched_milliseconds);
+        output.appendChild(scheduled);
+        const planned = document.createElement("p");
+        planned.textContent = t("calendarPlannedDuration") + ": " +
+          durationLabel(result.t_plan_milliseconds);
+        output.appendChild(planned);
+      } else {
+        const reason = document.createElement("p");
+        reason.textContent = result.reason;
+        output.appendChild(reason);
+      }
+      (result.warnings || []).forEach(function (warning) {
+        const item = document.createElement("p");
+        item.className = "muted";
+        item.textContent = t("calendarUnresolvedDate") + ": " +
+          warning.date + " · " + warning.field + " · " + warning.reason;
+        output.appendChild(item);
+      });
+      show(output, true);
+    } catch (error) {
+      const item = document.createElement("p");
+      item.className = "calendar-result-warning";
+      item.textContent = error.message;
+      output.appendChild(item);
+      show(output, true);
+    }
+  }
+
   async function saveCalendar() {
     const url = calendarApiUrl();
     if (!canEditCalendar() || !state.calendar || !state.calendarDirty || !url) return;
@@ -1977,6 +2066,7 @@ import {
     $("#calendar-row-form").addEventListener("submit", addCalendarRow);
     $("#calendar-row-form").elements.row_type.addEventListener("change", updateCalendarFormFields);
     $("#calendar-row-form").elements.exception_kind.addEventListener("change", updateCalendarFormFields);
+    $("#calendar-evaluate-form").addEventListener("submit", evaluateCalendar);
     $("#calendar-save-button").addEventListener("click", saveCalendar);
     $("#calendar-reload-button").addEventListener("click", reloadCalendar);
     updateCalendarFormFields();
