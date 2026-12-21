@@ -271,7 +271,7 @@ def test_process_engineer_can_edit_factory_model_draft(system):
 def test_duplicate_active_machine_sequence_is_rejected_without_revision_change(system):
     factory_id, csrf = _factory_with_role(system)
     graph = _graph()
-    graph["assets"][5]["parent_id"] = graph["assets"][3]["parent_id"]
+    graph["assets"][5]["parent_id"] = graph["assets"][2]["id"]
     graph["assets"][5]["sequence"] = 1
     response = system.client.put(
         f"/api/v1/factories/{factory_id}/model-draft",

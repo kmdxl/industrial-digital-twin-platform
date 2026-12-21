@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.config import Settings
 from app.database import Base, build_engine, build_session_factory
 from app.main import create_app
-from app.models import User
+from app.models import AssetType, User, utc_now
 from app.security import hash_password
 from app.services.auth import issue_initial_setup_token
 
@@ -31,6 +31,43 @@ class TestSystem:
 def system() -> TestSystem:
     engine = build_engine("sqlite://")
     Base.metadata.create_all(engine)
+    # Test-only seed data for the migration-owned, read-only system asset-type catalogue.
+    with build_session_factory(engine)() as seed_db:
+        seed_db.add_all(
+            [
+                AssetType(
+                    id="831450d2-a648-5366-a578-2935321d8b78",
+                    kind="department",
+                    attribute_schema={"type": "object", "properties": {}, "additionalProperties": False},
+                    created_at=utc_now(),
+                ),
+                AssetType(
+                    id="df227e97-3b04-5c3b-b023-72b70e84d9f9",
+                    kind="production_line",
+                    attribute_schema={"type": "object", "properties": {}, "additionalProperties": False},
+                    created_at=utc_now(),
+                ),
+                AssetType(
+                    id="cbc8517f-87e5-540e-ab65-4c8399ae2261",
+                    kind="station",
+                    attribute_schema={"type": "object", "properties": {}, "additionalProperties": False},
+                    created_at=utc_now(),
+                ),
+                AssetType(
+                    id="dbb1bb5d-c0a9-5a87-86a8-b9d21a33de0c",
+                    kind="machine",
+                    attribute_schema={"type": "object", "properties": {}, "additionalProperties": False},
+                    created_at=utc_now(),
+                ),
+                AssetType(
+                    id="8415fbf1-21b9-51ab-b588-aa8aa5ce0ada",
+                    kind="buffer",
+                    attribute_schema={"type": "object", "properties": {}, "additionalProperties": False},
+                    created_at=utc_now(),
+                ),
+            ]
+        )
+        seed_db.commit()
     with engine.begin() as connection:
         connection.exec_driver_sql(
             "CREATE TRIGGER audit_log_no_update "
