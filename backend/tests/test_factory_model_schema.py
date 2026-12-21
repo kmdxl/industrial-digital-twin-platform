@@ -393,4 +393,4 @@ def test_draft_state_migration_accepts_fresh_install_precreated_table(tmp_path, 
         assert draft == ("org-fresh", "factory-fresh", 0)
     finally:
         engine.dispose()
-\n
+
