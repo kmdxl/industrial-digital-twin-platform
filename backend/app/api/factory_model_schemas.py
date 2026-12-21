@@ -4,7 +4,15 @@ from __future__ import annotations
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, StrictInt, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    FiniteFloat,
+    model_validator,
+    StrictInt,
+)
 
 
 AssetKind = Literal["department", "production_line", "station", "machine", "buffer"]

@@ -129,7 +129,7 @@ def _validate_graph(
         codes[data["code"]] = asset_id
 
     active_sequences: set[tuple[str, int]] = set()
-    for asset_id, data in desired.items():
+    for _asset_id, data in desired.items():
         expected_parent = _PARENT_KIND.get(data["kind"])
         parent_id = data["parent_id"]
         if expected_parent is None:
