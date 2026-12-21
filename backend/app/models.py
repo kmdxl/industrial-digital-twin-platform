@@ -337,3 +337,26 @@ class FlowLink(Base):
         String(24), nullable=False, default="material_flow", server_default="material_flow"
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+class FactoryModelDraft(Base):
+    """Single editable, revisioned draft aggregate for each factory."""
+
+    __tablename__ = "factory_model_drafts"
+    __table_args__ = (
+        UniqueConstraint("factory_id", "organization_id", name="uq_factory_model_drafts_factory_org"),
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_factory_model_drafts_factory_org",
+        ),
+        CheckConstraint("revision >= 0", name="ck_factory_model_drafts_revision"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+

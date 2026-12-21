@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import AuthSession, Factory, Membership, Organization, User, utc_now
+from app.models import AuthSession, Factory, FactoryModelDraft, Membership, Organization, User, utc_now
 from app.services.audit import record_event
 from app.services.auth import AuthContext
 from app.services.authorization import require_org_admin
@@ -35,6 +35,12 @@ def create_factory(
     factory = Factory(organization_id=context.organization.id, name=name.strip(), timezone=timezone_name)
     db.add(factory)
     db.flush()
+    db.add(
+        FactoryModelDraft(
+            organization_id=context.organization.id,
+            factory_id=factory.id,
+        )
+    )
     record_event(
         db,
         organization_id=context.organization.id,

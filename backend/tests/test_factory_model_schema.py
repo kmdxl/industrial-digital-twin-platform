@@ -22,7 +22,7 @@ from app.models import ASSET_KINDS, Asset, AssetType, Factory, FlowLink, Organiz
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 OLD_REVISION = "0001_m0a_identity"
 HEAD_REVISION = "0002_m1_factory_model_core"
-M1_TABLES = {"asset_types", "assets", "flow_links"}
+M1_TABLES = {"asset_types", "assets", "flow_links", "factory_model_drafts"}
 M0A_TABLES = [table for table in Base.metadata.sorted_tables if table.name not in M1_TABLES]
 
 
@@ -342,3 +342,55 @@ def test_wrong_column_type_under_existing_table_name_aborts_migration(tmp_path, 
             command.upgrade(config, "head")
     finally:
         engine.dispose()
+
+
+def test_draft_state_migration_creates_table_for_existing_0002_database(tmp_path, monkeypatch):
+    url = _url(tmp_path / "old-m1-a1.db")
+    config = _config(monkeypatch, url)
+    command.upgrade(config, "0002_m1_factory_model_core")
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "INSERT INTO organizations (id, name, slug, is_active, created_at) "
+                "VALUES ('org-existing', 'Existing Org', 'org-existing', 1, CURRENT_TIMESTAMP)"
+            )
+            connection.exec_driver_sql(
+                "INSERT INTO factories (id, organization_id, name, timezone, status, created_at) "
+                "VALUES ('factory-existing', 'org-existing', 'Existing Factory', 'Europe/Istanbul', 'active', CURRENT_TIMESTAMP)"
+            )
+        command.upgrade(config, "head")
+        row = engine.execute if hasattr(engine, "execute") else None
+        with engine.connect() as connection:
+            draft = connection.execute(
+                text("SELECT organization_id, factory_id, revision FROM factory_model_drafts")
+            ).one()
+        assert draft == ("org-existing", "factory-existing", 0)
+    finally:
+        engine.dispose()
+
+
+def test_draft_state_migration_accepts_fresh_install_precreated_table(tmp_path, monkeypatch):
+    url = _url(tmp_path / "fresh-draft-table.db")
+    config = _config(monkeypatch, url)
+    command.upgrade(config, "0001_m0a_identity")
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "INSERT INTO organizations (id, name, slug, is_active, created_at) "
+                "VALUES ('org-fresh', 'Fresh Org', 'org-fresh', 1, CURRENT_TIMESTAMP)"
+            )
+            connection.exec_driver_sql(
+                "INSERT INTO factories (id, organization_id, name, timezone, status, created_at) "
+                "VALUES ('factory-fresh', 'org-fresh', 'Fresh Factory', 'Europe/Istanbul', 'active', CURRENT_TIMESTAMP)"
+            )
+        command.upgrade(config, "head")
+        with engine.connect() as connection:
+            draft = connection.execute(
+                text("SELECT organization_id, factory_id, revision FROM factory_model_drafts")
+            ).one()
+        assert draft == ("org-fresh", "factory-fresh", 0)
+    finally:
+        engine.dispose()
+\n
