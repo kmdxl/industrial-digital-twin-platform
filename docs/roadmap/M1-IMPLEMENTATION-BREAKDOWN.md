@@ -2,7 +2,7 @@
 
 **Project:** Industrial Digital Twin Platform  
 **Updated:** 2026-12-21  
-**Status:** M1-A1 and M1-A2 backend increments are implemented and CI-verified. M1-A3 Packaging template is next. M1 overall remains In Progress.  
+**Status:** M1-A1, M1-A2, and M1-A3 backend increments are implemented and CI-verified. M1 overall remains In Progress; publishing, board, and calendar are outstanding.  
 **Working branch:** `feature/mvp-demo-slice`  
 **Continuity parent:** `a35d468212341e61cbc17eb3464a36d337dd6a8a`
 
@@ -224,17 +224,17 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
 
 ## 7. Current state (verified 2026-12-21)
 
-- M0a backend image hardening is complete and validated by Run #159. M0a owner acceptance remains pending.
-- M1-A1 core schema/Migration 0002 and M1-A2 revisioned draft/Migration 0003 plus authenticated GET/PUT endpoints are implemented.
-- Active working branch: `feature/mvp-demo-slice`; current HEAD is `c97107f50b3489670a7f9dee60e41a16bc67b0f7`.
-- **Run #204 passed all three jobs:** 75 SQLite/application tests, 4 PostgreSQL integration tests, four dependency audits, Ruff, Compose smoke, offline image bundle, SPDX/Syft SBOM generation/upload, Grype scanning/report upload, and cleanup.
-- Migration verification compares canonical PostgreSQL CHECK and partial-index predicates through PostgreSQL itself, verifies physical SQL types while recognizing only the FLOAT/DOUBLE PRECISION equivalence, and rejects same-name schema drift.
-- Draft GET takes a PostgreSQL shared lock on the revision row while reading assets and flow links. PUT uses a conditional revision update, transactional graph replacement, and strict factory/organization scoping.
-- Open design point: global asset-type seed schemas are closed and empty; template-specific extension schemas must be designed without permitting customer mutation of the global catalogue.
-- Next: M1-A3 Packaging sample template with explicit versioned idempotency and non-destructive conflict behavior.
-- M1-B (Capability Profile, publication, canonical SHA-256 snapshots, immutable versions), M1-C (bilingual board), M1-D (calendar with IANA/DST semantics), and FR-ORG language/units/demo identity remain outstanding.
-- M1 remains In Progress. Backend draft CRUD is not a finished product or a fully validated Digital Twin.
-
+- M0a backend image hardening is complete and CI-validated by Run #159. M0a owner acceptance remains pending.
+- M1-A1 core schema/Migration 0002 is implemented: generic asset catalogue, tenant/factory-scoped assets, material-flow links, dual fresh/upgrade path, SQLite constraints, PostgreSQL role/FK/index checks.
+- M1-A2 draft workflow/Migration 0003 is implemented: per-factory revisioned draft state, authenticated GET/PUT API, ETag/If-Match concurrency, atomic graph replacement, hierarchy validation, archive/reactivation rules, role and IDOR protections.
+- M1-A3 Packaging template/Migration 0004 is implemented: versioned template, 8 stations, 12 machines, 7 buffers, 14 directed links, four explicit `shared_queue` stations, bilingual sample notice, idempotent application marker, empty-draft conflict protection, and immutable demo provenance.
+- The factory `is_demo` flag is now a non-null Boolean defaulting to false. Template application marks it true; database triggers prevent reclassification back to false. M2 must still enforce source-kind/data-boundary rules so real historical data cannot be mixed into a demo factory.
+- Working branch: `feature/mvp-demo-slice`; implementation checkpoint under validation: `eddbc4db2d497891585694496361305b3cca1359`.
+- Run #209 passed all three jobs: 84 SQLite/application tests, 6 PostgreSQL integration tests, four PyPI/OSV audits, Ruff, Compose smoke, offline bundle, Syft SBOM, Grype scan/report upload, and cleanup.
+- Migration 0004 matches ORM integrity rules: it creates and verifies non-empty template key/version and positive revision constraints on fresh-install and existing-at-0003 paths. PostgreSQL expected CHECK expressions are compared using PostgreSQL's own parse/deparse output.
+- Remaining M1 work: M1-B Capability Profile, publish validation, canonical SHA-256 snapshots and immutable versions; M1-C bilingual diagram board; M1-D factory calendar with IANA/DST rules.
+- FR-ORG-01 language/units and visible demo badges in the full UI remain outstanding. FR-SYN-02 screen-level labels and ingestion-time no-mixing guards remain required in M2/M3.
+- M1 overall remains In Progress; M0a owner acceptance remains pending. This backend template increment is not full M1 acceptance and not an industrially validated Digital Twin.
 ## 8. M1-A2 implementation contract (Implemented and CI-verified at backend level)
 
 M1-A2 delivers the first usable backend draft workflow over the A1 schema. It remains backend-only; publishing, immutable snapshots, Packaging template generation, calendar, and the diagram board are excluded.
@@ -258,7 +258,7 @@ M1-A2 delivers the first usable backend draft workflow over the A1 schema. It re
 
 Latest evidence: Run #198 passed 74 SQLite/application tests, all four dependency audits, Ruff, and 4 PostgreSQL integration tests. The Compose offline bundle and SBOM stages passed; the final Grype/report-upload step was still in progress at the time of this checkpoint.
 
-## 9. M1-A3 Packaging template implementation contract
+## 9. M1-A3 Packaging template implementation contract (Implemented and CI-verified)
 
 M1-A3 is the next bounded backend increment. It must create a sample Packaging production line over an empty draft without silently replacing user-authored model data.
 
@@ -273,3 +273,13 @@ M1-A3 is the next bounded backend increment. It must create a sample Packaging p
 - Use the existing `edit_model` permission and organization/factory scope. Do not add Admin implicit access.
 - Add a forward Migration 0004 with the established fresh-install/pre-created-table and existing-database upgrade compatibility. The application marker must not be mutable/deletable by `app_runtime` after creation; verify PostgreSQL privileges and integrity.
 - Tests must cover station count/order, number of parallel-machine stations, machine counts and sequence scope, buffer placement, flow-link chain, sample label, first application, same-version retry, retry after user edits, non-empty draft conflict, rollback, cross-factory IDOR, and PostgreSQL privileges/integration.
+**M1-A3 implementation evidence (2026-12-21):**
+- Added `backend/app/templates/packaging.py` as a versioned system-owned template (`packaging.line.standard@1.0.0`) with deterministic UUID5 identifiers scoped to organization and factory.
+- The sample line contains 8 sequential stations, 12 machines, 7 intermediate buffers, and 14 directed material-flow links. Four stations declare `shared_queue`. Total: 29 assets. It is explicitly labelled in Arabic and English as illustrative sample data, not a real or industrially validated factory.
+- Added `Factory.is_demo` and Migration `0004_m1_packaging_template`. Existing factories migrate with `is_demo=false`; template application sets it to true. A database trigger prevents a demo factory from being reclassified as a production factory.
+- Added `FactoryModelTemplateApplication`, unique per factory/template key/version. PostgreSQL `app_runtime` may SELECT/INSERT but cannot UPDATE/DELETE/TRUNCATE; SQLite and PostgreSQL triggers make application provenance append-only.
+- Application uses the per-factory draft row as a serialization point. Assets, flow links, application marker, demo flag, revision increment, and audit event commit atomically. Reapplying the same version returns the current draft without overwriting edits. A non-empty unrelated draft conflicts.
+- Migration 0004 supports fresh-install and existing-at-0003 paths and verifies physical types, keys, foreign keys, and non-empty template key/version and positive revision CHECK constraints, matching ORM metadata.
+- API endpoint: `POST /api/v1/factories/{factory_id}/templates/packaging`, restricted to the existing `edit_model` permission and explicit factory membership.
+- Run #209 passed all jobs on Commit `eddbc4db2d497891585694496361305b3cca1359`: 84 SQLite/application tests; 6 PostgreSQL integration tests including concurrent duplicate application and empty identity rejection; four dependency audits; Ruff; Compose/HTTPS; offline image bundle; SPDX/Syft SBOM; Grype scan/report upload; cleanup.
+- Run #209: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50861094390

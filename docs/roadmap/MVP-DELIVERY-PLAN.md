@@ -46,14 +46,14 @@ As of 2026-12-21 (live GitHub checkpoint):
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Code/test checkpoint | `c97107f50b3489670a7f9dee60e41a16bc67b0f7` |
+| Code/test checkpoint | `eddbc4db2d497891585694496361305b3cca1359` |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
 | Trixie evaluation branch | `eval/debian-trixie-base-images` (kept separate) |
 | M0a acceptance | Pending owner acceptance |
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | In Progress. Packaging template, published snapshots, visual board, and factory calendar remain outstanding |
+| M1 | In Progress. A1/A2/A3 backend implemented; publishing/snapshots, visual board, and factory calendar remain outstanding |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -168,14 +168,17 @@ Only after the M1 model workflow is stable:
 
 ## 6. Immediate status and next action
 
-**Current state (verified 2026-12-21):** M0a backend image hardening is complete and validated by Run #159, but M0a owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1 core schema/Migration 0002 and M1-A2 revisioned draft state/Migration 0003 plus authenticated GET/PUT endpoints have been implemented. Current HEAD is `c97107f50b3489670a7f9dee60e41a16bc67b0f7`.
+**Current state (verified 2026-12-21):** M0a backend image hardening is complete and CI-validated by Run #159, but M0a owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/Migration 0002, M1-A2/Migration 0003 and authenticated GET/PUT, and M1-A3/Migration 0004 with the versioned Packaging template have been implemented. Current code/test checkpoint: `eddbc4db2d497891585694496361305b3cca1359`.
 
-**Run #204 completed successfully** on this HEAD: Python quality/security passed with 75 SQLite/application tests, four dependency audits and Ruff; PostgreSQL integration passed with four tests; Compose smoke passed HTTPS/readiness/setup, offline image export/reload/install, SBOM generation/upload, Grype scan/report upload, and cleanup. This establishes the backend draft increment and image pipeline, not full M1 acceptance.
+**Run #209 completed successfully** on this checkpoint:
+- Python Quality/Security: 84 SQLite/application tests passed, FastAPI security floor passed, all four PyPI/OSV dependency audits passed, and Ruff passed.
+- PostgreSQL Integration: 6 tests passed, including migration 0004, template application concurrency, append-only/role privilege checks, and rejection of empty template keys/versions.
+- Compose Smoke: Compose validation and service build, HTTPS/readiness/first-run setup, backend hardening assertions, offline image export/reload/install, SPDX/Syft SBOM generation/upload, Grype scan/report upload, and cleanup all passed.
+- Run #209: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50861094390
 
-**Next action:** Implement M1-A3, the versioned, idempotent, non-destructive Packaging sample template. Then implement M1-B publishing, Capability Profile, canonical snapshot hashing, and immutable model versions. The bilingual model board (M1-C) and factory calendar (M1-D) remain later work.
+**Next action:** M1-B: Capability Profile and publish lifecycle, including publication-time structural/capability validation, canonical JSON serialization and SHA-256, snapshot schema versioning, immutable `model_version` records, and database-enforced immutability. After that, M1-C bilingual diagram board and M1-D factory calendar remain. Do not claim full M1 completion after the current backend increments.
 
 When resuming, read this document, verify the live branch HEAD and latest workflow run, then continue from the first incomplete action. Do not recreate completed work.
-
 ## 7. Step 1 non-code inspection record (2026-12-20)
 
 Inspected the Bookworm-based MVP branch at the baseline before any code changes.
@@ -231,12 +234,11 @@ The M1 requirements-to-implementation breakdown is recorded in `docs/roadmap/M1-
 
 - **M1-A1 is complete:** normalized asset catalogue, tenant/factory-scoped assets, directed material-flow links, dual-path Migration 0002, SQLite constraints, and PostgreSQL role/FK/index tests.
 - **M1-A2 is complete at backend code/CI level:** one revisioned draft per factory, Migration 0003, transactional GET/PUT service and router, strong ETag/If-Match concurrency, hierarchy validation, archive/reactivation semantics, audit events, and organization/factory permission isolation.
-- Historical migration `0001_m0a_identity_security.py` remains unchanged. Migration 0002 supports fresh and upgrade paths; Migration 0003 seeds draft states for existing factories and safely handles a fresh-install pre-created table.
-- **Next: M1-A3 Packaging sample template.** It must be illustrative/demo data, with 6–8 sequential stations, parallel machines, buffers, explicit `shared_queue`, and idempotency/conflict behavior that never silently overwrites an unrelated draft.
-- **Then M1-B:** Capability Profile, publication validation, canonical snapshot serialization and SHA-256, and immutable model versions.
-- M1-C (bilingual 2D board) and M1-D (factory calendar with IANA/DST semantics) follow.
-- M1 remains In Progress. A working draft API is not a completed product or a fully validated Digital Twin.
-
+- **M1-A3 is complete at backend code/CI level:** versioned Packaging sample template, 8 stations, 12 machines, 7 buffers, four explicit `shared_queue` parallel stations, 14 flow links, immutable template-application provenance, factory demo flag, atomic/non-destructive/idempotent application, and CI tests.
+- Historical migration `0001_m0a_identity_security.py` remains unchanged. Migrations 0002, 0003, and 0004 support fresh installation and their respective existing-database upgrade paths.
+- **Next: M1-B**: Capability Profile, publication validation, canonical JSON snapshot serialization and SHA-256, snapshot schema versioning, and immutable model versions with PostgreSQL and SQLite protections.
+- **Then M1-C/M1-D:** bilingual 2D model board and factory calendar with IANA/DST semantics.
+- M1 remains In Progress. There is no published model version, visual board, or factory calendar yet. The current template is illustrative backend demo data, not an industrially validated process.
 ## 11. Historical record: first M1-A1 Claude proposal review (2026-12-20, superseded)
 
 - The owner supplied a ZIP containing `M1-A1-REPORT.md` and `M1-A1-core-schema.patch`. The patch proposes exactly the five files allowed by the M1-A1 handoff; historical migration `0001` is untouched.
@@ -280,12 +282,11 @@ The M1 requirements-to-implementation breakdown is recorded in `docs/roadmap/M1-
 ## 14. Current checkpoint and next action
 
 - Working branch: `feature/mvp-demo-slice`.
-- Current branch HEAD: `c97107f50b3489670a7f9dee60e41a16bc67b0f7`.
-- M0a backend hardening: complete; owner acceptance remains pending.
-- M1-A1 and M1-A2: implemented and CI-verified. Run #204 is fully successful: 75 application/SQLite tests, 4 PostgreSQL tests, 4 dependency audits, Ruff, offline bundle, SBOM, and Grype.
-- No M1-A3 Packaging template, M1-B published snapshots, M1-C board, or M1-D calendar has been implemented yet.
-- **Next:** start M1-A3 as a bounded change. Preserve A1/A2 work and do not repeat it.
-
+- Latest verified implementation commit: `eddbc4db2d497891585694496361305b3cca1359`.
+- M0a backend hardening: complete and CI-validated; owner acceptance remains pending.
+- M1-A1/A2/A3 backend increments: implemented and validated. Run #209 completed successfully on all three CI jobs: 84 SQLite/application tests, 6 PostgreSQL tests, dependency audits, Ruff, Compose smoke, offline bundle, SBOM, Grype report upload, and cleanup.
+- M1-B published snapshots, M1-C board, and M1-D calendar remain outstanding. M1 overall is not complete.
+- **Next:** begin M1-B design/implementation, preserving all A1/A2/A3 work and their tests.
 ## 15. Run #204: strict database type verification and full CI success (2026-12-21)
 
 - The schema verifier now compares the dialect-compiled physical SQL type rather than SQLAlchemy's generic affinity, so `JSON` vs `JSONB` and `INTEGER` vs `BIGINT` are not silently treated as equal.
@@ -296,3 +297,15 @@ The M1 requirements-to-implementation breakdown is recorded in `docs/roadmap/M1-
 - PostgreSQL integration: all 4 tests passed; Alembic applied revisions 0001, 0002, and 0003 against PostgreSQL 18.7.
 - Compose smoke: HTTPS/readiness/first-run setup passed; offline image bundle exported, reloaded, and installed; SPDX and native Syft SBOMs generated and uploaded; Grype scanned deployment SBOMs and uploaded reports; cleanup passed.
 - Run #204: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50855774817
+## 16. M1-A3 Packaging template and demo provenance implemented (2026-12-21)
+
+- Applied Commit `40e0547fb690c788396ab359baced4a3e07b8b99` with the versioned template definition, transactional service, protected API route, model changes, and Migration 0004; followed by tests and corrections through Commit `eddbc4db2d497891585694496361305b3cca1359`.
+- `Factory.is_demo` is a non-null Boolean defaulting to false. Existing factories receive false on migration; template application sets it true. A SQLite/PostgreSQL database trigger prevents a true demo marker from being cleared.
+- Template application marker records organization, factory, template key/version, applied revision, actor, and creation time. A unique constraint prevents duplicate application markers for the same factory/version. `app_runtime` has SELECT/INSERT only; update/delete/truncate are revoked and database triggers make the marker append-only.
+- `packaging.line.standard@1.0.0` contains 8 sequential stations, 12 machines, 7 buffers, 14 directed material-flow links, and 4 stations with explicit `shared_queue`. All 29 assets are sample-only; the API exposes bilingual label/notice fields and `is_sample_data=true`.
+- The service serializes on the existing draft row. It applies only to an empty draft; retries of the same template version return the current graph without overwriting edits; an unrelated non-empty draft conflicts; template assets, links, marker, demo flag, revision, and audit event commit or roll back together.
+- Migration 0004 supports fresh-install and existing-at-0003 paths and now verifies the non-empty template key/version and positive revision CHECK constraints, matching ORM metadata.
+- Tests cover sample graph shape, idempotent replay after user edits, conflict on a non-empty draft, complete rollback on injected failure, role/factory scope, SQLite fresh/upgrade migration, append-only provenance, demo monotonicity, PostgreSQL grants, concurrent duplicate application, and rejection of empty template identities.
+- Run #209 completed all jobs successfully on `eddbc4db2d497891585694496361305b3cca1359`: 84 SQLite/application tests and 6 PostgreSQL integration tests; four PyPI/OSV audits; Ruff; Compose/HTTPS/offline installation; SPDX/Syft SBOM; Grype scan/report upload; cleanup.
+- Run #209: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50861094390
+- **Remaining A3 limitation:** the template is exposed through a backend API; no graphical board or screen-level persistent demo badge exists yet. M2 must also prevent mixing real historical data with a demo factory. These are explicitly not claimed complete.
