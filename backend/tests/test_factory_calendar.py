@@ -4,8 +4,8 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import uuid4
 
-from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
 import pytest
+from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
 from sqlalchemy import select
 
 from app.domain.factory_calendar import (
