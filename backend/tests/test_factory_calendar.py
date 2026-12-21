@@ -324,6 +324,127 @@ def test_overlapping_weekly_shifts_are_rejected_only_when_validity_ranges_overla
     assert len(validate_calendar_rows([left, right])) == 2
 
 
+def test_full_day_non_working_allows_explicit_extra_working_dst_replacement():
+    rows = [
+        _shift(7, "02:30", "04:00"),
+        {
+            "row_type": "exception",
+            "date": "2026-03-29",
+            "exception_kind": "non_working",
+        },
+        {
+            "row_type": "exception",
+            "date": "2026-03-29",
+            "exception_kind": "extra_working",
+            "start_local_time": "03:00",
+            "end_local_time": "04:00",
+            "start_utc_offset": "+02:00",
+            "end_utc_offset": "+02:00",
+        },
+    ]
+    result = _evaluate(
+        rows,
+        "Europe/Berlin",
+        "2026-03-29T01:00:00+00:00",
+        "2026-03-29T02:00:00+00:00",
+    )
+    assert result["available"] is True
+    assert result["warnings"] == []
+    assert result["t_sched_milliseconds"] == 60 * 60 * 1000
+
+
+def test_full_day_non_working_replacement_requires_both_explicit_offsets():
+    rows = [
+        {
+            "row_type": "exception",
+            "date": "2026-03-29",
+            "exception_kind": "non_working",
+        },
+        {
+            "row_type": "exception",
+            "date": "2026-03-29",
+            "exception_kind": "extra_working",
+            "start_local_time": "03:00",
+            "end_local_time": "04:00",
+        },
+    ]
+    with pytest.raises(CalendarDefinitionError) as error:
+        validate_calendar_rows(rows, timezone_name="Europe/Berlin")
+    assert error.value.code == "CALENDAR_CONFLICT"
+
+
+def test_extra_working_fully_contained_in_weekly_shift_emits_non_blocking_warning():
+    rows = [
+        _shift(1, "09:00", "17:00"),
+        {
+            "row_type": "exception",
+            "date": "2026-12-21",
+            "exception_kind": "extra_working",
+            "start_local_time": "10:00",
+            "end_local_time": "12:00",
+        },
+    ]
+    result = _evaluate(
+        rows,
+        "Europe/Istanbul",
+        "2026-12-21T06:00:00+00:00",
+        "2026-12-21T14:00:00+00:00",
+    )
+    assert result["available"] is True
+    assert result["t_sched_milliseconds"] == 8 * 60 * 60 * 1000
+    assert any(item["code"] == "EXTRA_WORKING_WITHIN_SHIFT" for item in result["warnings"])
+
+
+def test_explicit_offset_can_select_first_occurrence_of_ambiguous_boundary():
+    rows = [
+        {
+            "row_type": "exception",
+            "date": "2026-10-25",
+            "exception_kind": "extra_working",
+            "start_local_time": "02:30",
+            "end_local_time": "04:00",
+            "start_utc_offset": "+02:00",
+            "end_utc_offset": "+01:00",
+        }
+    ]
+    result = _evaluate(
+        rows,
+        "Europe/Berlin",
+        "2026-10-25T00:30:00+00:00",
+        "2026-10-25T03:00:00+00:00",
+    )
+    assert result["available"] is True
+    assert result["t_sched_milliseconds"] == 150 * 60 * 1000
+
+
+def test_explicit_offset_that_matches_neither_ambiguous_occurrence_is_rejected():
+    rows = [
+        {
+            "row_type": "exception",
+            "date": "2026-10-25",
+            "exception_kind": "extra_working",
+            "start_local_time": "02:30",
+            "end_local_time": "04:00",
+            "start_utc_offset": "+03:00",
+        }
+    ]
+    with pytest.raises(CalendarDefinitionError) as error:
+        validate_calendar_rows(rows, timezone_name="Europe/Berlin")
+    assert error.value.code == "INVALID_CALENDAR_UTC_OFFSET"
+
+
+def test_overnight_dated_stop_validates_end_offset_against_next_local_date():
+    row = {
+        "row_type": "planned_stop",
+        "date": "2026-10-24",
+        "start_local_time": "23:00",
+        "end_local_time": "02:30",
+        "start_utc_offset": "+02:00",
+        "end_utc_offset": "+01:00",
+    }
+    assert validate_calendar_rows([row], timezone_name="Europe/Berlin") == [row]
+
+
 def _factory_with_calendar_line(system, role: str = "Factory Manager") -> tuple[str, str, str]:
     bootstrap_admin(system)
     admin_csrf = sign_in(system)

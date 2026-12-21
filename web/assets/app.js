@@ -250,7 +250,9 @@ import {
       calendarPlannedDuration: "مدة الإنتاج المخطط",
       calendarUnresolvedDate: "حد غير محسوم",
       calendarHours: "ساعة",
-      calendarMinutes: "دقيقة"
+      calendarMinutes: "دقيقة",
+      calendarSeconds: "ث",
+      calendarExtraContained: "العمل الإضافي محتوى بالكامل داخل وردية عادية ولا يزيد مدة الجدول."
     },
     en: {
       pageTitle: "Industrial Digital Twin Platform",
@@ -467,7 +469,9 @@ import {
       calendarPlannedDuration: "Planned production time",
       calendarUnresolvedDate: "Unresolved boundary",
       calendarHours: "h",
-      calendarMinutes: "min"
+      calendarMinutes: "min",
+      calendarSeconds: "s",
+      calendarExtraContained: "Extra work is fully contained in a regular shift and does not extend scheduled time."
     }
   };
 
@@ -760,7 +764,6 @@ import {
     state.selectedAssetId = null;
     state.dirty = false;
     renderWorkspace();
-    await loadCalendar();
   }
 
   function getActiveModel() {
@@ -1464,11 +1467,18 @@ import {
   }
 
   function durationLabel(milliseconds) {
-    const totalMinutes = Math.floor(milliseconds / 60_000);
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
-    return (hours ? hours + " " + t("calendarHours") + " " : "") +
-      (minutes ? minutes + " " + t("calendarMinutes") : (!hours ? "0 " + t("calendarMinutes") : ""));
+    const total = Math.max(0, Math.floor(milliseconds));
+    const hours = Math.floor(total / 3_600_000);
+    const minutes = Math.floor((total % 3_600_000) / 60_000);
+    const seconds = (total % 60_000) / 1000;
+    const parts = [];
+    if (hours) parts.push(hours + " " + t("calendarHours"));
+    if (minutes) parts.push(minutes + " " + t("calendarMinutes"));
+    if (seconds || !parts.length) {
+      const secondsText = Number.isInteger(seconds) ? String(seconds) : seconds.toFixed(3);
+      parts.push(secondsText + " " + t("calendarSeconds"));
+    }
+    return parts.join(" ");
   }
 
   async function evaluateCalendar(event) {
@@ -1515,8 +1525,12 @@ import {
       (result.warnings || []).forEach(function (warning) {
         const item = document.createElement("p");
         item.className = "muted";
-        item.textContent = t("calendarUnresolvedDate") + ": " +
-          warning.date + " · " + warning.field + " · " + warning.reason;
+        if (warning.code === "EXTRA_WORKING_WITHIN_SHIFT") {
+          item.textContent = t("calendarExtraContained") + " · " + warning.date;
+        } else {
+          item.textContent = t("calendarUnresolvedDate") + ": " +
+            warning.date + " · " + warning.field + " · " + warning.reason;
+        }
         output.appendChild(item);
       });
       show(output, true);
@@ -2042,7 +2056,6 @@ import {
         state.published = null;
         state.selectedAssetId = null;
         renderWorkspace();
-        await loadCalendar();
       } else if (value.indexOf("published:") === 0) {
         const number = Number(value.split(":")[1]);
         try {

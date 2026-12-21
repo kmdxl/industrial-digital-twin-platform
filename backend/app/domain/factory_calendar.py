@@ -98,10 +98,10 @@ def _valid_candidates(local_value: datetime, zone: ZoneInfo) -> tuple[datetime, 
 
 
 def _gap_transition(local_value: datetime, zone: ZoneInfo) -> datetime:
-    """Return the UTC transition instant for a local wall time inside a DST gap."""
+    """Return the UTC transition instant for a local wall time inside an IANA gap."""
     before: datetime | None = None
     after: datetime | None = None
-    for minutes in range(1, 181):
+    for minutes in range(1, 26 * 60 + 1):
         if before is None:
             choices = _valid_candidates(local_value - timedelta(minutes=minutes), zone)
             if choices:
@@ -148,6 +148,19 @@ def _resolve_local(
     if len(candidates) == 1:
         return _Resolution(candidates[0], state="unique")
     return _Resolution(None, candidates=candidates, state="ambiguous")
+
+
+def _local_day_bounds(day: date, zone: ZoneInfo) -> tuple[datetime | None, datetime | None]:
+    """Resolve the UTC extent of a local date, including midnight transitions."""
+    def first_instant(local_day: date) -> datetime | None:
+        resolution = _resolve_local(datetime.combine(local_day, time.min), zone, None)
+        if resolution.instant is not None:
+            return resolution.instant
+        if resolution.state == "ambiguous":
+            return resolution.candidates[0]
+        return resolution.transition
+
+    return first_instant(day), first_instant(day + DAY)
 
 
 def _row_date_matches(row: dict[str, Any], day: date) -> bool:
@@ -270,9 +283,8 @@ def _local_window(
         else:
             # If both bounds are in a gap/overlap, only this local date is safely
             # excluded from evaluation. Unrelated dates and rows remain usable.
-            day_start = _resolve_local(datetime.combine(day, time.min), zone, None).instant
-            day_end = _resolve_local(datetime.combine(day + DAY, time.min), zone, None).instant
-            if day_start and day_end and day_start < day_end:
+            day_start, day_end = _local_day_bounds(day, zone)
+            if day_start is not None and day_end is not None and day_start < day_end:
                 impact_ranges.append((day_start, day_end))
         return transition
 
@@ -327,10 +339,30 @@ def _validate_conflicts(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             right_window = _window_definition(right)
             right_kind = right.get("exception_kind")
             if left_kind != right_kind:
-                # A full-day non-working exception conflicts with any extra-working
-                # exception on the same date. Timed windows conflict only on overlap.
-                if left_window is None or right_window is None or (
-                    left_window[0] < right_window[1] and right_window[0] < left_window[1]
+                non_working_row = left if left_kind == "non_working" else right
+                extra_working_row = left if left_kind == "extra_working" else right
+                non_working_window = left_window if left_kind == "non_working" else right_window
+                extra_working_window = left_window if left_kind == "extra_working" else right_window
+
+                # A full-day non_working row cancels that date's weekly shift.
+                # A replacement extra_working row is then permitted only when
+                # both boundaries are explicitly disambiguated, as required by
+                # the accepted DST calendar contract.
+                if non_working_window is None and extra_working_window is not None:
+                    if not (
+                        extra_working_row.get("start_utc_offset")
+                        and extra_working_row.get("end_utc_offset")
+                    ):
+                        raise CalendarDefinitionError(
+                            "CALENDAR_CONFLICT",
+                            "A full-day non_working replacement requires explicit UTC offsets "
+                            "on both extra_working boundaries.",
+                        )
+                    continue
+
+                if non_working_window is None or extra_working_window is None or (
+                    non_working_window[0] < extra_working_window[1]
+                    and extra_working_window[0] < non_working_window[1]
                 ):
                     raise CalendarDefinitionError(
                         "CALENDAR_CONFLICT",
@@ -405,14 +437,26 @@ def validate_calendar_rows(
                 # Weekday-based planned stops are checked for each expanded date
                 # during evaluation because their offset may be seasonal.
                 continue
-            for field, offset_field in (
-                ("start_local_time", "start_utc_offset"),
-                ("end_local_time", "end_utc_offset"),
+
+            local_start = _as_time(row.get("start_local_time"))
+            local_end = _as_time(row.get("end_local_time"))
+            end_date = (
+                row_date + DAY
+                if local_start is not None and local_end is not None and local_end <= local_start
+                else row_date
+            )
+            for field, offset_field, boundary_date in (
+                ("start_local_time", "start_utc_offset", row_date),
+                ("end_local_time", "end_utc_offset", end_date),
             ):
                 local_time = _as_time(row.get(field))
                 explicit_offset = row.get(offset_field)
                 if local_time is not None and explicit_offset is not None:
-                    _resolve_local(datetime.combine(row_date, local_time), zone, explicit_offset)
+                    _resolve_local(
+                        datetime.combine(boundary_date, local_time),
+                        zone,
+                        explicit_offset,
+                    )
     return normalized
 
 
@@ -457,6 +501,7 @@ def evaluate_calendar(
     planned_stops: list[tuple[datetime, datetime]] = []
     cancelled_start_dates: set[date] = set()
     warnings: list[dict[str, Any]] = []
+    extra_working_windows: list[tuple[tuple[datetime, datetime], int, date]] = []
     affected = False
 
     for row in normalized:
@@ -494,6 +539,21 @@ def evaluate_calendar(
             affected = affected or row_affected
             if window is not None:
                 target.append(window)
+                if row_type == "exception" and row.get("exception_kind") == "extra_working":
+                    extra_working_windows.append((window, row_index, day))
+
+    for extra_window, row_index, day in extra_working_windows:
+        if any(
+            base_start <= extra_window[0] and extra_window[1] <= base_end
+            for base_start, base_end in base
+        ):
+            warnings.append(
+                {
+                    "code": "EXTRA_WORKING_WITHIN_SHIFT",
+                    "row_index": row_index,
+                    "date": day.isoformat(),
+                }
+            )
 
     # A timed non_working exception removes its interval from both ordinary and
     # extra work. A full-day non_working exception was handled by canceling shifts
@@ -503,7 +563,13 @@ def evaluate_calendar(
     t_plan = _subtract(t_sched, _clip(_merge(planned_stops), query_start, query_end))
 
     warnings.sort(
-        key=lambda item: (item["date"], item["row_index"], item["field"], item["reason"])
+        key=lambda item: (
+            item.get("date", ""),
+            item.get("row_index", -1),
+            item.get("field", ""),
+            item.get("reason", ""),
+            item.get("code", ""),
+        )
     )
     unique_warnings: list[dict[str, Any]] = []
     seen_warnings: set[tuple[Any, ...]] = set()

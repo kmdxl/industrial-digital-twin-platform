@@ -95,6 +95,7 @@ test("the production calendar UI exposes weekly shifts, exceptions, planned stop
   assert.match(html, /value="planned_stop"/);
   assert.match(app, /CALENDAR_REVISION_CONFLICT/);
   assert.match(app, /CALENDAR_DST_UNRESOLVED/);
+  assert.match(app, /EXTRA_WORKING_WITHIN_SHIFT/);
   assert.match(app, /headers: \{ "If-Match": state\.calendarEtag \}/);
   assert.match(css, /\.calendar-panel/);
 });
