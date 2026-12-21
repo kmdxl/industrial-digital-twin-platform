@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, time
+from datetime import date as Date, datetime, time
 from typing import Literal
 
 import pydantic
@@ -19,12 +19,12 @@ class FactoryCalendarRowInput(pydantic.BaseModel):
     row_type: CalendarRowType
     shift_code: str | None = pydantic.Field(default=None, min_length=1, max_length=40)
     weekday: pydantic.StrictInt | None = pydantic.Field(default=None, ge=1, le=7)
-    date: date | None = None
+    date: Date | None = None
     start_local_time: str | None = None
     end_local_time: str | None = None
     exception_kind: ExceptionKind | None = None
-    valid_from: date | None = None
-    valid_to: date | None = None
+    valid_from: Date | None = None
+    valid_to: Date | None = None
     start_utc_offset: str | None = None
     end_utc_offset: str | None = None
     note: str | None = pydantic.Field(default=None, max_length=500)
