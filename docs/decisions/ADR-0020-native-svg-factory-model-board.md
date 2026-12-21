@@ -15,7 +15,7 @@
 
 1. تنفيذ اللوحة داخل البنية الحالية باستخدام Vanilla JavaScript وSVG الأصلي، دون React أو Vite أو مكتبة رسوم خارجية.
 2. يبقى نموذج المصنع في API/قاعدة البيانات مصدر الحقيقة. عناصر SVG وروابطه تمثيل عرض فقط، ويعاد بناؤها عند إعادة تحميل النموذج.
-3. توضع خوارزمية استخراج عقد التدفق وحساب مواضعها في الوحدة المستقلة `web/assets/model-board.mjs`. تستخدم تخطيطاً حتمياً للمحطات والمخازن النشطة، وتعرض نموذجاً صالحاً حتى عند غياب إحداثيات محفوظة.
+3. توضع خوارزمية استخراج عقد التدفق وحساب مواضعها في الوحدة المستقلة `web/assets/model-board.mjs`. تستخدم تخطيطاً حتمياً للمحطات والمخازن النشطة، وتعرض نموذجاً صالحاً حتى عند غياب إحداثيات محفوظة؛ كما توزع طبقات المداخل المتعددة ضمن صفوف وأعمدة محدودة لتفادي التداخل.
 4. تظل `layout_x` و`layout_y` بيانات عرض اختيارية فقط؛ لا تدخل مدخلات المحركات أو بصمة Snapshot الحسابية.
 5. يظل اتجاه تدفق المواد من اليسار إلى اليمين داخل لوحة LTR حتى عندما تكون الواجهة العربية المحيطة RTL. جميع النصوص الظاهرة ومفاتيح الحالة الخاصة باللوحة لها ترجمات عربية وإنجليزية.
 6. تلتزم الواجهة بمصفوفة الصلاحيات الحالية: Factory Manager وProcess Engineer / Analyst يحرران المسودة؛ Viewer يقرأ النسخ المنشورة فقط؛ Factory Manager وحده ينشر. حفظ المسودة يستخدم ETag/If-Match ولا يستبدل تحديثاً متزامناً بصمت.
@@ -32,8 +32,8 @@
 
 ## الأدلة
 
-- Run #225: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50895343713
-- Run #226: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50896375925
-- Run #227: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50896884359
+- Run #224:
+- Run #225:
+- Run #226:
 - التنفيذ: `web/assets/model-board.mjs`، `web/assets/app.js`، `web/index.html`، `web/assets/app.css`
 - الاختبارات: `web/tests/model-board.test.mjs`، `web/tests/ui-contract.test.mjs`

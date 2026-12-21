@@ -48,7 +48,8 @@ As of 2026-12-21 (live GitHub checkpoint):
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Code/test checkpoint | `67f171be9ab86558a21b1c37abb2acb8efb387ba` (Run #220, all jobs passed) |
+| Code/test checkpoint | `42fce6050f23559c3ee4bf6b7d76d9fe0a817b8a` (Run #226, all four jobs passed) |
+| Documentation checkpoint | `7d5b5642485af29d3fcd7ab79f8ac7153343b94f` (ADR-0020 and continuity docs; docs-only, `[skip ci]`) |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
 | Trixie evaluation branch | `eval/debian-trixie-base-images` (kept separate) |
 | M0a acceptance | Pending owner acceptance |
@@ -170,7 +171,7 @@ Only after the M1 model workflow is stable:
 
 ## 6. Immediate status and next action
 
-**Current state (verified 2026-12-21):** M0a backend image hardening is CI-validated by Run #159, but M0a owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/Migrations 0002, M1-A2/Migration 0003 and authenticated GET/PUT, M1-A3/Migration 0004 with the versioned Packaging template, M1-B immutable publication/Migrations 0005-0006 and entry-node reachability, and M1-C bilingual SVG board are implemented. M1-B code is verified at `67f171b`; M1-C is verified at the current checkpoint `42fce6050f23559c3ee4bf6b7d76d9fe0a817b8a` by Runs #225-#227.
+**Current state (verified 2026-12-21):** M0a backend image hardening is CI-validated by Run #159, but M0a owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/Migrations 0002, M1-A2/Migration 0003 and authenticated GET/PUT, M1-A3/Migration 0004 with the versioned Packaging template, M1-B immutable publication/Migrations 0005-0006 and entry-node reachability, and M1-C bilingual SVG board are implemented. M1-B code is verified at `67f171b`; M1-C is verified at code checkpoint `42fce6050f23559c3ee4bf6b7d76d9fe0a817b8a` by actual GitHub Actions Runs #224-#226. The docs-only checkpoint is `7d5b5642485af29d3fcd7ab79f8ac7153343b94f`.
 
 **Run #220 completed successfully on the current checkpoint (`67f171b`):**
 - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.
@@ -182,13 +183,13 @@ Only after the M1 model workflow is stable:
 
 **M1-B entry/reachability increment (implemented and CI-verified):** ADR-0019 records the owner-approved entry-node contract. Migration 0006 adds `assets.is_line_entry` (default false for existing rows) and a database CHECK restricting it to active stations/buffers. Packaging template `1.1.0` declares `PKG-ST-01` as its entry while leaving `1.0.0` applications and prior snapshots unchanged. Snapshot schema v2 hashes the flag; Capability Profile v2 performs multi-source reachability over each line's active stations/buffers and reports missing entries, unreachable nodes, unsupported endpoints, and cross-line links as warnings. Publication remains non-blocking; runtime refusal stays in M4. Tests cover migration backfill and constraints, compatibility with old draft clients, profile edge cases, a 4,999-node graph, and PostgreSQL migration/template/publication behavior.
 
-**M1-C implementation and evidence:** The board is implemented using the existing static HTML/CSS/Vanilla JS frontend with native SVG and no graph-rendering runtime dependency. It reconstructs the view from persisted model/API data, uses deterministic fallback layout when coordinates are absent, preserves optional display coordinates, keeps material flow LTR within Arabic RTL, and applies the current role contract (Manager/Analyst edit drafts, Viewer reads published versions, Manager publishes). Draft saves use ETag/If-Match to surface concurrent edits. The board supports line/node inspection, station-machine details, property editing, entry markers, flow-link management, node repositioning and zoom/pan, with translated loading/empty/error/saved/stale/read-only/capability states and responsive CSS.
+**M1-C implementation and evidence:** The board is implemented using the existing static HTML/CSS/Vanilla JS frontend with native SVG and no graph-rendering runtime dependency. It reconstructs the view from persisted model/API data, uses deterministic fallback layout when coordinates are absent, preserves optional display coordinates, keeps material flow LTR within Arabic RTL, and applies the current role contract (Manager/Analyst edit drafts, Viewer reads published versions, Manager publishes). Draft saves use ETag/If-Match to surface concurrent edits. The board supports line/node inspection, station-machine details, property editing, entry markers, flow-link management, node repositioning and a scrollable viewport for larger models, with translated loading/empty/error/saved/stale/read-only/capability states and responsive CSS.
 
-**Run #225 completed successfully:** https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50895343713. All four jobs passed: Python/security, PostgreSQL, web-quality, and Compose. `web-quality` passed ES-module syntax validation and 12 tests (7 model-board layout and 5 frontend contract tests). Compose verified the `.mjs` MIME type over HTTPS, offline image export/reload/install, SBOM generation/upload, report-only Grype scanning/upload, and cleanup. This is not a comprehensive visual browser matrix.
+**Run #224 completed successfully:**
 
-**Run #226 completed successfully:** https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50896375925. It verified the shell-i18n refinement for the page title, brand subtitle, and API-unavailable state.
+**Run #225 completed successfully:**
 
-**Run #227 completed successfully:** https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50896884359. It verified compact row/column placement for multiple entry nodes, including twelve concurrent entries, in addition to all previous checks; all four jobs passed, and Compose completed SBOM, Grype report upload, and cleanup.
+**Run #226 completed successfully:**
 
 **Next work:** M1-D factory calendar with IANA time-zone/DST semantics. M2 ingestion and synthetic data, M3 versioned KPIs/dashboards, M4 deterministic simulation (after golden cases G1–G7), and M5 analysis/reporting follow in that order. Runtime capability refusal remains M4. M1 remains In Progress; this increment does not claim full M1 acceptance or industrial validation.
 
@@ -340,3 +341,22 @@ The M1 requirements-to-implementation breakdown is recorded in `docs/roadmap/M1-
 - Grype report-only summary: 230 unique vulnerability identifiers across five images; 5 critical, 45 high, 93 medium, 18 low, 60 negligible, and 9 unknown; 1,352 package/advisory matches. Reports require triage and do not establish exploitability.
 - Artifacts: SBOM \`m0a-container-sboms-67f171be9ab86558a21b1c37abb2acb8efb387ba\` (ID \`17477080993\`); vulnerability reports \`m0a-container-vulnerability-reports-67f171be9ab86558a21b1c37abb2acb8efb387ba\` (ID \`17475468342\`).
 - Remaining M1 work: M1-D factory calendar with IANA/DST semantics. M1 as a whole remains In Progress. M0a owner acceptance also remains pending.
+
+## 18. M1-C bilingual factory-model board delivered and CI-verified (2026-12-21)
+
+- Verified code commit: `42fce6050f23559c3ee4bf6b7d76d9fe0a817b8a`; the current branch head is docs-only commit `7d5b5642485af29d3fcd7ab79f8ac7153343b94f`.
+- ADR-0020 records the decision to use the existing HTML/CSS/Vanilla JavaScript stack with native SVG. No React, Vite, graph-rendering package, CDN, or runtime frontend dependency was introduced. Node.js 24.16.0 is used only in CI.
+- The board reconstructs its view from the saved factory model/API, displays active stations and buffers plus their machine relationships and directed material-flow links, uses deterministic fallback positions when layout coordinates are absent, and persists optional layout coordinates through the existing draft API. Layout coordinates remain presentation data and are excluded from Snapshot hashing.
+- The material-flow canvas remains LTR within the bilingual RTL/LTR shell. Factory Manager and Process Engineer / Analyst can edit drafts; Viewer can read published versions; only Factory Manager can publish. ETag/If-Match protects concurrent draft updates. The UI includes line selection, node inspection/editing, entry markers, flow-link management, drag/keyboard repositioning, translated states, and responsive CSS with a scrollable board viewport.
+- Fallback placement groups crowded layers into bounded rows/columns, preserving deterministic ordering and avoiding overlap between multiple entry nodes and the next downstream layer.
+- Run #224: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50895343713. Initial board CI passed.
+- Run #225: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50896375925. Shell localization refinement passed.
+- Run #226: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50896884359. Final code checkpoint passed all four jobs:
+  - Web Quality: 12 Node tests passed (7 layout/model-board tests and 5 HTML/DOM/i18n/MIME contract tests); browser ES-module syntax checks passed.
+  - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI security floor, all four PyPA/OSV dependency audits, and Ruff passed.
+  - PostgreSQL Integration: 7 tests passed, including Migration 0006, role separation, concurrency, and publication integrity.
+  - Compose Smoke: all services built; container hardening and isolation checks, HTTPS/readiness/first-run setup, `.mjs` JavaScript MIME over HTTPS, offline image export/reload/install, SBOM generation/upload, Grype scanning/report upload, and cleanup passed.
+- Grype is report-only. Five deployment-image reports contain 230 unique vulnerability IDs (5 critical, 45 high, 93 medium, 18 low, 60 negligible, 9 unknown) and 1,352 package/advisory matches. These are findings for triage, not proof of exploitability. The Python dependency audits reported no known vulnerabilities.
+- Artifacts for Run #226: SBOM `m0a-container-sboms-42fce6050f23559c3ee4bf6b7d76d9fe0a817b8a` (ID `17479373894`); vulnerability reports `m0a-container-vulnerability-reports-42fce6050f23559c3ee4bf6b7d76d9fe0a817b8a` (ID `17479802874`).
+- Verification boundary: automated checks cover the layout algorithm, DOM/translation contracts, responsive CSS declarations, ES-module serving, and deployment smoke tests. They do not claim a full visual browser/device matrix or a real-factory validation.
+- Remaining M1 work: M1-D factory calendar with IANA timezone and DST semantics. M1 remains In Progress; runtime capability refusal stays in M4, and M0a owner acceptance remains pending.
