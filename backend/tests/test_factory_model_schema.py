@@ -12,8 +12,7 @@ from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import BigInteger, Float, Integer, JSON, create_engine, inspect, select, text
-from sqlalchemy.dialects import postgresql
-from sqlalchemy.dialects.postgresql import DOUBLE_PRECISION, JSONB, REAL
+from sqlalchemy.dialects.postgresql import DOUBLE_PRECISION, JSONB, REAL, dialect as postgresql_dialect
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -419,7 +418,7 @@ def test_migration_type_matcher_rejects_same_affinity_but_different_physical_typ
     config = _config(monkeypatch, _url(tmp_path / "type-signatures.db"))
     module = ScriptDirectory.from_config(config).get_revision(HEAD_REVISION).module
 
-    postgres_dialect = postgresql.dialect()
+    postgres_dialect = postgresql_dialect()
     sqlite_dialect = create_engine("sqlite://").dialect
 
     assert module._type_matches(JSONB(), JSONB(), postgres_dialect)
