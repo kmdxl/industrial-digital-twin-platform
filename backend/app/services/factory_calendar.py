@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 
 from app.api.factory_calendar_schemas import FactoryCalendarRowInput
 from app.domain.factory_calendar import (
-    CalendarDefinitionError,
     evaluate_calendar,
     validate_calendar_rows,
 )
