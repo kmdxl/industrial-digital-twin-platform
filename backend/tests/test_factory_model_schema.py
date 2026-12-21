@@ -402,11 +402,9 @@ def test_migration_rejects_a_modified_system_asset_type_schema(migrated, monkeyp
     engine = create_engine(url)
     try:
         with engine.begin() as connection:
-            connection.execute(
-                text(
-                    "UPDATE asset_types SET attribute_schema = "
-                    "'{\"type\":\"object\",\"additionalProperties\":true}' WHERE kind = 'machine'"
-                )
+            connection.exec_driver_sql(
+                "UPDATE asset_types SET attribute_schema = "
+                "'{\"type\":\"object\",\"additionalProperties\":true}' WHERE kind = 'machine'"
             )
     finally:
         engine.dispose()
