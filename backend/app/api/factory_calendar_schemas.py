@@ -1,7 +1,7 @@
 """Pydantic contracts for production-line calendars."""
 from __future__ import annotations
 
-from datetime import date as Date, datetime, time
+import datetime as dt
 import re
 from typing import Literal
 
@@ -19,12 +19,12 @@ class FactoryCalendarRowInput(pydantic.BaseModel):
     row_type: CalendarRowType
     shift_code: str | None = pydantic.Field(default=None, min_length=1, max_length=40)
     weekday: pydantic.StrictInt | None = pydantic.Field(default=None, ge=1, le=7)
-    date: Date | None = None
+    date: dt.date | None = None
     start_local_time: str | None = None
     end_local_time: str | None = None
     exception_kind: ExceptionKind | None = None
-    valid_from: Date | None = None
-    valid_to: Date | None = None
+    valid_from: dt.date | None = None
+    valid_to: dt.date | None = None
     start_utc_offset: str | None = None
     end_utc_offset: str | None = None
     note: str | None = pydantic.Field(default=None, max_length=500)
@@ -45,7 +45,7 @@ class FactoryCalendarRowInput(pydantic.BaseModel):
             return None
         if not _LOCAL_TIME_RE.fullmatch(value):
             raise ValueError("Local times must use HH:MM.")
-        time.fromisoformat(value)
+        dt.time.fromisoformat(value)
         return value
 
     @pydantic.field_validator("start_utc_offset", "end_utc_offset")
@@ -103,8 +103,8 @@ class FactoryCalendarPut(pydantic.BaseModel):
 
 class CalendarEvaluationInput(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(extra="forbid")
-    period_start: datetime
-    period_end: datetime
+    period_start: dt.datetime
+    period_end: dt.datetime
 
     @pydantic.model_validator(mode="after")
     def validate_period(self) -> "CalendarEvaluationInput":
