@@ -84,3 +84,17 @@ test("the UI keeps model data separate from markup and retains a responsive SVG 
   assert.match(css, /#model-board/);
   assert.match(board, /export function resolveNodePositions/);
 });
+
+test("the production calendar UI exposes weekly shifts, exceptions, planned stops, and DST evaluation", function () {
+  assert.match(html, /id="calendar-panel"/);
+  assert.match(html, /id="calendar-row-form"/);
+  assert.match(html, /id="calendar-evaluate-form"/);
+  assert.match(html, /id="calendar-evaluation"/);
+  assert.match(html, /name="start_utc_offset"/);
+  assert.match(html, /name="end_utc_offset"/);
+  assert.match(html, /value="planned_stop"/);
+  assert.match(app, /CALENDAR_REVISION_CONFLICT/);
+  assert.match(app, /CALENDAR_DST_UNRESOLVED/);
+  assert.match(app, /headers: \{ "If-Match": state\.calendarEtag \}/);
+  assert.match(css, /\.calendar-panel/);
+});
