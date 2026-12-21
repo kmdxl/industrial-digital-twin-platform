@@ -2,7 +2,7 @@
 
 **Project:** Industrial Digital Twin Platform  
 **Updated:** 2026-12-21  
-**Status:** M1-A1, M1-A2, and M1-A3 backend increments are implemented and CI-verified. M1 overall remains In Progress; publishing, board, and calendar are outstanding.  
+**Status:** M1-A1/A2/A3 and the first M1-B publication/versioning backend slice are implemented and CI-verified. M1 remains In Progress: reachability semantics and runtime capability enforcement remain open; M1-C board and M1-D calendar are outstanding.  
 **Working branch:** `feature/mvp-demo-slice`  
 **Continuity parent:** `a35d468212341e61cbc17eb3464a36d337dd6a8a`
 
@@ -122,7 +122,7 @@ Keep the first coding increment deliberately narrow:
 
 **M1-A1 acceptance:** clean and upgrade migration paths pass, schema constraints are tested on SQLite and PostgreSQL, role grants are verified, and all existing M0a tests still pass.
 
-### M1-A3: Packaging sample template (Next)
+### M1-A3: Packaging sample template (Implemented and CI-verified)
 
 - Deliver a clearly labelled, illustrative Packaging line containing 6–8 sequential stations, several stations with parallel machines, and buffers between stations.
 - Keep hierarchy separate from directed material flow. A buffer belongs to the production line and is connected into the process through material-flow links.
@@ -222,19 +222,29 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
 
 ---
 
-## 7. Current state (verified 2026-12-21)
+## 7. Current state (verified 2026-12-21; CI Run #215)
 
-- M0a backend image hardening is complete and CI-validated by Run #159. M0a owner acceptance remains pending.
+- M0a backend image hardening remains CI-validated by Run #159; final M0a owner acceptance is still pending.
 - M1-A1 core schema/Migration 0002 is implemented: generic asset catalogue, tenant/factory-scoped assets, material-flow links, dual fresh/upgrade path, SQLite constraints, PostgreSQL role/FK/index checks.
 - M1-A2 draft workflow/Migration 0003 is implemented: per-factory revisioned draft state, authenticated GET/PUT API, ETag/If-Match concurrency, atomic graph replacement, hierarchy validation, archive/reactivation rules, role and IDOR protections.
-- M1-A3 Packaging template/Migration 0004 is implemented: versioned template, 8 stations, 12 machines, 7 buffers, 14 directed links, four explicit `shared_queue` stations, bilingual sample notice, idempotent application marker, empty-draft conflict protection, and immutable demo provenance.
-- The factory `is_demo` flag is now a non-null Boolean defaulting to false. Template application marks it true; database triggers prevent reclassification back to false. M2 must still enforce source-kind/data-boundary rules so real historical data cannot be mixed into a demo factory.
-- Working branch: `feature/mvp-demo-slice`; implementation checkpoint under validation: `eddbc4db2d497891585694496361305b3cca1359`.
-- Run #209 passed all three jobs: 84 SQLite/application tests, 6 PostgreSQL integration tests, four PyPI/OSV audits, Ruff, Compose smoke, offline bundle, Syft SBOM, Grype scan/report upload, and cleanup.
-- Migration 0004 matches ORM integrity rules: it creates and verifies non-empty template key/version and positive revision constraints on fresh-install and existing-at-0003 paths. PostgreSQL expected CHECK expressions are compared using PostgreSQL's own parse/deparse output.
-- Remaining M1 work: M1-B Capability Profile, publish validation, canonical SHA-256 snapshots and immutable versions; M1-C bilingual diagram board; M1-D factory calendar with IANA/DST rules.
+- M1-A3 Packaging template/Migration 0004 is implemented: 8 stations, 12 machines, 7 buffers, 14 directed links, four explicit `shared_queue` stations, bilingual sample notice, idempotent application marker, empty-draft conflict protection, and immutable demo provenance.
+- **M1-B first backend slice is implemented and CI-verified:**
+  - Migration 0005 adds `factory_model_versions`, with a version sequence per factory, source draft revision, mandatory `snapshot_schema_version`, canonical snapshot digest, capability report, publisher/time provenance, composite organization-scoped foreign keys, and integrity constraints.
+  - The API publishes a version with a strong `If-Match` draft revision and exposes scoped version history and version reads.
+  - Snapshot schema v1 uses deterministic UTF-8 JSON, sorted object keys, compact separators, deterministic asset/link ordering, and SHA-256. Layout coordinates are excluded. The current computational schema has no decimal-valued properties; floats are rejected rather than serialized ambiguously.
+  - Publication revalidates structure and requires an active production line. The first capability profile reports cycles, self-loops, and missing/unsupported `shared_queue` policy for parallel machines as warnings; these warnings do not silently mutate or block an otherwise structurally valid publication.
+  - SQLite and PostgreSQL triggers reject update/delete of published versions. PostgreSQL grants `app_runtime` SELECT/INSERT only and `app_backup` SELECT only. The publication row lock and PostgreSQL integration test verify sequential version assignment under concurrent publication.
+  - Tests cover known canonical bytes/digest, key ordering, layout-independent hashes, publication/read-back/audit, capability warnings, permission separation, empty-draft rejection, immutability, and concurrency.
+- **M1-B remaining boundaries:** the asset/flow model has no explicit production-line entry-node contract, so unreachable-node analysis is deliberately deferred rather than inferred. Runtime rejection of unsupported topology is to be wired when the simulation execution path is introduced (M4). ADR-0003's fixed-scale decimal-string rules and snapshot upcasters remain future work when decimal model fields or later snapshot schemas are added.
+- Working branch: `feature/mvp-demo-slice`; verified code checkpoint: `c2992720c5fbe919ef61190d19d1a1aa45e34fd4`.
+- Run #215 passed all three CI jobs: 92 SQLite/application/API tests, 7 PostgreSQL integration tests, four PyPA/OSV dependency audits, Ruff, PostgreSQL migration through 0005, Compose/HTTPS/readiness, offline image export/reload/install, SPDX/Syft SBOM generation, Grype report generation/upload, and cleanup.
+- Run #215: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50877017580
+- Grype is report-only, not a blocking vulnerability gate. The five image reports contained 230 unique CVE IDs (5 critical, 45 high, 93 medium, 18 low, 60 negligible, 9 unknown; 588 package/advisory findings). These are scanner matches requiring triage, not proof that each issue is exploitable; the reports and SBOMs are available as run artifacts.
+- Migration 0004 and the Packaging sample remain unchanged. M2 must still enforce source-kind/data-boundary rules so real historical data cannot be mixed into a demo factory.
+- Remaining M1 work: close the M1-B entry-node/reachability contract and later runtime gate; M1-C bilingual diagram board; M1-D factory calendar with IANA/DST rules.
 - FR-ORG-01 language/units and visible demo badges in the full UI remain outstanding. FR-SYN-02 screen-level labels and ingestion-time no-mixing guards remain required in M2/M3.
-- M1 overall remains In Progress; M0a owner acceptance remains pending. This backend template increment is not full M1 acceptance and not an industrially validated Digital Twin.
+- M1 overall remains In Progress; M0a owner acceptance remains pending. ADR-0003 and ADR-0008 remain Proposed. This backend increment is not full M1 acceptance and is not an industrially validated Digital Twin.
+
 ## 8. M1-A2 implementation contract (Implemented and CI-verified at backend level)
 
 M1-A2 delivers the first usable backend draft workflow over the A1 schema. It remains backend-only; publishing, immutable snapshots, Packaging template generation, calendar, and the diagram board are excluded.
