@@ -1,7 +1,6 @@
 """Transactional factory-model draft operations and domain validation."""
 from __future__ import annotations
 
-from collections import defaultdict
 from uuid import uuid4
 
 from sqlalchemy import delete, select, update
@@ -221,7 +220,7 @@ def replace_factory_model_draft(
     source_ip: str | None,
 ) -> dict:
     draft = db.scalar(
-        select(FactoryModelDraft.id, FactoryModelDraft.revision).where(
+        select(FactoryModelDraft).where(
             FactoryModelDraft.organization_id == organization_id,
             FactoryModelDraft.factory_id == factory_id,
         )

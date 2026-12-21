@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-import pytest
 from sqlalchemy import select
 
 from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in

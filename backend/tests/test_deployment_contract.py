@@ -191,7 +191,7 @@ def test_frontend_has_no_external_runtime_assets_or_cdn_references():
 
 def test_audit_privilege_boundary_is_declared_in_init_sql_and_migration():
     roles_sql = (ROOT / "deploy/postgres-init/001-roles.sql").read_text(encoding="utf-8")
-    migration = next((ROOT / "backend/migrations/versions").glob("*.py")).read_text(encoding="utf-8")
+    migration = (ROOT / "backend/migrations/versions/0001_m0a_identity_security.py").read_text(encoding="utf-8")
     assert "CREATE ROLE app_owner NOLOGIN" in roles_sql
     assert "GRANT app_owner TO app_migrator" in roles_sql
     assert "app_runtime" in roles_sql and "app_backup" in roles_sql and "app_maintenance" in roles_sql
