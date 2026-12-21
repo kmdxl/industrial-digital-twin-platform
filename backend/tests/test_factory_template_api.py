@@ -31,13 +31,16 @@ def _factory_with_role(system, role: str = "Factory Manager") -> tuple[str, str]
     return factory_id, sign_in(system)
 
 
-def _apply(system, factory_id: str):
-    return system.client.post(f"/api/v1/factories/{factory_id}/templates/packaging")
+def _apply(system, factory_id: str, csrf: str):
+    return system.client.post(
+        f"/api/v1/factories/{factory_id}/templates/packaging",
+        headers=csrf_headers(csrf),
+    )
 
 
 def test_packaging_template_creates_eight_station_sample_with_parallel_machines(system):
     factory_id, _csrf = _factory_with_role(system)
-    response = _apply(system, factory_id)
+    response = _apply(system, factory_id, _csrf)
     assert response.status_code == 200, response.text
 
     body = response.json()
@@ -90,7 +93,7 @@ def test_packaging_template_creates_eight_station_sample_with_parallel_machines(
 
 def test_packaging_template_retry_is_idempotent_even_after_draft_edits(system):
     factory_id, csrf = _factory_with_role(system)
-    first = _apply(system, factory_id)
+    first = _apply(system, factory_id, csrf)
     assert first.status_code == 200, first.text
     draft = first.json()["draft"]
     changed = deepcopy(draft)
@@ -105,7 +108,7 @@ def test_packaging_template_retry_is_idempotent_even_after_draft_edits(system):
     assert saved.status_code == 200, saved.text
     assert saved.json()["revision"] == 2
 
-    retry = _apply(system, factory_id)
+    retry = _apply(system, factory_id, csrf)
     assert retry.status_code == 200, retry.text
     body = retry.json()
     assert body["application"]["id"] == first.json()["application"]["id"]
@@ -136,7 +139,7 @@ def test_packaging_template_refuses_to_overwrite_a_non_empty_draft(system):
     )
     assert created.status_code == 200, created.text
 
-    conflict = _apply(system, factory_id)
+    conflict = _apply(system, factory_id, csrf)
     assert conflict.status_code == 409
     assert conflict.json()["detail"]["code"] == "TEMPLATE_REQUIRES_EMPTY_DRAFT"
 
@@ -165,7 +168,7 @@ def test_packaging_template_rolls_back_graph_demo_flag_and_revision_on_failure(s
             END
         """)
 
-    failed = _apply(system, factory_id)
+    failed = _apply(system, factory_id, _csrf)
     assert failed.status_code == 409
     with system.engine.begin() as connection:
         connection.exec_driver_sql("DROP TRIGGER fail_template_application_insert")
@@ -193,14 +196,14 @@ def test_packaging_template_rolls_back_graph_demo_flag_and_revision_on_failure(s
 
 def test_data_entry_cannot_apply_packaging_template(system):
     factory_id, _csrf = _factory_with_role(system, "Data Entry")
-    denied = _apply(system, factory_id)
+    denied = _apply(system, factory_id, _csrf)
     assert denied.status_code == 404
     assert denied.json()["detail"]["code"] == "FACTORY_NOT_FOUND"
 
 
 def test_template_application_is_scoped_to_the_requested_factory(system):
     factory_a, _csrf = _factory_with_role(system)
-    first = _apply(system, factory_a)
+    first = _apply(system, factory_a, _csrf)
     assert first.status_code == 200, first.text
 
     with system.session_factory() as db:
@@ -216,6 +219,6 @@ def test_template_application_is_scoped_to_the_requested_factory(system):
         db.commit()
         factory_b_id = factory_b.id
 
-    denied = _apply(system, factory_b_id)
+    denied = _apply(system, factory_b_id, _csrf)
     assert denied.status_code == 404
     assert denied.json()["detail"]["code"] == "FACTORY_NOT_FOUND"

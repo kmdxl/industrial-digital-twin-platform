@@ -96,7 +96,7 @@ def test_upgrade_from_existing_0003_adds_demo_flag_and_template_marker(tmp_path,
         with engine.connect() as connection:
             assert connection.scalar(
                 text("SELECT is_demo FROM factories WHERE id = 'factory-template-upgrade'")
-            ) is False
+            ) == 0
             assert connection.scalar(
                 text("SELECT count(*) FROM factory_model_drafts WHERE factory_id = 'factory-template-upgrade'")
             ) == 1

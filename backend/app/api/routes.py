@@ -498,7 +498,13 @@ def admin_create_factory(
                 "message": "A factory with this name already exists in the organization.",
             },
         ) from exc
-    return {"id": factory.id, "name": factory.name, "timezone": factory.timezone, "is_demo": factory.is_demo, "status": factory.status}
+    return {
+        "id": factory.id,
+        "name": factory.name,
+        "timezone": factory.timezone,
+        "is_demo": factory.is_demo,
+        "status": factory.status,
+    }
 
 
 @router.post("/admin/factories/{factory_id}/archive", status_code=status.HTTP_204_NO_CONTENT)
