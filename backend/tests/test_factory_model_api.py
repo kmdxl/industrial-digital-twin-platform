@@ -1,0 +1,269 @@
+"""M1-A2 factory-model draft API, authorization and concurrency tests."""
+from __future__ import annotations
+
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import select
+
+from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
+from app.models import Asset, AuditEvent, FactoryModelDraft, Membership, User
+from app.security import hash_password
+
+
+def _factory_with_role(system, role: str = "Factory Manager") -> tuple[str, str]:
+    bootstrap_admin(system)
+    admin_csrf = sign_in(system)
+    factory_id = create_factory(system, admin_csrf)
+    assigned = system.client.post(
+        f"/api/v1/admin/users/{system.admin_id}/factory-memberships",
+        headers=csrf_headers(admin_csrf),
+        json={"factory_id": factory_id, "role": role},
+    )
+    assert assigned.status_code == 201, assigned.text
+    system.client.cookies.clear()
+    return factory_id, sign_in(system)
+
+
+def _graph() -> dict:
+    department = str(uuid4())
+    line = str(uuid4())
+    station_a = str(uuid4())
+    station_b = str(uuid4())
+    machine_a = str(uuid4())
+    machine_b = str(uuid4())
+    buffer = str(uuid4())
+    return {
+        "assets": [
+            {"id": department, "kind": "department", "code": "DEP-01", "name": "Department"},
+            {
+                "id": line,
+                "kind": "production_line",
+                "code": "LINE-01",
+                "name": "Line",
+                "parent_id": department,
+            },
+            {
+                "id": station_a,
+                "kind": "station",
+                "code": "ST-01",
+                "name": "Station 1",
+                "parent_id": line,
+                "parallel_policy": "shared_queue",
+            },
+            {
+                "id": station_b,
+                "kind": "station",
+                "code": "ST-02",
+                "name": "Station 2",
+                "parent_id": line,
+            },
+            {
+                "id": machine_a,
+                "kind": "machine",
+                "code": "M-01",
+                "name": "Machine 1",
+                "parent_id": station_a,
+                "sequence": 1,
+            },
+            {
+                "id": machine_b,
+                "kind": "machine",
+                "code": "M-02",
+                "name": "Machine 2",
+                "parent_id": station_b,
+                "sequence": 1,
+            },
+            {
+                "id": buffer,
+                "kind": "buffer",
+                "code": "BUF-01",
+                "name": "Buffer",
+                "parent_id": line,
+                "buffer_capacity": 4,
+            },
+        ],
+        "flow_links": [
+            {"source_asset_id": station_a, "target_asset_id": station_b},
+            {"source_asset_id": station_b, "target_asset_id": station_a},
+            {"source_asset_id": station_a, "target_asset_id": station_a},
+        ],
+    }
+
+
+def test_factory_manager_can_save_and_reload_a_cyclic_draft_with_etag(system):
+    factory_id, csrf = _factory_with_role(system, "Factory Manager")
+    with system.session_factory() as db:
+        draft = db.scalar(
+            select(FactoryModelDraft).where(FactoryModelDraft.factory_id == factory_id)
+        )
+        assert draft is not None and draft.revision == 0
+
+    initial = system.client.get(f"/api/v1/factories/{factory_id}/model-draft")
+    assert initial.status_code == 200
+    assert initial.headers["etag"] == '"0"'
+    assert initial.json()["assets"] == []
+
+    response = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json=_graph(),
+    )
+    assert response.status_code == 200, response.text
+    assert response.headers["etag"] == '"1"'
+    assert response.json()["revision"] == 1
+    assert len(response.json()["assets"]) == 7
+    assert len(response.json()["flow_links"]) == 3
+
+    reloaded = system.client.get(f"/api/v1/factories/{factory_id}/model-draft")
+    assert reloaded.status_code == 200
+    assert reloaded.headers["etag"] == '"1"'
+    assert reloaded.json() == response.json()
+
+
+def test_draft_put_requires_if_match_and_rejects_stale_revisions(system):
+    factory_id, csrf = _factory_with_role(system)
+    url = f"/api/v1/factories/{factory_id}/model-draft"
+    missing = system.client.put(url, headers=csrf_headers(csrf), json={"assets": [], "flow_links": []})
+    assert missing.status_code == 428
+    assert missing.json()["detail"]["code"] == "IF_MATCH_REQUIRED"
+
+    saved = system.client.put(
+        url,
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json={"assets": [], "flow_links": []},
+    )
+    assert saved.status_code == 200
+    stale = system.client.put(
+        url,
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json={"assets": [], "flow_links": []},
+    )
+    assert stale.status_code == 412
+    assert stale.json()["detail"]["code"] == "DRAFT_REVISION_CONFLICT"
+
+
+def test_invalid_graph_does_not_advance_revision_or_partially_save(system):
+    factory_id, csrf = _factory_with_role(system)
+    graph = _graph()
+    graph["assets"][1]["parent_id"] = graph["assets"][2]["id"]
+    response = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json=graph,
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "INVALID_ASSET_PARENT"
+    current = system.client.get(f"/api/v1/factories/{factory_id}/model-draft")
+    assert current.headers["etag"] == '"0"'
+    assert current.json()["assets"] == []
+
+
+def test_omitted_assets_are_archived_not_deleted(system):
+    factory_id, csrf = _factory_with_role(system)
+    graph = _graph()
+    saved = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json=graph,
+    )
+    assert saved.status_code == 200, saved.text
+    omitted_id = graph["assets"][4]["id"]
+    smaller = {
+        "assets": graph["assets"][1:4] + graph["assets"][5:],
+        "flow_links": graph["flow_links"],
+    }
+    updated = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"1"'},
+        json=smaller,
+    )
+    assert updated.status_code == 200, updated.text
+    omitted = next(item for item in updated.json()["assets"] if item["id"] == omitted_id)
+    assert omitted["status"] == "archived"
+    with system.session_factory() as db:
+        persisted = db.scalar(select(Asset).where(Asset.id == omitted_id))
+        assert persisted is not None and persisted.status == "archived"
+
+
+def test_admin_without_factory_membership_cannot_read_draft_and_denial_is_audited(system):
+    bootstrap_admin(system)
+    csrf = sign_in(system)
+    factory_id = create_factory(system, csrf)
+    response = system.client.get(f"/api/v1/factories/{factory_id}/model-draft")
+    assert response.status_code == 404
+    with system.session_factory() as db:
+        denial = db.scalar(
+            select(AuditEvent).where(
+                AuditEvent.organization_id == system.organization_id,
+                AuditEvent.factory_id == factory_id,
+                AuditEvent.event_type == "security.authorization_denied",
+            )
+        )
+        assert denial is not None
+
+
+def test_cross_factory_draft_idor_is_concealed(system):
+    bootstrap_admin(system)
+    csrf = sign_in(system)
+    factory_a = create_factory(system, csrf, name="Factory A")
+    factory_b = create_factory(system, csrf, name="Factory B")
+    assigned = system.client.post(
+        f"/api/v1/admin/users/{system.admin_id}/factory-memberships",
+        headers=csrf_headers(csrf),
+        json={"factory_id": factory_a, "role": "Factory Manager"},
+    )
+    assert assigned.status_code == 201
+    system.client.cookies.clear()
+    sign_in(system)
+    denied = system.client.get(f"/api/v1/factories/{factory_b}/model-draft")
+    assert denied.status_code == 404
+
+
+def test_data_entry_cannot_edit_factory_model_draft(system):
+    bootstrap_admin(system)
+    admin_csrf = sign_in(system)
+    factory_id = create_factory(system, admin_csrf)
+    with system.session_factory() as db:
+        user = User(
+            organization_id=system.organization_id,
+            email="data-entry@example.test",
+            full_name="Data Entry",
+            password_hash=hash_password("Data-Entry-Password-2026"),
+            must_change_password=False,
+        )
+        db.add(user)
+        db.flush()
+        db.add(
+            Membership(
+                organization_id=system.organization_id,
+                user_id=user.id,
+                factory_id=factory_id,
+                scope_key=factory_id,
+                role="Data Entry",
+            )
+        )
+        db.commit()
+    system.client.cookies.clear()
+    login = system.client.post(
+        "/api/v1/auth/login",
+        json={
+            "organization_slug": "north-plant",
+            "email": "data-entry@example.test",
+            "password": "Data-Entry-Password-2026",
+        },
+    )
+    assert login.status_code == 200
+    denied = system.client.get(f"/api/v1/factories/{factory_id}/model-draft")
+    assert denied.status_code == 404
+
+
+def test_process_engineer_can_edit_factory_model_draft(system):
+    factory_id, csrf = _factory_with_role(system, "Process Engineer / Analyst")
+    response = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json={"assets": [], "flow_links": []},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["revision"] == 1
