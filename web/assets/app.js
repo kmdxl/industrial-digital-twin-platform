@@ -681,6 +681,10 @@ import {
     state.draft = null;
     state.published = null;
     state.versions = [];
+    state.calendar = null;
+    state.calendarEtag = null;
+    state.calendarLineId = null;
+    state.calendarDirty = false;
     state.selectedAssetId = null;
     state.selectedLineId = null;
     state.dirty = false;
@@ -709,6 +713,7 @@ import {
           show("#board-empty", true);
         }
       }
+      await loadCalendar();
       setMessage("", "");
     } catch (error) {
       show("#board-panel", false);
@@ -729,6 +734,7 @@ import {
     state.selectedAssetId = null;
     state.dirty = false;
     renderWorkspace();
+    await loadCalendar();
   }
 
   function getActiveModel() {
@@ -751,6 +757,7 @@ import {
     renderViewSelect();
     renderBoard();
     renderToolbar();
+    renderCalendar();
   }
 
   function renderViewSelect() {
@@ -1912,15 +1919,22 @@ import {
     });
     $("#create-factory-form").addEventListener("submit", createFactoryAndAssignSelf);
     $("#factory-select").addEventListener("change", function (event) {
-      if (state.dirty) {
+      if (state.dirty || state.calendarDirty) {
         event.currentTarget.value = state.factory ? state.factory.id : "";
-        setMessage(t("saveOrReloadBeforeSwitch"), "error");
+        setMessage(state.calendarDirty ? t("calendarSaveBeforeSwitch") : t("saveOrReloadBeforeSwitch"), "error");
         return;
       }
       loadFactory(event.currentTarget.value);
     });
     $("#model-view-select").addEventListener("change", async function (event) {
       const value = event.currentTarget.value;
+      if (state.calendarDirty) {
+        event.currentTarget.value = state.mode === "draft"
+          ? "draft"
+          : "published:" + (state.published ? state.published.version_number : "");
+        setMessage(t("calendarSaveBeforeSwitch"), "error");
+        return;
+      }
       if (state.dirty && value.indexOf("published:") === 0) {
         event.currentTarget.value = "draft";
         setMessage(t("saveOrReloadBeforeSwitch"), "error");
@@ -1940,10 +1954,16 @@ import {
         }
       }
     });
-    $("#line-select").addEventListener("change", function (event) {
+    $("#line-select").addEventListener("change", async function (event) {
+      if (state.calendarDirty) {
+        event.currentTarget.value = state.selectedLineId || "";
+        setMessage(t("calendarSaveBeforeSwitch"), "error");
+        return;
+      }
       state.selectedLineId = event.currentTarget.value;
       state.selectedAssetId = null;
       renderBoard();
+      await loadCalendar();
     });
     $("#template-button").addEventListener("click", applyTemplate);
     $("#add-station-button").addEventListener("click", function () { addNode("station"); });
@@ -1954,6 +1974,12 @@ import {
     $("#publish-button").addEventListener("click", publishModel);
     $("#asset-form").addEventListener("submit", applyAssetForm);
     $("#flow-link-form").addEventListener("submit", addFlowLink);
+    $("#calendar-row-form").addEventListener("submit", addCalendarRow);
+    $("#calendar-row-form").elements.row_type.addEventListener("change", updateCalendarFormFields);
+    $("#calendar-row-form").elements.exception_kind.addEventListener("change", updateCalendarFormFields);
+    $("#calendar-save-button").addEventListener("click", saveCalendar);
+    $("#calendar-reload-button").addEventListener("click", reloadCalendar);
+    updateCalendarFormFields();
     installBoardPointerEvents();
   }
 
