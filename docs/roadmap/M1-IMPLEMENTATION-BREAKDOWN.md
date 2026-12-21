@@ -2,7 +2,7 @@
 
 **Project:** Industrial Digital Twin Platform  
 **Updated:** 2026-12-21  
-**Status:** M1-A1 schema is implemented and CI-verified. M1-A2 is the next backend increment. M1 overall remains In Progress.  
+**Status:** M1-A1 and M1-A2 backend increments are implemented and CI-verified. M1-A3 Packaging template is next. M1 overall remains In Progress.  
 **Working branch:** `feature/mvp-demo-slice`  
 **Continuity parent:** `a35d468212341e61cbc17eb3464a36d337dd6a8a`
 
@@ -32,10 +32,10 @@ M1 is still a Digital Model. It must not be marketed in the UI as a validated in
 
 ## 2. Existing repository facts
 
-At the planning checkpoint:
+At the current implementation checkpoint:
 - Backend is FastAPI + SQLAlchemy + Alembic + Psycopg; PostgreSQL is production, SQLite is development/test.
-- The only domain ORM classes in `backend/app/models.py` are Organization, User, Factory, Membership, AuthSession, SetupState, LoginRateLimit, and AuditEvent. No factory-model tables exist.
-- Existing API routes expose setup/auth/admin/factory-read/audit only. There is no factory-model router or model UI.
+- Domain ORM now includes `AssetType`, `Asset`, `FlowLink`, and `FactoryModelDraft`; Alembic revisions 0002 and 0003 support the fresh-install and upgrade paths.
+- Separate factory-model GET/PUT API and transactional domain service exist. The UI is still static HTML/CSS/Vanilla JS and has no factory-model board.
 - `ROLE_PERMISSIONS` already defines `edit_model` and `publish_model`. Do not invent Admin's implicit factory access.
 - `require_factory_access(db, context, factory_id, action)` filters factory by authenticated organization, active status, and explicit factory membership; denial is audited and concealed as not-found.
 - The current UI is static HTML/CSS/Vanilla JS, Arabic/English language toggle, and has no component board yet.
@@ -224,19 +224,16 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
 
 ## 7. Current state (verified 2026-12-21)
 
-- M0a backend image hardening remains complete and validated by Run #159. M0a owner acceptance is still pending and must not be inferred from CI success.
-- M1-A1 core schema and migration are implemented: `AssetType`, `Asset`, `FlowLink`, forward Migration `0002`, dual fresh/upgrade path, SQLite constraints, PostgreSQL role/FK/index checks.
-- M1-A2 revisioned draft persistence and authenticated GET/PUT API are implemented: Migration `0003`, transactional graph replacement, ETag/If-Match optimistic concurrency, parent-kind and hierarchy validation, tenant/factory scoping, archive/reactivation semantics, audit events for archive transitions, and role/IDOR protection.
-- Working branch: `feature/mvp-demo-slice`. Verify the live HEAD via GitHub before every write. At this checkpoint the code/test commit is `63541d964e1321f309f51b246af1b461d427c899`.
-- Run #195 passed all three CI jobs on the preceding implementation checkpoint: 70 SQLite/application tests, 4 PostgreSQL integration tests, dependency audits, Ruff, Compose smoke, offline bundle, SBOM, and Grype.
-- Run #197 passed all three jobs after stricter migration verification and test correction: 72 SQLite/application tests, 4 PostgreSQL integration tests, dependency audits, Ruff, Compose smoke, offline bundle, SBOM, and Grype report generation.
-- Run #198 is validating the latest additional tests for cross-factory ID reuse, conflicting/non-conflicting machine reactivation, and PostgreSQL draft reads under the shared row lock. Its Python job passed 74 tests, dependency audits, and Ruff; its PostgreSQL job passed 4 tests. Compose SBOM/Grype validation was still in progress at the time of this checkpoint.
-- Migration schema verification compares PostgreSQL CHECK expressions and partial-index predicates against PostgreSQL's own parse/deparse output using short-lived probe objects inside the migration transaction. It also verifies columns, types, nullability, unique/FK/check definitions, referential actions, index definitions, and seeded catalogue schema drift.
-- Draft GET uses a PostgreSQL shared lock on the factory's draft revision row while reading assets and links, preventing a mixed revision/graph response under READ COMMITTED.
-- Open design point: the five global asset-type seed schemas currently permit no extension attributes. A3/M1-B must define template-specific extension schemas without allowing customer mutation of the system catalogue.
-- Next: M1-A3 Packaging sample-template application with explicit idempotency/conflict semantics. After it is verified, proceed to M1-B publishing, Capability Profile, and immutable model snapshots. M1-C visual board and M1-D calendar remain later increments.
-- M1 remains In Progress; M0a remains pending owner acceptance. No published snapshot, Packaging template application, model board, or factory calendar has been delivered yet.
-- Do not claim M1 complete after backend draft CRUD alone.
+- M0a backend image hardening is complete and validated by Run #159. M0a owner acceptance remains pending.
+- M1-A1 core schema/Migration 0002 and M1-A2 revisioned draft/Migration 0003 plus authenticated GET/PUT endpoints are implemented.
+- Active working branch: `feature/mvp-demo-slice`; current HEAD is `c97107f50b3489670a7f9dee60e41a16bc67b0f7`.
+- **Run #204 passed all three jobs:** 75 SQLite/application tests, 4 PostgreSQL integration tests, four dependency audits, Ruff, Compose smoke, offline image bundle, SPDX/Syft SBOM generation/upload, Grype scanning/report upload, and cleanup.
+- Migration verification compares canonical PostgreSQL CHECK and partial-index predicates through PostgreSQL itself, verifies physical SQL types while recognizing only the FLOAT/DOUBLE PRECISION equivalence, and rejects same-name schema drift.
+- Draft GET takes a PostgreSQL shared lock on the revision row while reading assets and flow links. PUT uses a conditional revision update, transactional graph replacement, and strict factory/organization scoping.
+- Open design point: global asset-type seed schemas are closed and empty; template-specific extension schemas must be designed without permitting customer mutation of the global catalogue.
+- Next: M1-A3 Packaging sample template with explicit versioned idempotency and non-destructive conflict behavior.
+- M1-B (Capability Profile, publication, canonical SHA-256 snapshots, immutable versions), M1-C (bilingual board), M1-D (calendar with IANA/DST semantics), and FR-ORG language/units/demo identity remain outstanding.
+- M1 remains In Progress. Backend draft CRUD is not a finished product or a fully validated Digital Twin.
 
 ## 8. M1-A2 implementation contract (Implemented and CI-verified at backend level)
 
@@ -261,3 +258,18 @@ M1-A2 delivers the first usable backend draft workflow over the A1 schema. It re
 
 Latest evidence: Run #198 passed 74 SQLite/application tests, all four dependency audits, Ruff, and 4 PostgreSQL integration tests. The Compose offline bundle and SBOM stages passed; the final Grype/report-upload step was still in progress at the time of this checkpoint.
 
+## 9. M1-A3 Packaging template implementation contract
+
+M1-A3 is the next bounded backend increment. It must create a sample Packaging production line over an empty draft without silently replacing user-authored model data.
+
+- Use a versioned, system-owned template definition. Do not add a new runtime dependency; keep the template definition in the application repository and validate it with the existing Pydantic/SQLAlchemy stack.
+- Include 6–8 sequential stations (the initial template may use eight), several parallel-machine stations, and buffers between stations.
+- Preserve the two separate structures: hierarchy is Factory → Department → Production Line → Station → Machine; each Buffer is a child of the Production Line and is placed in the directed `flow_links` path between consecutive stations.
+- Every station with parallel machines explicitly sets `parallel_policy="shared_queue"`. Do not infer this policy from the presence of multiple machines.
+- Mark the template and its application as sample/demo data. The API response must expose a clear sample label so the future UI can visibly distinguish it.
+- Persist a stable `template_key` and `template_version` application marker with a database uniqueness constraint per factory/version. A repeat request for the same version is idempotent, including after later draft edits; it must never rebuild or reset the user's changed draft.
+- Applying the template to a non-empty draft that has no matching application marker returns a conflict and changes neither assets, links, nor revision. Do not silently archive or replace user-authored entities.
+- The template assets, links, application marker, draft revision increment, and audit event commit in one transaction. Any failure rolls all of them back.
+- Use the existing `edit_model` permission and organization/factory scope. Do not add Admin implicit access.
+- Add a forward Migration 0004 with the established fresh-install/pre-created-table and existing-database upgrade compatibility. The application marker must not be mutable/deletable by `app_runtime` after creation; verify PostgreSQL privileges and integrity.
+- Tests must cover station count/order, number of parallel-machine stations, machine counts and sequence scope, buffer placement, flow-link chain, sample label, first application, same-version retry, retry after user edits, non-empty draft conflict, rollback, cross-factory IDOR, and PostgreSQL privileges/integration.

@@ -1,8 +1,8 @@
 # وثيقة المعمارية: Industrial Digital Twin Platform
 
-**الإصدار:** 0.4 · **التاريخ:** 2026-11-23 · **آخر تحديث:** 2026-11-23
+**الإصدار:** 0.5 · **التاريخ:** 2026-12-21 · **آخر تحديث:** 2026-12-21
 **المرجع:** `requirements.md`، `simulation-semantics.md`، `import-templates.md`، `industrial-constraints-and-assumptions.md`، `security-and-permissions.md`، `runbooks/backup-and-restore.md`، وقرارات `docs/decisions/`.
-**الحالة:** خط الأساس التقني M0a معتمد بموجب DEC-M0A-01؛ الهيكل والهوية والجلسات والعزل الأولي منفذة جزئياً وقيد الاختبار. تفاصيل الإصدارات والتراخيص في `dependencies.md`؛ لا يعني ذلك اعتماداً نهائياً أو نجاح تدقيق الثغرات.
+**الحالة:** خط الأساس M0a معتمد؛ Backend الخاص بنموذج المصنع والمسودات (M1-A1/A2) منفذ ومختبر على SQLite وPostgreSQL. القالب والنشر والنسخ المنشورة والواجهة والتقويم ما زالت قيد التنفيذ. قبول M0a النهائي بيد مالك المشروع. تفاصيل الإصدارات والتراخيص في `dependencies.md`؛ لا يعني ذلك خلو الصور من الثغرات.
 
 ---
 
@@ -118,9 +118,9 @@ validate(snapshot, profile) -> list[Violation(node_ids, path, code, message_key)
 | المجال | الكيانات | ملاحظات |
 |---|---|---|
 | الهوية | `organization`، `user`، `membership`، `session` | الدور ونطاق المصانع في `membership` |
-| المصنع | `factory` | **`timezone`: اسم IANA صالح إلزامي** (مثل `Asia/Damascus` أو `Europe/Berlin`، أمثلة على شكل الاسم لا قيمة افتراضية)، يُتحقق من صلاحيته مقابل قاعدة IANA المعتمدة، ولا يُقبل اختصار ثابت (`UTC+3`) ولا إزاحة وحدها. ولغة، ووحدات، و`is_demo` |
-| النموذج | `asset_type`، `asset`، `flow_link` | `asset` هرمي بـ `code` فريد داخل المصنع. للمحطة `parallel_policy` (المدعوم `shared_queue`). **للآلة `sequence`: عدد صحيح ≥ 1 إلزامي، فريد بين الآلات غير المؤرشفة داخل المحطة نفسها (لا على مستوى المصنع)، وإعادة تفعيل آلة مؤرشفة بقيمة متعارضة تُرفض دون إعادة ترقيم، عمود مكتوب النوع، ويحدد الترتيب التشغيلي لكسر التعادل (`simulation-semantics.md` §2 و§5).** *تحديث توثيقي مقترح لنموذج البيانات؛ لم يُنفَّذ مخطط ولا Migration* (ADR-0004). `flow_link.kind = material_flow`. إحداثيات الرسم بيانات عرض اختيارية خارج مدخلات المحركات |
-| النسخ | `model_version` | لقطة JSONB غير قابلة للتعديل، بصمة SHA-256 على JSON قياسي، `snapshot_schema_version` (ADR-0003) |
+| المصنع | `factory` | **`timezone`: اسم IANA صالح إلزامي**؛ التحقق مطبق عند إنشاء المصنع. حقول اللغة والوحدات و`is_demo` مطلوبة في FR-ORG-01 لكنها لم تُضف بعد إلى ORM/API. |
+| النموذج | `asset_type`، `asset`، `flow_link`، `factory_model_draft` | نُفذت في ORM وMigration 0002/0003. شجرة الأصول منفصلة عن رسم تدفق المواد؛ مفاتيح أجنبية مركبة تعزل المؤسسة والمصنع؛ `code` فريد بالمصنع؛ `sequence` فريد للآلات النشطة داخل المحطة؛ الأرشفة وإعادة التفعيل تخضعان للتحقق. المسودة تحفظ ذرياً عبر GET/PUT مع ETag/If-Match وتحقق هرمي وعزل صلاحيات. `parallel_policy` مخزن صراحة؛ دعم `shared_queue` وقدرات النشر ما زالت ضمن M1-B. امتدادات JSON مغلقة حالياً وتحتاج مخططات قوالب. |
+| النسخ | `model_version` | مخطط مستقبلي في M1-B: لقطة JSONB غير قابلة للتعديل، بصمة SHA-256 على JSON قياسي، `snapshot_schema_version` (ADR-0003)؛ لم يُنفذ بعد. |
 | التقويم | `shift`، `calendar_exception`، `planned_stop` | تقويم واحد للخط، بترتيب تطبيق وأولوية في `import-templates.md` §3.4 |
 | المنتجات | `product`، `machine_product_parameter` | زمن الدورة المثالي لكل آلة ومنتج بتاريخ سريان؛ وجود الصف يعني الأهلية |
 | الاستيراد | `data_source`، `import_batch`، `coverage` | بصمة الملف، الحالة (بما فيها Void)، وضع الدفعة، أعداد المقبول والمرفوض، الأخطاء. **`coverage`: `data_type` (`production` أو `downtime`)، النطاق، الفترة، `state` (`valid` أو `invalid_rejected_rows` أو `confirmed_after_review` أو `voided`)، `import_batch_id`، `confirmed_by`/`confirmed_at`.** لا يُعاد حساب تغطية نوع من دفعات نوع آخر (ADR-0018) |
@@ -131,6 +131,8 @@ validate(snapshot, profile) -> list[Violation(node_ids, path, code, message_key)
 | المهام | `job` | حالة، محاولات، `lease_token` (Fencing)، `locked_by` و`locked_at` و`heartbeat_at`، مفتاح تفرّد، ونطاق (عميل، مصنع) |
 
 قرارات: أعمدة مكتوبة النوع لما تقرؤه المحركات + JSONB لامتدادات القطاع (ADR-0004). النسخ بلقطات غير قابلة للتعديل (ADR-0003). لا حذف صلب لكيان تشير إليه نسخة منشورة.
+
+**حالة التنفيذ (2026-12-21):** ORM/Migrations 0002 و0003 وواجهات Backend للمسودات اجتازت Run #204 (75 اختبار تطبيق و4 اختبارات PostgreSQL، مع تدقيق الاعتماديات وRuff وCompose/Offline/SBOM/Grype). لا يعني ذلك تنفيذ القوالب أو النسخ المنشورة أو لوحة المخطط أو التقويم.
 
 ---
 

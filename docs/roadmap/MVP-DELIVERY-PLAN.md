@@ -46,7 +46,7 @@ As of 2026-12-21 (live GitHub checkpoint):
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Code/test checkpoint | `63541d964e1321f309f51b246af1b461d427c899` |
+| Code/test checkpoint | `c97107f50b3489670a7f9dee60e41a16bc67b0f7` |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
 | Trixie evaluation branch | `eval/debian-trixie-base-images` (kept separate) |
 | M0a acceptance | Pending owner acceptance |
@@ -168,11 +168,11 @@ Only after the M1 model workflow is stable:
 
 ## 6. Immediate status and next action
 
-**Current state (verified 2026-12-21):** M0a backend image hardening is complete and validated by Run #159, but M0a owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1 core schema/Migration 0002 and M1-A2 revisioned draft state/Migration 0003 plus authenticated GET/PUT endpoints have been implemented. The active code/test checkpoint is `63541d964e1321f309f51b246af1b461d427c899`.
+**Current state (verified 2026-12-21):** M0a backend image hardening is complete and validated by Run #159, but M0a owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1 core schema/Migration 0002 and M1-A2 revisioned draft state/Migration 0003 plus authenticated GET/PUT endpoints have been implemented. Current HEAD is `c97107f50b3489670a7f9dee60e41a16bc67b0f7`.
 
-Run #197 completed all jobs successfully, including 72 SQLite/application tests, 4 PostgreSQL integration tests, Python dependency audits, Ruff, Compose smoke, offline bundle validation, SBOM, and Grype report generation. Run #198 on the latest test commit has passed the Python job (74 tests, dependency audits, Ruff) and PostgreSQL job (4 integration tests). The Compose job has completed its offline image bundle and SBOM stages and is finishing Grype scanning/report upload. Do not claim Run #198 complete until GitHub reports all jobs successful.
+**Run #204 completed successfully** on this HEAD: Python quality/security passed with 75 SQLite/application tests, four dependency audits and Ruff; PostgreSQL integration passed with four tests; Compose smoke passed HTTPS/readiness/setup, offline image export/reload/install, SBOM generation/upload, Grype scan/report upload, and cleanup. This establishes the backend draft increment and image pipeline, not full M1 acceptance.
 
-**Next action:** Finish M1-A3, the idempotent and non-destructive Packaging sample template. Then implement M1-B publishing, Capability Profile, canonical snapshot hashing, and immutable model versions. The bilingual model board (M1-C) and factory calendar (M1-D) remain later work.
+**Next action:** Implement M1-A3, the versioned, idempotent, non-destructive Packaging sample template. Then implement M1-B publishing, Capability Profile, canonical snapshot hashing, and immutable model versions. The bilingual model board (M1-C) and factory calendar (M1-D) remain later work.
 
 When resuming, read this document, verify the live branch HEAD and latest workflow run, then continue from the first incomplete action. Do not recreate completed work.
 
@@ -280,8 +280,19 @@ The M1 requirements-to-implementation breakdown is recorded in `docs/roadmap/M1-
 ## 14. Current checkpoint and next action
 
 - Working branch: `feature/mvp-demo-slice`.
-- Last code/test commit: `63541d964e1321f309f51b246af1b461d427c899`.
+- Current branch HEAD: `c97107f50b3489670a7f9dee60e41a16bc67b0f7`.
 - M0a backend hardening: complete; owner acceptance remains pending.
-- M1-A1 and M1-A2: implemented; Run #197 fully successful, and Run #198 has passed all code-level tests and PostgreSQL integration. Confirm final Compose/Grype completion before calling Run #198 fully successful.
+- M1-A1 and M1-A2: implemented and CI-verified. Run #204 is fully successful: 75 application/SQLite tests, 4 PostgreSQL tests, 4 dependency audits, Ruff, offline bundle, SBOM, and Grype.
 - No M1-A3 Packaging template, M1-B published snapshots, M1-C board, or M1-D calendar has been implemented yet.
-- **Next:** verify Run #198 final conclusion, then start M1-A3 as a bounded change. Preserve A1/A2 work and do not repeat it.
+- **Next:** start M1-A3 as a bounded change. Preserve A1/A2 work and do not repeat it.
+
+## 15. Run #204: strict database type verification and full CI success (2026-12-21)
+
+- The schema verifier now compares the dialect-compiled physical SQL type rather than SQLAlchemy's generic affinity, so `JSON` vs `JSONB` and `INTEGER` vs `BIGINT` are not silently treated as equal.
+- PostgreSQL's documented `FLOAT`/ `DOUBLE PRECISION` equivalence is handled narrowly. PostgreSQL `REAL` remains a different type and is rejected.
+- Added a regression test for JSON/JSONB, INTEGER/BIGINT, FLOAT/DOUBLE PRECISION, and FLOAT/REAL.
+- Run #204 passed all three jobs on commit `c97107f50b3489670a7f9dee60e41a16bc67b0f7`.
+- Python quality/security: 75 tests passed; FastAPI security floor passed; all four runtime/development PyPI/OSV audits reported no known dependency vulnerabilities; Ruff reported all checks passed.
+- PostgreSQL integration: all 4 tests passed; Alembic applied revisions 0001, 0002, and 0003 against PostgreSQL 18.7.
+- Compose smoke: HTTPS/readiness/first-run setup passed; offline image bundle exported, reloaded, and installed; SPDX and native Syft SBOMs generated and uploaded; Grype scanned deployment SBOMs and uploaded reports; cleanup passed.
+- Run #204: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50855774817
