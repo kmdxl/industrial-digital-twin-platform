@@ -28,7 +28,7 @@ jobs:
         run: python -m compileall -q backend/app backend/migrations backend/tests scripts
       - name: Run SQLite application and deployment-contract tests
         working-directory: backend
-        run: python -m pytest -q tests/test_identity_security.py tests/test_deployment_contract.py tests/test_factory_model_schema.py tests/test_factory_model_api.py
+        run: python -m pytest -q tests/test_identity_security.py tests/test_deployment_contract.py tests/test_factory_model_schema.py tests/test_factory_model_api.py tests/test_factory_template_schema.py tests/test_factory_template_api.py
       - name: Enforce minimum patched FastAPI security version
         run: python scripts/check_fastapi_security_floor.py
       - name: Audit runtime dependencies against the PyPA advisory database

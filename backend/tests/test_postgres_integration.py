@@ -20,6 +20,7 @@ from app.models import (
     AuditEvent,
     Factory,
     FactoryModelDraft,
+    FactoryModelTemplateApplication,
     FlowLink,
     Membership,
     Organization,
@@ -28,6 +29,7 @@ from app.models import (
 from app.security import hash_password
 from app.services.auth import issue_initial_setup_token
 from app.services.factory_model import read_factory_model_draft
+from app.services.factory_template import apply_packaging_template
 
 RUNTIME_URL = os.getenv("IDTP_POSTGRES_TEST_URL")
 MIGRATOR_URL = os.getenv("IDTP_MIGRATION_DATABASE_URL")
@@ -275,11 +277,29 @@ def test_postgres_m1_catalogue_privileges_and_physical_schema():
             assert connection.scalar(text(
                 "SELECT has_table_privilege('app_backup', 'factory_model_drafts', 'SELECT')"
             )) is True
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_runtime', 'factory_model_template_applications', 'SELECT')"
+            )) is True
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_runtime', 'factory_model_template_applications', 'INSERT')"
+            )) is True
+            for privilege in ("UPDATE", "DELETE", "TRUNCATE"):
+                allowed = connection.scalar(
+                    text(
+                        "SELECT has_table_privilege('app_runtime', "
+                        "'factory_model_template_applications', :privilege)"
+                    ),
+                    {"privilege": privilege},
+                )
+                assert allowed is False
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_backup', 'factory_model_template_applications', 'SELECT')"
+            )) is True
 
         with migrator_engine.connect() as connection:
             connection.exec_driver_sql("SET ROLE app_owner")
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0003_m1_factory_model_drafts"
+                "0004_m1_packaging_template"
             )
             fk_names = {
                 row[0]
@@ -455,3 +475,89 @@ def test_postgres_factory_draft_revision_is_atomic_compare_and_swap():
             assert revision == 1
     finally:
         runtime_engine.dispose()
+
+
+def test_postgres_packaging_template_application_is_concurrency_safe_and_immutable():
+    assert RUNTIME_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        with Session(runtime_engine) as db:
+            organization = Organization(
+                name="Packaging Template Organization",
+                slug=f"packaging-{uuid4().hex[:12]}",
+            )
+            db.add(organization)
+            db.flush()
+            user = User(
+                organization_id=organization.id,
+                email=f"packaging-{uuid4().hex[:10]}@example.invalid",
+                full_name="Packaging Template Actor",
+                password_hash="test-only-not-used",
+            )
+            db.add(user)
+            db.flush()
+            factory = Factory(
+                organization_id=organization.id,
+                name="Packaging Sample Factory",
+                timezone="Europe/Istanbul",
+            )
+            db.add(factory)
+            db.flush()
+            db.add(
+                FactoryModelDraft(
+                    organization_id=organization.id,
+                    factory_id=factory.id,
+                    revision=0,
+                )
+            )
+            db.commit()
+            organization_id = organization.id
+            factory_id = factory.id
+            actor_user_id = user.id
+
+        barrier = Barrier(2)
+
+        def apply_once():
+            with Session(runtime_engine) as db:
+                barrier.wait(timeout=10)
+                return apply_packaging_template(
+                    db,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
+                    actor_user_id=actor_user_id,
+                    source_ip=None,
+                )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(lambda _index: apply_once(), range(2)))
+
+        assert {item["draft"]["revision"] for item in outcomes} == {1}
+        assert sorted(item["application"]["idempotent_replay"] for item in outcomes) == [False, True]
+        assert all(item["template"]["is_sample_data"] is True for item in outcomes)
+        assert all(len(item["draft"]["assets"]) == 29 for item in outcomes)
+        assert all(len(item["draft"]["flow_links"]) == 14 for item in outcomes)
+
+        with Session(runtime_engine) as db:
+            factory = db.get(Factory, factory_id)
+            assert factory is not None and factory.is_demo is True
+            assert db.scalar(
+                select(func.count()).select_from(FactoryModelTemplateApplication).where(
+                    FactoryModelTemplateApplication.factory_id == factory_id
+                )
+            ) == 1
+            assert db.scalar(
+                select(func.count()).select_from(Asset).where(Asset.factory_id == factory_id)
+            ) == 29
+            assert db.scalar(
+                select(func.count()).select_from(FlowLink).where(FlowLink.factory_id == factory_id)
+            ) == 14
+
+        with pytest.raises(DBAPIError):
+            with runtime_engine.begin() as connection:
+                connection.execute(
+                    text("UPDATE factories SET is_demo = false WHERE id = :factory_id"),
+                    {"factory_id": factory_id},
+                )
+    finally:
+        runtime_engine.dispose()
+
