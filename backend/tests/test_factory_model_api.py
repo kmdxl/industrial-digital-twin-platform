@@ -1,6 +1,7 @@
 """M1-A2 factory-model draft API, authorization and concurrency tests."""
 from __future__ import annotations
 
+from copy import deepcopy
 from uuid import uuid4
 
 from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
@@ -8,6 +9,7 @@ from sqlalchemy import select
 
 from app.models import (
     Asset,
+    AssetType,
     AuditEvent,
     Factory,
     FactoryModelDraft,
@@ -371,4 +373,101 @@ def test_cross_organization_factory_draft_idor_is_concealed(system):
 
     denied = system.client.get(f"/api/v1/factories/{other_factory_id}/model-draft")
     assert denied.status_code == 404
+
+
+def test_cross_factory_asset_id_cannot_be_reused_in_another_factory_draft(system):
+    factory_id, csrf = _factory_with_role(system)
+    with system.session_factory() as db:
+        type_id = db.scalar(select(AssetType.id).where(AssetType.kind == "department"))
+        foreign_factory = Factory(
+            organization_id=system.organization_id,
+            name="Foreign Factory",
+            timezone="Europe/Istanbul",
+        )
+        db.add(foreign_factory)
+        db.flush()
+        foreign_asset = Asset(
+            organization_id=system.organization_id,
+            factory_id=foreign_factory.id,
+            asset_type_id=type_id,
+            kind="department",
+            code="FOREIGN-DEP",
+            name="Foreign Department",
+        )
+        db.add(foreign_asset)
+        db.commit()
+        foreign_asset_id = foreign_asset.id
+
+    response = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json={
+            "assets": [
+                {
+                    "id": foreign_asset_id,
+                    "kind": "department",
+                    "code": "FOREIGN-DEP",
+                    "name": "Foreign Department",
+                }
+            ],
+            "flow_links": [],
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "ASSET_ID_CONFLICT"
+    current = system.client.get(f"/api/v1/factories/{factory_id}/model-draft")
+    assert current.headers["etag"] == '"0"'
+    assert current.json()["assets"] == []
+
+
+def test_reactivation_conflict_is_rejected_without_losing_the_archived_asset(system):
+    factory_id, csrf = _factory_with_role(system)
+    initial = _graph()
+    station_a_id = initial["assets"][2]["id"]
+    initial["assets"][5]["parent_id"] = station_a_id
+    initial["assets"][5]["sequence"] = 2
+
+    first = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json=initial,
+    )
+    assert first.status_code == 200, first.text
+
+    archive_one = deepcopy(initial)
+    archive_one["assets"][4]["status"] = "archived"
+    archive_one["assets"][5]["sequence"] = 1
+    archived = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"1"'},
+        json=archive_one,
+    )
+    assert archived.status_code == 200, archived.text
+    assert archived.json()["revision"] == 2
+
+    conflicting_reactivation = deepcopy(archive_one)
+    conflicting_reactivation["assets"][4]["status"] = "active"
+    rejected = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"2"'},
+        json=conflicting_reactivation,
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"]["code"] == "DUPLICATE_MACHINE_SEQUENCE"
+    after_rejection = system.client.get(f"/api/v1/factories/{factory_id}/model-draft")
+    assert after_rejection.headers["etag"] == '"2"'
+    archived_asset = next(
+        item for item in after_rejection.json()["assets"] if item["id"] == initial["assets"][4]["id"]
+    )
+    assert archived_asset["status"] == "archived"
+
+    non_conflicting_reactivation = deepcopy(conflicting_reactivation)
+    non_conflicting_reactivation["assets"][5]["sequence"] = 2
+    accepted = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"2"'},
+        json=non_conflicting_reactivation,
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["revision"] == 3
 

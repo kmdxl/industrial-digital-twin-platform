@@ -27,6 +27,7 @@ from app.models import (
 )
 from app.security import hash_password
 from app.services.auth import issue_initial_setup_token
+from app.services.factory_model import read_factory_model_draft
 
 RUNTIME_URL = os.getenv("IDTP_POSTGRES_TEST_URL")
 MIGRATOR_URL = os.getenv("IDTP_MIGRATION_DATABASE_URL")
@@ -374,6 +375,22 @@ def test_postgres_m1_tenant_scope_and_cyclic_draft_graph():
                 ),
             ])
             db.flush()
+
+            draft = FactoryModelDraft(
+                organization_id=org_a.id,
+                factory_id=factory_a.id,
+                revision=0,
+            )
+            db.add(draft)
+            db.flush()
+            snapshot = read_factory_model_draft(
+                db,
+                organization_id=org_a.id,
+                factory_id=factory_a.id,
+            )
+            assert snapshot["revision"] == 0
+            assert len(snapshot["assets"]) == 6
+            assert len(snapshot["flow_links"]) == 3
 
             with pytest.raises(DBAPIError):
                 add_asset(org_b.id, factory_b, "station", "CROSS-TENANT", station_a)
