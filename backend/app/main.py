@@ -9,8 +9,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from app.api.factory_model_versions import router as factory_model_versions_router
 from app.api.factory_calendars import router as factory_calendars_router
+from app.api.factory_model_versions import router as factory_model_versions_router
 from app.api.factory_models import router as factory_model_router
 from app.api.factory_templates import router as factory_template_router
 from app.api.routes import router
