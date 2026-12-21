@@ -75,7 +75,8 @@ def _assert_canonical_json_types(value: Any, path: str = "$") -> None:
         return
     raise TypeError(
         f"Unsupported canonical JSON value at {path}: {type(value).__name__}. "
-        f"Snapshot schema v{SNAPSHOT_SCHEMA_VERSION} accepts strings, integers, booleans, arrays, objects, and null only."
+        f"Snapshot schema v{SNAPSHOT_SCHEMA_VERSION} accepts strings, integers, booleans, "
+        "arrays, objects, and null only."
     )
 
 

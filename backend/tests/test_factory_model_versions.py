@@ -42,7 +42,14 @@ def _graph() -> dict:
     buffer = str(uuid4())
     return {
         "assets": [
-            {"id": department, "kind": "department", "status": "active", "code": "DEP-01", "name": "Department", "parent_id": None},
+            {
+                "id": department,
+                "kind": "department",
+                "status": "active",
+                "code": "DEP-01",
+                "name": "Department",
+                "parent_id": None,
+            },
             {
                 "id": line,
                 "kind": "production_line",
