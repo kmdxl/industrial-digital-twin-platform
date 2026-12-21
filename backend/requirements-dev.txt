@@ -1,5 +1,5 @@
 -r requirements.txt
-pytest==9.0.2
+pytest==9.0.3
 # Starlette TestClient uses httpx2; avoid the deprecated httpx fallback.
 httpx2==2.18.1
 ruff==0.14.10
