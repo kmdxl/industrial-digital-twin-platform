@@ -313,6 +313,32 @@ def test_exact_duplicate_exception_is_idempotently_deduplicated():
     assert validate_calendar_rows([exception, dict(exception)]) == [exception]
 
 
+def test_overlapping_same_kind_exceptions_with_different_offsets_conflict():
+    rows = [
+        {
+            "row_type": "exception",
+            "date": "2026-10-25",
+            "exception_kind": "extra_working",
+            "start_local_time": "02:30",
+            "end_local_time": "03:30",
+            "start_utc_offset": "+02:00",
+            "end_utc_offset": "+01:00",
+        },
+        {
+            "row_type": "exception",
+            "date": "2026-10-25",
+            "exception_kind": "extra_working",
+            "start_local_time": "02:30",
+            "end_local_time": "03:30",
+            "start_utc_offset": "+01:00",
+            "end_utc_offset": "+01:00",
+        },
+    ]
+    with pytest.raises(CalendarDefinitionError) as error:
+        validate_calendar_rows(rows, timezone_name="Europe/Berlin")
+    assert error.value.code == "CALENDAR_CONFLICT"
+
+
 def test_overlapping_weekly_shifts_are_rejected_only_when_validity_ranges_overlap():
     left = _shift(1, "08:00", "12:00", code="A", valid_from="2026-01-01", valid_to="2026-06-30")
     right = _shift(1, "11:00", "13:00", code="B", valid_from="2026-06-01", valid_to="2026-12-31")

@@ -368,13 +368,23 @@ def _validate_conflicts(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                         "Overlapping non_working and extra_working exceptions conflict for the same line and date.",
                     )
             elif left_window is None or right_window is None:
-                if left_window != right_window or left.get("note") != right.get("note"):
+                if (
+                    left_window != right_window
+                    or left.get("note") != right.get("note")
+                    or left.get("reason") != right.get("reason")
+                ):
                     raise CalendarDefinitionError(
                         "CALENDAR_CONFLICT",
                         "Different exceptions of the same kind conflict on the same date.",
                     )
             elif left_window[0] < right_window[1] and right_window[0] < left_window[1]:
-                if left_window != right_window or left.get("note") != right.get("note"):
+                if (
+                    left_window != right_window
+                    or left.get("start_utc_offset") != right.get("start_utc_offset")
+                    or left.get("end_utc_offset") != right.get("end_utc_offset")
+                    or left.get("note") != right.get("note")
+                    or left.get("reason") != right.get("reason")
+                ):
                     raise CalendarDefinitionError(
                         "CALENDAR_CONFLICT",
                         "Overlapping exceptions of the same kind with different content conflict.",
