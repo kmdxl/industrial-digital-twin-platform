@@ -469,7 +469,11 @@ import {
       INVALID_IANA_TIMEZONE: "createFactoryError",
       FORBIDDEN: "noFactoryAccessHint",
       MODEL_VERSION_CONFLICT: "requestFailed",
-      MODEL_CONSTRAINT_CONFLICT: "requestFailed"
+      MODEL_CONSTRAINT_CONFLICT: "requestFailed",
+      CALENDAR_REVISION_CONFLICT: "calendarStale",
+      CALENDAR_CONFLICT: "calendarConflict",
+      INVALID_CALENDAR_UTC_OFFSET: "calendarOffsetHint",
+      OVERLAP_RECORD: "calendarConflict"
     };
     return map[code] || null;
   }
@@ -1201,6 +1205,253 @@ import {
         (warning.asset_ids || []).join(", ");
       list.appendChild(item);
     });
+  }
+
+  function canEditCalendar() {
+    return Boolean(state.factory && EDIT_ROLES.has(state.factory.your_role));
+  }
+
+  function calendarApiUrl() {
+    if (!state.factory || !state.selectedLineId) return null;
+    return "/api/v1/factories/" + encodeURIComponent(state.factory.id) +
+      "/production-lines/" + encodeURIComponent(state.selectedLineId) + "/calendar";
+  }
+
+  function calendarRowLabel(row) {
+    const typeLabel = row.row_type === "shift"
+      ? t("calendarShift")
+      : row.row_type === "exception"
+        ? t("calendarException")
+        : t("calendarPlannedStop");
+    const parts = [typeLabel];
+    if (row.row_type === "shift") {
+      parts.push(row.shift_code || "");
+      parts.push(t(["", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"][row.weekday] || "calendarWeekday"));
+    } else {
+      if (row.date) parts.push(row.date);
+      else if (row.weekday) parts.push(t(["", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"][row.weekday] || "calendarWeekday"));
+      if (row.exception_kind) parts.push(t(row.exception_kind === "non_working" ? "nonWorking" : "extraWorking"));
+    }
+    if (row.start_local_time && row.end_local_time) {
+      parts.push(row.start_local_time + "–" + row.end_local_time);
+    } else if (row.row_type === "exception" && row.exception_kind === "non_working") {
+      parts.push(t("nonWorking"));
+    }
+    if (row.start_utc_offset || row.end_utc_offset) {
+      parts.push([row.start_utc_offset, row.end_utc_offset].filter(Boolean).join(" / "));
+    }
+    if (row.note) parts.push(row.note);
+    return parts.filter(Boolean).join(" · ");
+  }
+
+  function renderCalendar() {
+    const panel = $("#calendar-panel");
+    if (!panel) return;
+    const available = Boolean(state.factory && state.selectedLineId);
+    show(panel, available);
+    if (!available) return;
+
+    $("#calendar-timezone").textContent = t("factoryTimezoneLabel") + ": " + state.factory.timezone;
+    const calendar = state.calendar;
+    $("#calendar-revision").textContent = t("calendarRevision") + " " + (calendar ? calendar.revision : "…");
+    const list = $("#calendar-row-list");
+    list.replaceChildren();
+
+    if (!calendar) {
+      const loading = document.createElement("p");
+      loading.className = "muted";
+      loading.textContent = t("calendarLoading");
+      list.appendChild(loading);
+    } else if (!calendar.rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.textContent = t("calendarNoRows");
+      list.appendChild(empty);
+    } else {
+      calendar.rows.forEach(function (row, index) {
+        const item = document.createElement("div");
+        item.className = "calendar-row";
+        const label = document.createElement("span");
+        label.textContent = calendarRowLabel(row);
+        item.appendChild(label);
+        if (canEditCalendar()) {
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "secondary";
+          remove.textContent = t("removeLink");
+          remove.addEventListener("click", function () {
+            state.calendar.rows.splice(index, 1);
+            state.calendarDirty = true;
+            renderCalendar();
+          });
+          item.appendChild(remove);
+        }
+        list.appendChild(item);
+      });
+    }
+
+    const editable = canEditCalendar() && Boolean(calendar);
+    show("#calendar-row-form", editable);
+    show("#calendar-save-button", canEditCalendar());
+    show("#calendar-reload-button", canEditCalendar());
+    $("#calendar-save-button").disabled = !editable || !state.calendarDirty;
+    $("#calendar-state").textContent = !calendar
+      ? t("calendarLoading")
+      : state.calendarDirty
+        ? t("calendarDirty")
+        : canEditCalendar()
+          ? ""
+          : t("calendarReadOnly");
+    if (editable) updateCalendarFormFields();
+  }
+
+  function updateCalendarFormFields() {
+    const form = $("#calendar-row-form");
+    if (!form) return;
+    const type = form.elements.row_type.value;
+    const isShift = type === "shift";
+    const isException = type === "exception";
+    const isStop = type === "planned_stop";
+    form.querySelectorAll(".calendar-shift-only").forEach(function (item) {
+      show(item, isShift);
+    });
+    form.querySelectorAll(".calendar-exception-only").forEach(function (item) {
+      show(item, isException);
+    });
+    form.querySelectorAll(".calendar-weekday-field").forEach(function (item) {
+      show(item, isShift || isStop);
+    });
+    form.querySelectorAll(".calendar-date-field").forEach(function (item) {
+      show(item, isException || isStop);
+    });
+    form.querySelectorAll(".calendar-offset-fields").forEach(function (item) {
+      show(item, isException || isStop);
+    });
+    form.querySelectorAll(".calendar-time-field").forEach(function (item) {
+      show(item, isShift || isStop || isException);
+    });
+
+    form.elements.shift_code.required = isShift;
+    form.elements.weekday.required = isShift;
+    form.elements.date.required = isException;
+    form.elements.start_local_time.required = isShift || isStop ||
+      (isException && form.elements.exception_kind.value === "extra_working");
+    form.elements.end_local_time.required = form.elements.start_local_time.required;
+    form.elements.exception_kind.required = isException;
+    form.elements.start_utc_offset.disabled = isShift;
+    form.elements.end_utc_offset.disabled = isShift;
+  }
+
+  async function loadCalendar() {
+    const url = calendarApiUrl();
+    if (!url) {
+      state.calendar = null;
+      state.calendarEtag = null;
+      state.calendarLineId = null;
+      state.calendarDirty = false;
+      renderCalendar();
+      return;
+    }
+    state.calendar = null;
+    state.calendarEtag = null;
+    state.calendarLineId = state.selectedLineId;
+    renderCalendar();
+    try {
+      const result = await api(url, { withMeta: true });
+      if (state.calendarLineId !== state.selectedLineId) return;
+      state.calendar = result.data;
+      state.calendarEtag = result.etag;
+      state.calendarDirty = false;
+      renderCalendar();
+    } catch (error) {
+      $("#calendar-state").textContent = error.message;
+      setMessage(error.message, "error");
+    }
+  }
+
+  function addCalendarRow(event) {
+    event.preventDefault();
+    if (!canEditCalendar() || !state.calendar) return;
+    const form = event.currentTarget;
+    const raw = payload(form);
+    const type = raw.row_type;
+    const row = { row_type: type };
+
+    if (type === "shift") {
+      if (!raw.shift_code || !raw.start_local_time || !raw.end_local_time) {
+        setMessage(t("calendarAddError"), "error");
+        return;
+      }
+      row.shift_code = raw.shift_code.trim();
+      row.weekday = Number(raw.weekday);
+      row.start_local_time = raw.start_local_time;
+      row.end_local_time = raw.end_local_time;
+      if (raw.valid_from) row.valid_from = raw.valid_from;
+      if (raw.valid_to) row.valid_to = raw.valid_to;
+    } else if (type === "exception") {
+      if (!raw.date || !raw.exception_kind) {
+        setMessage(t("calendarAddError"), "error");
+        return;
+      }
+      row.date = raw.date;
+      row.exception_kind = raw.exception_kind;
+      if (raw.start_local_time && raw.end_local_time) {
+        row.start_local_time = raw.start_local_time;
+        row.end_local_time = raw.end_local_time;
+      }
+      if (raw.start_utc_offset) row.start_utc_offset = raw.start_utc_offset.trim();
+      if (raw.end_utc_offset) row.end_utc_offset = raw.end_utc_offset.trim();
+    } else {
+      if ((!raw.date && !raw.weekday) || (raw.date && raw.weekday && $("#calendar-row-form .calendar-date-field").hidden === false && false) ||
+          !raw.start_local_time || !raw.end_local_time) {
+        setMessage(t("calendarAddError"), "error");
+        return;
+      }
+      // A planned stop is dated when a date is entered; otherwise it repeats weekly.
+      if (raw.date) row.date = raw.date;
+      else row.weekday = Number(raw.weekday);
+      row.start_local_time = raw.start_local_time;
+      row.end_local_time = raw.end_local_time;
+      if (raw.start_utc_offset) row.start_utc_offset = raw.start_utc_offset.trim();
+      if (raw.end_utc_offset) row.end_utc_offset = raw.end_utc_offset.trim();
+    }
+    if (raw.note && raw.note.trim()) row.note = raw.note.trim();
+
+    state.calendar.rows.push(row);
+    state.calendarDirty = true;
+    form.reset();
+    updateCalendarFormFields();
+    renderCalendar();
+    setMessage(t("calendarRowAdded"), "success");
+  }
+
+  async function saveCalendar() {
+    const url = calendarApiUrl();
+    if (!canEditCalendar() || !state.calendar || !state.calendarDirty || !url) return;
+    try {
+      const saved = await api(url, {
+        method: "PUT",
+        headers: { "If-Match": state.calendarEtag },
+        body: JSON.stringify({ rows: state.calendar.rows }),
+        withMeta: true
+      });
+      state.calendar = saved.data;
+      state.calendarEtag = saved.etag;
+      state.calendarDirty = false;
+      renderCalendar();
+      setMessage(t("calendarSaved"), "success");
+    } catch (error) {
+      setMessage(error.message, "error");
+      if (error.status === 412) $("#calendar-state").textContent = t("calendarStale");
+    }
+  }
+
+  async function reloadCalendar() {
+    if (state.calendarDirty) {
+      // Reload is explicit and discards only the unsaved calendar draft.
+      state.calendarDirty = false;
+    }
+    await loadCalendar();
   }
 
   function markDirty() {
