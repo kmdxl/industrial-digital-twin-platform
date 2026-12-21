@@ -85,7 +85,7 @@ def put_model_draft(
             expected_revision=expected,
             payload=payload,
             actor_user_id=context.user.id,
-            source_ip=source_ip(request),
+            source_ip=source_ip(request, request.app.state.settings),
         )
     except DraftRevisionConflict as exc:
         db.rollback()
