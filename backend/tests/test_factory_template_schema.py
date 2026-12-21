@@ -49,6 +49,15 @@ def test_fresh_install_has_demo_flag_template_marker_and_sqlite_guards(tmp_path,
         assert "is_demo" in columns
         assert columns["is_demo"]["nullable"] is False
         assert inspect(engine).has_table("factory_model_template_applications")
+        check_names = {
+            item.get("name")
+            for item in inspect(engine).get_check_constraints("factory_model_template_applications")
+        }
+        assert {
+            "ck_factory_template_application_key",
+            "ck_factory_template_application_version",
+            "ck_factory_template_application_revision",
+        } <= check_names
         with engine.connect() as connection:
             triggers = {
                 row[0]
@@ -169,3 +178,24 @@ def test_sqlite_template_application_marker_is_append_only_and_demo_flag_cannot_
                 text("UPDATE factories SET is_demo = false WHERE id = :id"),
                 {"id": factory_id},
             )
+
+    for template_key, template_version in (("", "1.0.0"), ("packaging.line.standard", "")):
+        with pytest.raises(IntegrityError):
+            with engine.begin() as connection:
+                connection.execute(
+                    text(
+                        "INSERT INTO factory_model_template_applications "
+                        "(id, organization_id, factory_id, template_key, template_version, "
+                        "applied_revision, applied_by_user_id, created_at) "
+                        "VALUES (:id, :organization_id, :factory_id, :template_key, "
+                        ":template_version, 2, :actor_id, CURRENT_TIMESTAMP)"
+                    ),
+                    {
+                        "id": str(uuid4()),
+                        "organization_id": organization_id,
+                        "factory_id": factory_id,
+                        "template_key": template_key,
+                        "template_version": template_version,
+                        "actor_id": user_id,
+                    },
+                )

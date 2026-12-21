@@ -561,3 +561,57 @@ def test_postgres_packaging_template_application_is_concurrency_safe_and_immutab
     finally:
         runtime_engine.dispose()
 
+
+def test_postgres_template_application_rejects_empty_template_identity():
+    assert RUNTIME_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        with Session(runtime_engine) as db:
+            organization = Organization(
+                name="Template Check Organization",
+                slug=f"template-check-{uuid4().hex[:10]}",
+            )
+            db.add(organization)
+            db.flush()
+            user = User(
+                organization_id=organization.id,
+                email=f"template-check-{uuid4().hex[:10]}@example.invalid",
+                full_name="Template Check Actor",
+                password_hash="test-only-not-used",
+            )
+            db.add(user)
+            db.flush()
+            factory = Factory(
+                organization_id=organization.id,
+                name="Template Check Factory",
+                timezone="Europe/Istanbul",
+            )
+            db.add(factory)
+            db.commit()
+            organization_id = organization.id
+            factory_id = factory.id
+            actor_id = user.id
+
+        for template_key, template_version in (("", "1.0.0"), ("packaging.line.standard", "")):
+            with pytest.raises(DBAPIError):
+                with runtime_engine.begin() as connection:
+                    connection.execute(
+                        text(
+                            "INSERT INTO factory_model_template_applications "
+                            "(id, organization_id, factory_id, template_key, template_version, "
+                            "applied_revision, applied_by_user_id, created_at) "
+                            "VALUES (:id, :organization_id, :factory_id, :template_key, "
+                            ":template_version, 1, :actor_id, CURRENT_TIMESTAMP)"
+                        ),
+                        {
+                            "id": str(uuid4()),
+                            "organization_id": organization_id,
+                            "factory_id": factory_id,
+                            "template_key": template_key,
+                            "template_version": template_version,
+                            "actor_id": actor_id,
+                        },
+                    )
+    finally:
+        runtime_engine.dispose()
+

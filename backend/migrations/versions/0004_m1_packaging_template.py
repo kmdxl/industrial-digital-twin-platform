@@ -6,6 +6,8 @@ Create Date: 2026-12-21
 """
 from __future__ import annotations
 
+from uuid import uuid4
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -58,6 +60,8 @@ template_applications = sa.Table(
         ondelete="RESTRICT",
         name="fk_factory_template_application_actor_org",
     ),
+    sa.CheckConstraint("length(trim(template_key)) > 0", name="ck_factory_template_application_key"),
+    sa.CheckConstraint("length(trim(template_version)) > 0", name="ck_factory_template_application_version"),
     sa.CheckConstraint("applied_revision >= 1", name="ck_factory_template_application_revision"),
 )
 
@@ -79,6 +83,38 @@ def _verify_demo_column(bind: sa.engine.Connection) -> None:
         )
 
 
+def _expected_postgresql_checks(bind: sa.engine.Connection) -> dict[str, str]:
+    probe_name = f"_idtp_template_check_probe_{uuid4().hex[:12]}"
+    probe = sa.Table(
+        probe_name,
+        sa.MetaData(),
+        sa.Column("template_key", sa.String(100), nullable=False),
+        sa.Column("template_version", sa.String(40), nullable=False),
+        sa.Column("applied_revision", sa.Integer(), nullable=False),
+        sa.CheckConstraint(
+            "length(trim(template_key)) > 0",
+            name="ck_factory_template_application_key",
+        ),
+        sa.CheckConstraint(
+            "length(trim(template_version)) > 0",
+            name="ck_factory_template_application_version",
+        ),
+        sa.CheckConstraint(
+            "applied_revision >= 1",
+            name="ck_factory_template_application_revision",
+        ),
+    )
+    probe.create(bind)
+    try:
+        return {
+            item["name"]: _normalize(item.get("sqltext"))
+            for item in sa.inspect(bind).get_check_constraints(probe_name)
+            if item.get("name")
+        }
+    finally:
+        probe.drop(bind)
+
+
 def _verify_existing_table(bind: sa.engine.Connection) -> None:
     inspector = sa.inspect(bind)
     issues: list[str] = []
@@ -93,6 +129,9 @@ def _verify_existing_table(bind: sa.engine.Connection) -> None:
         "created_at": (sa.DateTime(timezone=True), False),
     }
     actual_columns = {item["name"]: item for item in inspector.get_columns(template_applications.name)}
+    unexpected_columns = sorted(set(actual_columns) - set(expected_columns))
+    if unexpected_columns:
+        issues.append(f"unexpected columns {unexpected_columns}")
     for name, (expected_type, nullable) in expected_columns.items():
         actual = actual_columns.get(name)
         if actual is None:
@@ -116,6 +155,11 @@ def _verify_existing_table(bind: sa.engine.Connection) -> None:
     }
     if actual_uniques.get("uq_factory_template_application_version") != expected_unique:
         issues.append("template application uniqueness differs")
+    unexpected_uniques = sorted(
+        set(actual_uniques) - {"uq_factory_template_application_version"}
+    )
+    if unexpected_uniques:
+        issues.append(f"unexpected unique constraints {unexpected_uniques}")
 
     expected_fks = {
         "fk_factory_template_application_factory_org": (
@@ -143,16 +187,34 @@ def _verify_existing_table(bind: sa.engine.Connection) -> None:
     for name, expected in expected_fks.items():
         if actual_fks.get(name) != expected:
             issues.append(f"foreign key {name} differs")
+    unexpected_fks = sorted(set(actual_fks) - set(expected_fks))
+    if unexpected_fks:
+        issues.append(f"unexpected foreign keys {unexpected_fks}")
 
-    checks = {
+    expected_checks = {
+        "ck_factory_template_application_key": "length(trim(template_key))>0",
+        "ck_factory_template_application_version": "length(trim(template_version))>0",
+        "ck_factory_template_application_revision": "applied_revision>=1",
+    }
+    actual_checks = {
         item.get("name"): _normalize(item.get("sqltext"))
         for item in inspector.get_check_constraints(template_applications.name)
     }
-    if checks.get("ck_factory_template_application_revision") not in {
-        "applied_revision>=1",
-        "applied_revision>0",
-    }:
-        issues.append("applied revision check differs")
+    postgres_checks = (
+        _expected_postgresql_checks(bind) if bind.dialect.name == "postgresql" else {}
+    )
+    for name, expected in expected_checks.items():
+        actual = actual_checks.get(name)
+        if actual is None:
+            issues.append(f"missing check constraint {name}")
+        elif bind.dialect.name == "postgresql":
+            if actual != postgres_checks.get(name):
+                issues.append(f"check constraint {name} differs")
+        elif actual != expected:
+            issues.append(f"check constraint {name} differs")
+    unexpected_checks = sorted(set(actual_checks) - set(expected_checks))
+    if unexpected_checks:
+        issues.append(f"unexpected check constraints {unexpected_checks}")
 
     if issues:
         raise RuntimeError(
