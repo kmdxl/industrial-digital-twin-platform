@@ -499,7 +499,9 @@ class ProductionLineCalendar(Base):
     factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
     line_asset_id: Mapped[str] = mapped_column(String(36), nullable=False)
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
 
 
 class ProductionLineCalendarRow(Base):
