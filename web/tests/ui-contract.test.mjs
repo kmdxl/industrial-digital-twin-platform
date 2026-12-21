@@ -92,6 +92,8 @@ test("the production calendar UI exposes weekly shifts, exceptions, planned stop
   assert.match(html, /id="calendar-evaluation"/);
   assert.match(html, /name="start_utc_offset"/);
   assert.match(html, /name="end_utc_offset"/);
+  assert.match(html, /class="two-col calendar-validity-field"/);
+  assert.match(html, /name="reason"/);
   assert.match(html, /value="planned_stop"/);
   assert.match(app, /CALENDAR_REVISION_CONFLICT/);
   assert.match(app, /CALENDAR_DST_UNRESOLVED/);

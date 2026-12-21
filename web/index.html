@@ -236,7 +236,7 @@
             <label class="calendar-time-field"><span data-i18n="calendarStart">البداية المحلية</span><input name="start_local_time" type="time"></label>
             <label class="calendar-time-field"><span data-i18n="calendarEnd">النهاية المحلية</span><input name="end_local_time" type="time"></label>
           </div>
-          <div class="two-col calendar-shift-only">
+          <div class="two-col calendar-validity-field">
             <label><span data-i18n="calendarValidFrom">ساري من (اختياري)</span><input name="valid_from" type="date"></label>
             <label><span data-i18n="calendarValidTo">ساري حتى (اختياري)</span><input name="valid_to" type="date"></label>
           </div>
@@ -245,6 +245,7 @@
             <label><span data-i18n="calendarEndOffset">إزاحة النهاية (اختياري)</span><input name="end_utc_offset" placeholder="+02:00" pattern="[+-]([01][0-9]|2[0-3]):[0-5][0-9]"></label>
           </div>
           <label><span data-i18n="calendarNote">ملاحظة (اختياري)</span><input name="note" maxlength="500"></label>
+          <label><span data-i18n="calendarReason">السبب (اختياري)</span><input name="reason" maxlength="500"></label>
           <div class="calendar-form-actions">
             <button class="secondary" type="submit" data-i18n="calendarAddRow">إضافة الصف</button>
             <button id="calendar-save-button" class="primary" type="button" data-i18n="calendarSave" disabled>حفظ التقويم</button>

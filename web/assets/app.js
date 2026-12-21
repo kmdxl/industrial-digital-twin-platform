@@ -223,6 +223,7 @@ import {
       calendarStartOffset: "إزاحة البداية",
       calendarEndOffset: "إزاحة النهاية",
       calendarNote: "ملاحظة",
+      calendarReason: "السبب",
       calendarAddRow: "إضافة الصف",
       calendarSave: "حفظ التقويم",
       calendarReload: "إعادة تحميل",
@@ -442,6 +443,7 @@ import {
       calendarStartOffset: "Start UTC offset",
       calendarEndOffset: "End UTC offset",
       calendarNote: "Note",
+      calendarReason: "Reason",
       calendarAddRow: "Add row",
       calendarSave: "Save calendar",
       calendarReload: "Reload",
@@ -1274,7 +1276,11 @@ import {
     if (row.start_utc_offset || row.end_utc_offset) {
       parts.push([row.start_utc_offset, row.end_utc_offset].filter(Boolean).join(" / "));
     }
+    if (row.valid_from || row.valid_to) {
+      parts.push([row.valid_from || "…", row.valid_to || "…"].join(" → "));
+    }
     if (row.note) parts.push(row.note);
+    if (row.reason) parts.push(row.reason);
     return parts.filter(Boolean).join(" · ");
   }
 
@@ -1352,6 +1358,9 @@ import {
       !form.elements.end_local_time.value;
     form.querySelectorAll(".calendar-shift-only").forEach(function (item) {
       show(item, isShift);
+    });
+    form.querySelectorAll(".calendar-validity-field").forEach(function (item) {
+      show(item, isShift || isStop);
     });
     form.querySelectorAll(".calendar-exception-only").forEach(function (item) {
       show(item, isException);
@@ -1459,10 +1468,13 @@ import {
       else row.weekday = Number(raw.weekday);
       row.start_local_time = raw.start_local_time;
       row.end_local_time = raw.end_local_time;
+      if (raw.valid_from) row.valid_from = raw.valid_from;
+      if (raw.valid_to) row.valid_to = raw.valid_to;
       if (raw.start_utc_offset) row.start_utc_offset = raw.start_utc_offset.trim();
       if (raw.end_utc_offset) row.end_utc_offset = raw.end_utc_offset.trim();
     }
     if (raw.note && raw.note.trim()) row.note = raw.note.trim();
+    if (raw.reason && raw.reason.trim()) row.reason = raw.reason.trim();
 
     state.calendar.rows.push(row);
     state.calendarDirty = true;
@@ -2096,7 +2108,7 @@ import {
     calendarRowForm.elements.row_type.addEventListener("change", function () {
       [
         "weekday", "date", "shift_code", "start_local_time", "end_local_time",
-        "valid_from", "valid_to", "start_utc_offset", "end_utc_offset", "note"
+        "valid_from", "valid_to", "start_utc_offset", "end_utc_offset", "note", "reason"
       ].forEach(function (name) {
         calendarRowForm.elements[name].value = "";
       });
