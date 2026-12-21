@@ -1,7 +1,7 @@
 """M1-D production-line calendar semantics and authenticated API tests."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from uuid import uuid4
 
 import pytest
@@ -331,7 +331,7 @@ def _factory_with_calendar_line(system, role: str = "Factory Manager") -> tuple[
     assigned = system.client.post(
         f"/api/v1/admin/users/{system.admin_id}/factory-memberships",
         headers=csrf_headers(admin_csrf),
-        json={"factory_id": factory_id, "role": role},
+        json={"factory_id": factory_id, "role": "Factory Manager"},
     )
     assert assigned.status_code == 201, assigned.text
     system.client.cookies.clear()
@@ -341,6 +341,15 @@ def _factory_with_calendar_line(system, role: str = "Factory Manager") -> tuple[
         headers=csrf_headers(csrf),
     )
     assert applied.status_code == 200, applied.text
+    if role != "Factory Manager":
+        changed = system.client.post(
+            f"/api/v1/admin/users/{system.admin_id}/factory-memberships",
+            headers=csrf_headers(csrf),
+            json={"factory_id": factory_id, "role": role},
+        )
+        assert changed.status_code == 201, changed.text
+        system.client.cookies.clear()
+        csrf = sign_in(system)
     with system.session_factory() as db:
         line = db.scalar(
             select(Asset).where(
