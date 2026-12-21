@@ -34,11 +34,12 @@ def _as_date(value: date | str | None) -> date | None:
     if value is None or (isinstance(value, date) and not isinstance(value, datetime)):
         return value
     try:
-        return date.fromisoformat(
-            str(value)
-        )
+        return date.fromisoformat(str(value))
     except (TypeError, ValueError) as exc:
-        raise CalendarDefinitionError("INVALID_CALENDAR_DATE", "Calendar dates must use ISO YYYY-MM-DD format.") from exc
+        raise CalendarDefinitionError(
+            "INVALID_CALENDAR_DATE",
+            "Calendar dates must use ISO YYYY-MM-DD format.",
+        ) from exc
 
 
 def _as_time(value: time | str | None) -> time | None:
