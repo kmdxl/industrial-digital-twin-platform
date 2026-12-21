@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
 from sqlalchemy import select
 
 from app.models import Asset, AuditEvent, FactoryModelDraft, Membership, User
 from app.security import hash_password
-from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
 
 
 def _factory_with_role(system, role: str = "Factory Manager") -> tuple[str, str]:
