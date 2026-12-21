@@ -11,9 +11,9 @@ from alembic.config import Config
 from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import BigInteger, Integer, JSON, create_engine, inspect, select, text
+from sqlalchemy import BigInteger, Float, Integer, JSON, create_engine, inspect, select, text
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import DOUBLE_PRECISION, JSONB, REAL
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -424,6 +424,8 @@ def test_migration_type_matcher_rejects_same_affinity_but_different_physical_typ
 
     assert module._type_matches(JSONB(), JSONB(), postgres_dialect)
     assert not module._type_matches(JSONB(), JSON(), postgres_dialect)
+    assert module._type_matches(Float(), DOUBLE_PRECISION(), postgres_dialect)
+    assert not module._type_matches(Float(), REAL(), postgres_dialect)
     assert module._type_matches(Integer(), Integer(), sqlite_dialect)
     assert not module._type_matches(Integer(), BigInteger(), sqlite_dialect)
 

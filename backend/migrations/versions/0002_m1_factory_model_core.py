@@ -253,10 +253,16 @@ def _type_matches(
     actual: sa.types.TypeEngine,
     dialect: sa.engine.Dialect,
 ) -> bool:
-    """Compare physical SQL type declarations using the active dialect's compiler."""
+    """Compare physical SQL types, allowing only documented dialect-equivalent aliases."""
     expected_sql = " ".join(str(expected.compile(dialect=dialect)).upper().split())
     actual_sql = " ".join(str(actual.compile(dialect=dialect)).upper().split())
-    return expected_sql == actual_sql
+    if expected_sql == actual_sql:
+        return True
+
+    # PostgreSQL defines FLOAT without a precision as DOUBLE PRECISION. Its inspector
+    # deparses the physical type as DOUBLE PRECISION, while SQLAlchemy's Float() compiler
+    # emits FLOAT. Do not generalize this alias to REAL or other numeric affinities.
+    return dialect.name == "postgresql" and expected_sql == "FLOAT" and actual_sql == "DOUBLE PRECISION"
 
 
 def _verify_existing_table(bind: sa.engine.Connection, table: sa.Table) -> None:
