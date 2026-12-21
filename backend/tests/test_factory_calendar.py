@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import uuid4
 
+from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
 import pytest
 from sqlalchemy import select
 
@@ -13,7 +14,6 @@ from app.domain.factory_calendar import (
     validate_calendar_rows,
 )
 from app.models import Asset
-from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
 
 
 def _dt(value: str) -> datetime:
