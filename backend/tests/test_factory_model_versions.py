@@ -42,10 +42,11 @@ def _graph() -> dict:
     buffer = str(uuid4())
     return {
         "assets": [
-            {"id": department, "kind": "department", "code": "DEP-01", "name": "Department"},
+            {"id": department, "kind": "department", "status": "active", "code": "DEP-01", "name": "Department"},
             {
                 "id": line,
                 "kind": "production_line",
+                "status": "active",
                 "code": "LINE-01",
                 "name": "Line",
                 "parent_id": department,
@@ -53,6 +54,7 @@ def _graph() -> dict:
             {
                 "id": station_a,
                 "kind": "station",
+                "status": "active",
                 "code": "ST-01",
                 "name": "Station 1",
                 "parent_id": line,
@@ -62,6 +64,7 @@ def _graph() -> dict:
             {
                 "id": station_b,
                 "kind": "station",
+                "status": "active",
                 "code": "ST-02",
                 "name": "Station 2",
                 "parent_id": line,
@@ -69,6 +72,7 @@ def _graph() -> dict:
             {
                 "id": machine_a,
                 "kind": "machine",
+                "status": "active",
                 "code": "M-01",
                 "name": "Machine 1",
                 "parent_id": station_a,
@@ -77,6 +81,7 @@ def _graph() -> dict:
             {
                 "id": machine_b,
                 "kind": "machine",
+                "status": "active",
                 "code": "M-02",
                 "name": "Machine 2",
                 "parent_id": station_b,
@@ -85,6 +90,7 @@ def _graph() -> dict:
             {
                 "id": buffer,
                 "kind": "buffer",
+                "status": "active",
                 "code": "BUF-01",
                 "name": "Buffer",
                 "parent_id": line,

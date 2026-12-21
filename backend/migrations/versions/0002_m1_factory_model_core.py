@@ -147,6 +147,11 @@ flow_links = sa.Table(
 )
 
 _M1_TABLES = (asset_types, assets, flow_links)
+# Later additive M1 revisions may already be present when Base.metadata.create_all()
+# pre-creates tables before Alembic runs. Keep the 0002 verifier strict while allowing
+# only those explicitly versioned forward-compatible additions.
+_FORWARD_COMPATIBLE_COLUMNS = {"assets": {"is_line_entry"}}
+_FORWARD_COMPATIBLE_CHECKS = {"assets": {"ck_assets_line_entry_kind_active"}}
 _CLOSED_ATTRIBUTE_SCHEMA = {"type": "object", "properties": {}, "additionalProperties": False}
 _ASSET_TYPE_SEEDS = (
     ("831450d2-a648-5366-a578-2935321d8b78", "department"),
@@ -271,7 +276,8 @@ def _verify_existing_table(bind: sa.engine.Connection, table: sa.Table) -> None:
     issues: list[str] = []
     actual_columns = {column["name"]: column for column in inspector.get_columns(table.name)}
     expected_column_names = {column.name for column in table.columns}
-    unexpected_columns = sorted(set(actual_columns) - expected_column_names)
+    allowed_columns = _FORWARD_COMPATIBLE_COLUMNS.get(table.name, set())
+    unexpected_columns = sorted(set(actual_columns) - expected_column_names - allowed_columns)
     if unexpected_columns:
         issues.append(f"unexpected columns {unexpected_columns}")
 
@@ -362,7 +368,8 @@ def _verify_existing_table(bind: sa.engine.Connection, table: sa.Table) -> None:
             and _normalize_sql(actual) != postgres_expected_checks.get(name)
         ):
             issues.append(f"check constraint {name} has a different definition")
-    unexpected_checks = sorted(set(actual_checks) - set(expected_checks))
+    allowed_checks = _FORWARD_COMPATIBLE_CHECKS.get(table.name, set())
+    unexpected_checks = sorted(set(actual_checks) - set(expected_checks) - allowed_checks)
     if unexpected_checks:
         issues.append(f"unexpected check constraints {unexpected_checks}")
 
