@@ -1,0 +1,344 @@
+"""M1-A1 factory-model schema constraints and migration compatibility tests."""
+from __future__ import annotations
+
+from collections.abc import Iterator
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from alembic.operations import Operations
+from alembic.runtime.migration import MigrationContext
+from sqlalchemy import create_engine, inspect, select, text
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.database import Base, build_engine
+from app.models import ASSET_KINDS, Asset, AssetType, Factory, FlowLink, Organization
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+OLD_REVISION = "0001_m0a_identity"
+HEAD_REVISION = "0002_m1_factory_model_core"
+M1_TABLES = {"asset_types", "assets", "flow_links"}
+M0A_TABLES = [table for table in Base.metadata.sorted_tables if table.name not in M1_TABLES]
+
+
+def _url(path: Path) -> str:
+    return f"sqlite:///{path.as_posix()}"
+
+
+def _config(monkeypatch: pytest.MonkeyPatch, url: str) -> Config:
+    monkeypatch.setenv("IDTP_MIGRATION_DATABASE_URL", url)
+    monkeypatch.delenv("IDTP_DATABASE_URL", raising=False)
+    config = Config()
+    config.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    return config
+
+
+def _stamp_old_schema(config: Config, url: str) -> None:
+    engine = create_engine(url)
+    try:
+        Base.metadata.create_all(engine, tables=M0A_TABLES)
+    finally:
+        engine.dispose()
+    command.stamp(config, OLD_REVISION)
+
+
+def _table_names(url: str) -> set[str]:
+    engine = create_engine(url)
+    try:
+        return set(inspect(engine).get_table_names())
+    finally:
+        engine.dispose()
+
+
+def _scalar(url: str, sql: str):
+    engine = create_engine(url)
+    try:
+        with engine.connect() as connection:
+            return connection.scalar(text(sql))
+    finally:
+        engine.dispose()
+
+
+def _run_revision_again(url: str, config: Config) -> None:
+    module = ScriptDirectory.from_config(config).get_revision(HEAD_REVISION).module
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            with Operations.context(MigrationContext.configure(connection)):
+                module.upgrade()
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture(params=["fresh_install", "upgrade_from_old_0001"])
+def migrated(
+    request: pytest.FixtureRequest,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[tuple[Engine, str]]:
+    url = _url(tmp_path / "idtp.db")
+    config = _config(monkeypatch, url)
+    if request.param == "fresh_install":
+        command.upgrade(config, OLD_REVISION)
+    else:
+        _stamp_old_schema(config, url)
+    command.upgrade(config, "head")
+    engine = build_engine(url)
+    try:
+        yield engine, url
+    finally:
+        engine.dispose()
+
+
+def _new_plant(db: Session, suffix: str) -> tuple[str, str, dict[str, str]]:
+    organization = Organization(
+        name=f"Organization {suffix}",
+        slug=f"org-{uuid4().hex[:12]}",
+    )
+    db.add(organization)
+    db.flush()
+    factory = Factory(
+        organization_id=organization.id,
+        name=f"Factory {suffix}",
+        timezone="Europe/Istanbul",
+    )
+    db.add(factory)
+    db.flush()
+    types = dict(db.execute(select(AssetType.kind, AssetType.id)).all())
+    return organization.id, factory.id, types
+
+
+def _asset(
+    db: Session,
+    scope: tuple[str, str, dict[str, str]],
+    kind: str,
+    code: str,
+    parent_id: str | None = None,
+    **fields,
+) -> Asset:
+    organization_id, factory_id, types = scope
+    item = Asset(
+        organization_id=organization_id,
+        factory_id=factory_id,
+        parent_id=parent_id,
+        asset_type_id=types[kind],
+        kind=kind,
+        code=code,
+        name=code,
+        **fields,
+    )
+    db.add(item)
+    db.flush()
+    return item
+
+
+def _rejected(db: Session, callback) -> None:
+    with pytest.raises(IntegrityError):
+        with db.begin_nested():
+            callback()
+
+
+def test_catalogue_contains_the_five_required_asset_kinds(migrated):
+    engine, _url = migrated
+    with Session(engine) as db:
+        assert set(db.scalars(select(AssetType.kind))) == set(ASSET_KINDS)
+
+
+def test_machine_sequence_is_required_integral_and_unique_per_active_station(migrated):
+    engine, _url = migrated
+    with Session(engine) as db:
+        scope = _new_plant(db, "sequence")
+        department = _asset(db, scope, "department", "DEP")
+        line = _asset(db, scope, "production_line", "LINE", department.id)
+        station_a = _asset(db, scope, "station", "ST-A", line.id)
+        station_b = _asset(db, scope, "station", "ST-B", line.id)
+        first = _asset(db, scope, "machine", "M-1", station_a.id, sequence=1)
+        _asset(db, scope, "machine", "M-2", station_b.id, sequence=1)
+        _asset(db, scope, "machine", "M-OLD", station_a.id, sequence=1, status="archived")
+
+        _rejected(db, lambda: _asset(db, scope, "machine", "M-DUP", station_a.id, sequence=1))
+        for index, invalid in enumerate((None, 0, -1, 1.5, 2.7)):
+            _rejected(
+                db,
+                lambda index=index, invalid=invalid: _asset(
+                    db, scope, "machine", f"M-BAD-{index}", station_a.id, sequence=invalid
+                ),
+            )
+
+        archived = _asset(
+            db, scope, "machine", "M-REACTIVATE", station_a.id, sequence=1, status="archived"
+        )
+        _rejected(db, lambda: db.execute(
+            text("UPDATE assets SET status = 'active' WHERE id = :id"), {"id": archived.id}
+        ))
+        assert first.sequence == 1
+
+
+def test_code_is_factory_scoped_and_includes_archived_rows(migrated):
+    engine, _url = migrated
+    with Session(engine) as db:
+        scope_a = _new_plant(db, "code-a")
+        scope_b = _new_plant(db, "code-b")
+        _asset(db, scope_a, "department", "DEP", status="archived")
+        assert _asset(db, scope_b, "department", "DEP").code == "DEP"
+        _rejected(db, lambda: _asset(db, scope_a, "department", "DEP"))
+
+
+def test_buffer_capacity_is_positive_and_integral_when_present(migrated):
+    engine, _url = migrated
+    with Session(engine) as db:
+        scope = _new_plant(db, "capacity")
+        department = _asset(db, scope, "department", "DEP")
+        line = _asset(db, scope, "production_line", "LINE", department.id)
+        assert _asset(db, scope, "buffer", "BUF-NULL", line.id).buffer_capacity is None
+        assert _asset(db, scope, "buffer", "BUF-OK", line.id, buffer_capacity=2).buffer_capacity == 2
+        for index, invalid in enumerate((0, -1, 1.5, 2.7)):
+            _rejected(
+                db,
+                lambda index=index, invalid=invalid: _asset(
+                    db, scope, "buffer", f"BUF-BAD-{index}", line.id, buffer_capacity=invalid
+                ),
+            )
+
+
+def test_composite_foreign_keys_block_cross_factory_parent_and_flow_links(migrated):
+    engine, _url = migrated
+    with Session(engine) as db:
+        scope_a = _new_plant(db, "scope-a")
+        scope_b = _new_plant(db, "scope-b")
+        dept_a = _asset(db, scope_a, "department", "DEP")
+        line_a = _asset(db, scope_a, "production_line", "LINE", dept_a.id)
+        station_a = _asset(db, scope_a, "station", "ST-A", line_a.id)
+        dept_b = _asset(db, scope_b, "department", "DEP")
+        line_b = _asset(db, scope_b, "production_line", "LINE", dept_b.id)
+        station_b = _asset(db, scope_b, "station", "ST-B", line_b.id)
+
+        _rejected(db, lambda: _asset(db, scope_b, "station", "ST-CROSS", dept_a.id))
+
+        def cross_link():
+            db.add(FlowLink(
+                organization_id=scope_b[0],
+                factory_id=scope_b[1],
+                source_asset_id=station_a.id,
+                target_asset_id=station_b.id,
+            ))
+            db.flush()
+
+        _rejected(db, cross_link)
+
+
+def test_draft_flow_graph_accepts_cycles_and_self_loops(migrated):
+    engine, _url = migrated
+    with Session(engine) as db:
+        scope = _new_plant(db, "graph")
+        department = _asset(db, scope, "department", "DEP")
+        line = _asset(db, scope, "production_line", "LINE", department.id)
+        first = _asset(db, scope, "station", "ST-1", line.id)
+        second = _asset(db, scope, "station", "ST-2", line.id)
+        third = _asset(db, scope, "station", "ST-3", line.id)
+        db.add_all([
+            FlowLink(
+                organization_id=scope[0], factory_id=scope[1],
+                source_asset_id=first.id, target_asset_id=second.id,
+            ),
+            FlowLink(
+                organization_id=scope[0], factory_id=scope[1],
+                source_asset_id=second.id, target_asset_id=third.id,
+            ),
+            FlowLink(
+                organization_id=scope[0], factory_id=scope[1],
+                source_asset_id=third.id, target_asset_id=first.id,
+            ),
+            FlowLink(
+                organization_id=scope[0], factory_id=scope[1],
+                source_asset_id=first.id, target_asset_id=first.id,
+            ),
+        ])
+        db.flush()
+
+
+def test_migration_is_repeatable_and_preserves_m0a_tables(migrated, monkeypatch):
+    engine, url = migrated
+    engine.dispose()
+    assert M1_TABLES <= _table_names(url)
+    assert "organizations" in _table_names(url)
+    _run_revision_again(url, _config(monkeypatch, url))
+    assert M1_TABLES <= _table_names(url)
+    assert _scalar(url, "SELECT count(*) FROM asset_types") == len(ASSET_KINDS)
+
+
+def test_missing_index_is_recreated_for_a_preexisting_table(tmp_path, monkeypatch):
+    url = _url(tmp_path / "missing-index.db")
+    config = _config(monkeypatch, url)
+    command.upgrade(config, OLD_REVISION)
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql("DROP INDEX uq_assets_active_machine_sequence")
+        command.upgrade(config, "head")
+        names = {item["name"] for item in inspect(engine).get_indexes("assets")}
+        assert "uq_assets_active_machine_sequence" in names
+    finally:
+        engine.dispose()
+
+
+def test_same_named_index_with_wrong_definition_aborts_migration(tmp_path, monkeypatch):
+    url = _url(tmp_path / "wrong-index.db")
+    config = _config(monkeypatch, url)
+    command.upgrade(config, OLD_REVISION)
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql("DROP INDEX uq_assets_active_machine_sequence")
+            connection.exec_driver_sql(
+                "CREATE UNIQUE INDEX uq_assets_active_machine_sequence ON assets (code)"
+            )
+        with pytest.raises(RuntimeError, match="index uq_assets_active_machine_sequence has a different definition"):
+            command.upgrade(config, "head")
+    finally:
+        engine.dispose()
+
+
+def test_same_named_unique_constraint_with_wrong_columns_aborts_migration(tmp_path, monkeypatch):
+    url = _url(tmp_path / "wrong-unique.db")
+    config = _config(monkeypatch, url)
+    _stamp_old_schema(config, url)
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "CREATE TABLE asset_types ("
+                "id VARCHAR(36) PRIMARY KEY, kind VARCHAR(32) NOT NULL, "
+                "attribute_schema JSON NOT NULL, created_at DATETIME NOT NULL, "
+                "CONSTRAINT uq_asset_types_kind UNIQUE (id), "
+                "CONSTRAINT uq_asset_types_id_kind UNIQUE (id, kind))"
+            )
+        with pytest.raises(RuntimeError, match="unique constraint uq_asset_types_kind"):
+            command.upgrade(config, "head")
+    finally:
+        engine.dispose()
+
+
+def test_wrong_column_type_under_existing_table_name_aborts_migration(tmp_path, monkeypatch):
+    url = _url(tmp_path / "wrong-type.db")
+    config = _config(monkeypatch, url)
+    _stamp_old_schema(config, url)
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "CREATE TABLE asset_types ("
+                "id VARCHAR(36) PRIMARY KEY, kind INTEGER NOT NULL, "
+                "attribute_schema JSON NOT NULL, created_at DATETIME NOT NULL, "
+                "CONSTRAINT uq_asset_types_kind UNIQUE (kind), "
+                "CONSTRAINT uq_asset_types_id_kind UNIQUE (id, kind))"
+            )
+        with pytest.raises(RuntimeError, match="column kind has incompatible type"):
+            command.upgrade(config, "head")
+    finally:
+        engine.dispose()
