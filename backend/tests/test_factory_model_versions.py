@@ -9,8 +9,13 @@ from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 
+from app.api.factory_model_schemas import AssetDraftInput
 from app.models import AuditEvent, FactoryModelVersion
-from app.services.factory_model_publication import canonical_snapshot_bytes, snapshot_sha256
+from app.services.factory_model_publication import (
+    canonical_snapshot_bytes,
+    evaluate_capability_profile,
+    snapshot_sha256,
+)
 
 
 def _factory_with_role(system, role: str = "Factory Manager") -> tuple[str, str]:
@@ -51,6 +56,7 @@ def _graph() -> dict:
                 "code": "ST-01",
                 "name": "Station 1",
                 "parent_id": line,
+                "is_line_entry": True,
                 "parallel_policy": "shared_queue",
             },
             {
@@ -110,6 +116,178 @@ def _publish(system, factory_id: str, csrf: str, revision: int):
 
 
 
+
+def test_entry_flag_schema_accepts_only_active_stations_and_buffers():
+    line_id = uuid4()
+    station = AssetDraftInput(
+        id=uuid4(),
+        kind="station",
+        code="ST-ENTRY",
+        name="Entry station",
+        parent_id=line_id,
+        is_line_entry=True,
+    )
+    buffer = AssetDraftInput(
+        id=uuid4(),
+        kind="buffer",
+        code="BUF-ENTRY",
+        name="Entry buffer",
+        parent_id=line_id,
+        is_line_entry=True,
+    )
+    assert station.is_line_entry is True
+    assert buffer.is_line_entry is True
+
+    with pytest.raises(ValueError):
+        AssetDraftInput(
+            id=uuid4(),
+            kind="machine",
+            code="M-ENTRY",
+            name="Invalid machine entry",
+            parent_id=station.id,
+            sequence=1,
+            is_line_entry=True,
+        )
+    with pytest.raises(ValueError):
+        AssetDraftInput(
+            id=uuid4(),
+            kind="station",
+            code="ST-ARCHIVED",
+            name="Archived entry",
+            parent_id=line_id,
+            status="archived",
+            is_line_entry=True,
+        )
+
+
+def test_capability_profile_requires_an_entry_for_each_active_line():
+    graph = _graph()
+    next(item for item in graph["assets"] if item["kind"] == "station")["is_line_entry"] = False
+    report = evaluate_capability_profile(graph["assets"], graph["flow_links"])
+    codes = {item["code"] for item in report["warnings"]}
+    assert "PRODUCTION_LINE_ENTRY_REQUIRED" in codes
+    assert "FLOW_UNREACHABLE_NODES" not in codes
+
+
+def test_capability_profile_reports_unreachable_station_and_buffer_nodes():
+    graph = _graph()
+    report = evaluate_capability_profile(graph["assets"], graph["flow_links"])
+    unreachable = next(item for item in report["warnings"] if item["code"] == "FLOW_UNREACHABLE_NODES")
+    assert unreachable["asset_ids"] == [
+        next(item["id"] for item in graph["assets"] if item["kind"] == "buffer")
+    ]
+
+
+def test_capability_profile_supports_multiple_entry_nodes():
+    graph = _graph()
+    station_a, station_b = [item for item in graph["assets"] if item["kind"] == "station"]
+    station_b["is_line_entry"] = True
+    buffer = next(item for item in graph["assets"] if item["kind"] == "buffer")
+    graph["flow_links"] = [
+        {"source_asset_id": station_a["id"], "target_asset_id": buffer["id"], "kind": "material_flow"},
+        {"source_asset_id": buffer["id"], "target_asset_id": station_b["id"], "kind": "material_flow"},
+    ]
+    report = evaluate_capability_profile(graph["assets"], graph["flow_links"])
+    codes = {item["code"] for item in report["warnings"]}
+    assert "PRODUCTION_LINE_ENTRY_REQUIRED" not in codes
+    assert "FLOW_UNREACHABLE_NODES" not in codes
+    assert report["within_supported_topology"] is True
+
+
+def test_capability_profile_warns_about_unsupported_and_cross_line_links():
+    graph = _graph()
+    department_id = str(uuid4())
+    second_line_id = str(uuid4())
+    second_station_id = str(uuid4())
+    graph["assets"].extend(
+        [
+            {
+                "id": department_id,
+                "kind": "department",
+                "code": "DEP-02",
+                "name": "Department 2",
+                "parent_id": None,
+                "status": "active",
+                "is_line_entry": False,
+                "parallel_policy": None,
+            },
+            {
+                "id": second_line_id,
+                "kind": "production_line",
+                "code": "LINE-02",
+                "name": "Line 2",
+                "parent_id": department_id,
+                "status": "active",
+                "is_line_entry": False,
+                "parallel_policy": None,
+            },
+            {
+                "id": second_station_id,
+                "kind": "station",
+                "code": "ST-03",
+                "name": "Station 3",
+                "parent_id": second_line_id,
+                "status": "active",
+                "is_line_entry": True,
+                "parallel_policy": None,
+            },
+        ]
+    )
+    station_a = next(item for item in graph["assets"] if item["code"] == "ST-01")
+    machine = next(item for item in graph["assets"] if item["kind"] == "machine")
+    graph["flow_links"].extend(
+        [
+            {"source_asset_id": station_a["id"], "target_asset_id": second_station_id, "kind": "material_flow"},
+            {"source_asset_id": station_a["id"], "target_asset_id": machine["id"], "kind": "material_flow"},
+        ]
+    )
+    report = evaluate_capability_profile(graph["assets"], graph["flow_links"])
+    codes = {item["code"] for item in report["warnings"]}
+    assert "FLOW_LINK_CROSSES_PRODUCTION_LINES" in codes
+    assert "FLOW_LINK_ENDPOINT_UNSUPPORTED" in codes
+
+
+def test_capability_profile_handles_the_maximum_model_node_budget_iteratively():
+    line_id = "line-1"
+    node_count = 4999
+    assets = [
+        {
+            "id": line_id,
+            "kind": "production_line",
+            "code": "LINE-01",
+            "name": "Line 1",
+            "parent_id": None,
+            "status": "active",
+            "is_line_entry": False,
+            "parallel_policy": None,
+        }
+    ]
+    for index in range(node_count):
+        kind = "station" if index % 2 == 0 else "buffer"
+        assets.append(
+            {
+                "id": f"node-{index:04d}",
+                "kind": kind,
+                "code": f"NODE-{index:04d}",
+                "name": f"Node {index}",
+                "parent_id": line_id,
+                "status": "active",
+                "is_line_entry": index == 0,
+                "parallel_policy": None,
+            }
+        )
+    links = [
+        {
+            "source_asset_id": f"node-{index:04d}",
+            "target_asset_id": f"node-{index + 1:04d}",
+            "kind": "material_flow",
+        }
+        for index in range(node_count - 1)
+    ]
+    report = evaluate_capability_profile(assets, links)
+    assert report["within_supported_topology"] is True
+    assert report["warnings"] == []
+
 def test_canonical_snapshot_bytes_have_a_known_digest_and_reject_floats():
     snapshot = {"b": "x", "a": 1}
     assert canonical_snapshot_bytes(snapshot) == b'{"a":1,"b":"x"}'
@@ -120,7 +298,7 @@ def test_canonical_snapshot_bytes_have_a_known_digest_and_reject_floats():
 
 def test_canonical_snapshot_bytes_ignore_object_key_order():
     first = {
-        "schema_version": 1,
+        "schema_version": 2,
         "factory_id": "factory-1",
         "assets": [{"id": "asset-1", "code": "A-1", "kind": "station"}],
         "flow_links": [],
@@ -129,7 +307,7 @@ def test_canonical_snapshot_bytes_ignore_object_key_order():
         "flow_links": [],
         "assets": [{"kind": "station", "code": "A-1", "id": "asset-1"}],
         "factory_id": "factory-1",
-        "schema_version": 1,
+        "schema_version": 2,
     }
     assert canonical_snapshot_bytes(first) == canonical_snapshot_bytes(reordered)
 
@@ -143,13 +321,18 @@ def test_factory_manager_can_publish_and_read_an_immutable_version(system):
     body = published.json()
     assert body["version_number"] == 1
     assert body["source_draft_revision"] == 1
-    assert body["snapshot_schema_version"] == 1
+    assert body["snapshot_schema_version"] == 2
     assert len(body["snapshot_digest"]) == 64
-    assert body["snapshot"]["schema_version"] == 1
+    assert body["snapshot"]["schema_version"] == 2
     assert body["snapshot"]["factory_id"] == factory_id
     assert body["snapshot"]["is_demo"] is True
     assert len(body["snapshot"]["assets"]) == 29
     assert len(body["snapshot"]["flow_links"]) == 14
+    entry_nodes = [item for item in body["snapshot"]["assets"] if item["is_line_entry"]]
+    assert len(entry_nodes) == 1 and entry_nodes[0]["code"] == "PKG-ST-01"
+    assert body["capability_report"]["profile_version"] == "production-line.v2"
+    assert body["capability_report"]["within_supported_topology"] is True
+    assert body["capability_report"]["warnings"] == []
     assert all("layout_x" not in item and "layout_y" not in item for item in body["snapshot"]["assets"])
 
     history = system.client.get(f"/api/v1/factories/{factory_id}/model-versions")
@@ -227,7 +410,9 @@ def test_publish_keeps_flow_cycles_as_capability_warnings(system):
     codes = {item["code"] for item in report["warnings"]}
     assert {"FLOW_SELF_LOOP", "FLOW_CYCLE", "PARALLEL_POLICY_REQUIRED"} <= codes
     assert report["within_supported_topology"] is False
-    assert report["analysis_boundary"].startswith("Cycle, self-loop")
+    assert report["analysis_boundary"].startswith("Reachability is evaluated")
+    unreachable = next(item for item in report["warnings"] if item["code"] == "FLOW_UNREACHABLE_NODES")
+    assert unreachable["asset_ids"] == [next(item["id"] for item in graph["assets"] if item["kind"] == "buffer")]
 
 
 def test_empty_draft_cannot_be_published(system):

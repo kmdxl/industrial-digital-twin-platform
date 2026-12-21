@@ -13,6 +13,8 @@ This document is the durable continuity checkpoint for the MVP delivery track. I
 
 Build a credible, runnable first product slice that can be demonstrated to a university instructor. Prioritize a working user journey over additional rounds of low-value security investigation, while retaining necessary security controls and documenting unresolved risk honestly.
 
+**Original university delivery window:** the recorded one-week target was 13–19 December 2026. The current date is 21 December 2026, so that original window has elapsed. The same seven-day MVP scope remains our delivery baseline, but it must be placed against a renewed university deadline rather than treated as an active countdown.
+
 The first demonstrable product must be described accurately: it is a **digital production-line model with analysis and simulation foundations**, not yet a fully validated industrial digital twin. It does not integrate with or issue commands to industrial controllers.
 
 The product should remain:
@@ -53,7 +55,7 @@ As of 2026-12-21 (live GitHub checkpoint):
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | In Progress. A1/A2/A3 and the first M1-B publication/versioning backend slice are implemented; M1-B reachability/runtime gates, M1-C board, and M1-D calendar remain |
+| M1 | In Progress. A1/A2/A3 and M1-B publication/versioning plus explicit entry/reachability semantics are implemented; new Migration 0006 and Capability Profile v2 await CI verification; M1-C board and M1-D calendar remain |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -178,7 +180,7 @@ Only after the M1 model workflow is stable:
 
 **Security report qualification:** Grype runs in report-only mode. The five image reports recorded 230 unique CVE IDs (5 critical, 45 high, 93 medium, 18 low, 60 negligible, 9 unknown) and 588 package/advisory findings. These are matches for triage, not a CI failure or proof that each finding is exploitable. The SBOM and vulnerability-report artifacts are attached to Run #215. The four Python dependency audits did not report known vulnerabilities.
 
-**Next action:** close the remaining M1-B semantics without guessing: define an explicit entry node for each production line, then implement reachability warnings against that contract. The current model has no entry-node field, so unreachable-node detection is intentionally not claimed. Wire runtime refusal of unsupported topology when the simulation path is introduced in M4. ADR-0003 and ADR-0008 remain Proposed. After the M1-B data contract is closed, continue to M1-C bilingual diagram board and M1-D factory calendar with IANA/DST rules. Do not claim full M1 completion after these backend increments.
+**Current increment (2026-12-21):** ADR-0019 records the owner-approved entry-node contract. Migration 0006 adds `assets.is_line_entry` (default false for existing rows) and a database CHECK restricting it to active stations/buffers. Packaging template `1.1.0` declares `PKG-ST-01` as the first entry while leaving `1.0.0` and prior snapshots unchanged. Snapshot schema v2 hashes the flag; Capability Profile v2 performs multi-source reachability across each line's active stations/buffers and reports missing entries, unreachable nodes, unsupported endpoints, and cross-line links as warnings. Publication remains non-blocking; M4 owns runtime refusal. Tests include SQLite migration backfill/constraints, profile edge cases, a 4,999-node graph, and PostgreSQL migration/template/publication checks. CI evidence is pending.
 
 When resuming, verify the live branch HEAD and latest workflow run, then continue from the first incomplete action. Do not recreate completed work.
 

@@ -301,8 +301,12 @@ def test_postgres_m1_catalogue_privileges_and_physical_schema():
         with migrator_engine.connect() as connection:
             connection.exec_driver_sql("SET ROLE app_owner")
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0005_m1_factory_model_versions"
+                "0006_m1_line_entry_nodes"
             )
+            assert connection.scalar(text(
+                "SELECT EXISTS (SELECT 1 FROM pg_constraint "
+                "WHERE conname = 'ck_assets_line_entry_kind_active')"
+            )) is True
             fk_names = {
                 row[0]
                 for row in connection.execute(text(
@@ -538,6 +542,11 @@ def test_postgres_packaging_template_application_is_concurrency_safe_and_immutab
         assert all(item["template"]["is_sample_data"] is True for item in outcomes)
         assert all(len(item["draft"]["assets"]) == 29 for item in outcomes)
         assert all(len(item["draft"]["flow_links"]) == 14 for item in outcomes)
+        assert all(
+            [asset["code"] for asset in item["draft"]["assets"] if asset["is_line_entry"]]
+            == ["PKG-ST-01"]
+            for item in outcomes
+        )
 
         with Session(runtime_engine) as db:
             factory = db.get(Factory, factory_id)
@@ -553,6 +562,16 @@ def test_postgres_packaging_template_application_is_concurrency_safe_and_immutab
             assert db.scalar(
                 select(func.count()).select_from(FlowLink).where(FlowLink.factory_id == factory_id)
             ) == 14
+
+        with pytest.raises(DBAPIError):
+            with runtime_engine.begin() as connection:
+                connection.execute(
+                    text(
+                        "UPDATE assets SET is_line_entry = true "
+                        "WHERE factory_id = :factory_id AND kind = 'machine'"
+                    ),
+                    {"factory_id": factory_id},
+                )
 
         with pytest.raises(DBAPIError):
             with runtime_engine.begin() as connection:
@@ -678,6 +697,9 @@ def test_postgres_published_model_versions_are_immutable_and_sequential_under_co
             )
             first_id = first["id"]
             assert first["version_number"] == 1
+            assert first["snapshot_schema_version"] == 2
+            assert first["snapshot"]["schema_version"] == 2
+            assert first["capability_report"]["warnings"] == []
             assert len(first["snapshot_digest"]) == 64
 
         barrier = Barrier(2)

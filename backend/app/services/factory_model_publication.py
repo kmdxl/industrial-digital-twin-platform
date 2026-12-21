@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections import Counter
+from collections import Counter, deque
 from typing import Any
 
 from pydantic import ValidationError
@@ -27,8 +27,8 @@ from app.services.factory_model import (
     _validate_graph,
 )
 
-SNAPSHOT_SCHEMA_VERSION = 1
-CAPABILITY_PROFILE_VERSION = "production-line.v1"
+SNAPSHOT_SCHEMA_VERSION = 2
+CAPABILITY_PROFILE_VERSION = "production-line.v2"
 _SUPPORTED_PARALLEL_POLICY = "shared_queue"
 _SNAPSHOT_ASSET_FIELDS = (
     "id",
@@ -41,6 +41,7 @@ _SNAPSHOT_ASSET_FIELDS = (
     "sequence",
     "parallel_policy",
     "buffer_capacity",
+    "is_line_entry",
 )
 
 
@@ -74,12 +75,12 @@ def _assert_canonical_json_types(value: Any, path: str = "$") -> None:
         return
     raise TypeError(
         f"Unsupported canonical JSON value at {path}: {type(value).__name__}. "
-        "Snapshot schema v1 accepts strings, integers, booleans, arrays, objects, and null only."
+        f"Snapshot schema v{SNAPSHOT_SCHEMA_VERSION} accepts strings, integers, booleans, arrays, objects, and null only."
     )
 
 
 def canonical_snapshot_bytes(snapshot: dict[str, Any]) -> bytes:
-    """Serialize schema-v1 values to deterministic UTF-8 JSON bytes."""
+    """Serialize the active snapshot schema to deterministic UTF-8 JSON bytes."""
     _assert_canonical_json_types(snapshot)
     return json.dumps(
         snapshot,
@@ -186,12 +187,16 @@ def evaluate_capability_profile(
     assets: list[dict[str, Any]],
     links: list[dict[str, str]],
 ) -> dict[str, Any]:
+    """Evaluate supported production-line topology without mutating or blocking publication."""
     active_assets = [item for item in assets if item["status"] == "active"]
-    active_ids = {item["id"] for item in active_assets}
+    active_by_id = {item["id"]: item for item in active_assets}
+    active_ids = set(active_by_id)
+    active_lines = sorted(
+        (item for item in active_assets if item["kind"] == "production_line"),
+        key=lambda item: (item["code"], item["id"]),
+    )
     active_machines_by_station = Counter(
-        item["parent_id"]
-        for item in active_assets
-        if item["kind"] == "machine"
+        item["parent_id"] for item in active_assets if item["kind"] == "machine"
     )
     warnings: list[dict[str, Any]] = []
 
@@ -223,6 +228,123 @@ def evaluate_capability_profile(
             }
         )
 
+    flow_node_kinds = {"station", "buffer"}
+    line_nodes: dict[str, dict[str, dict[str, Any]]] = {
+        line["id"]: {} for line in active_lines
+    }
+    for item in active_assets:
+        line_id = item["parent_id"]
+        if item["kind"] in flow_node_kinds and line_id in line_nodes:
+            line_nodes[line_id][item["id"]] = item
+    adjacency: dict[str, dict[str, set[str]]] = {
+        line_id: {asset_id: set() for asset_id in nodes}
+        for line_id, nodes in line_nodes.items()
+    }
+
+    for link in links:
+        source_id = link["source_asset_id"]
+        target_id = link["target_asset_id"]
+        source = active_by_id.get(source_id)
+        target = active_by_id.get(target_id)
+        if (
+            source is None
+            or target is None
+            or source["kind"] not in flow_node_kinds
+            or target["kind"] not in flow_node_kinds
+        ):
+            warnings.append(
+                {
+                    "code": "FLOW_LINK_ENDPOINT_UNSUPPORTED",
+                    "asset_ids": sorted({source_id, target_id}),
+                    "path": [source_id, target_id],
+                    "message": (
+                        "Material-flow links in the first profile must connect active "
+                        "station or buffer nodes."
+                    ),
+                }
+            )
+            continue
+
+        source_line_id = source["parent_id"]
+        target_line_id = target["parent_id"]
+        if source_line_id != target_line_id:
+            warnings.append(
+                {
+                    "code": "FLOW_LINK_CROSSES_PRODUCTION_LINES",
+                    "asset_ids": sorted({source_id, target_id}),
+                    "path": [source_id, target_id],
+                    "production_line_ids": sorted({source_line_id, target_line_id}),
+                    "message": (
+                        "Material-flow links cannot cross production-line boundaries "
+                        "in the first profile."
+                    ),
+                }
+            )
+            continue
+        if source_line_id not in adjacency:
+            warnings.append(
+                {
+                    "code": "FLOW_LINK_OUTSIDE_ACTIVE_PRODUCTION_LINE",
+                    "asset_ids": sorted({source_id, target_id}),
+                    "path": [source_id, target_id],
+                    "message": (
+                        "Both flow-link endpoints must belong to the same active "
+                        "production line."
+                    ),
+                }
+            )
+            continue
+        adjacency[source_line_id][source_id].add(target_id)
+
+    for line in active_lines:
+        line_id = line["id"]
+        nodes = line_nodes[line_id]
+        entries = sorted(
+            asset_id
+            for asset_id, item in nodes.items()
+            if item.get("is_line_entry", False)
+        )
+        if not entries:
+            warnings.append(
+                {
+                    "code": "PRODUCTION_LINE_ENTRY_REQUIRED",
+                    "asset_ids": [line_id],
+                    "path": [],
+                    "production_line_id": line_id,
+                    "entry_asset_ids": [],
+                    "message": (
+                        "Every active production line needs at least one active station "
+                        "or buffer entry node."
+                    ),
+                }
+            )
+            continue
+
+        reachable = set(entries)
+        queue = deque(entries)
+        while queue:
+            current_id = queue.popleft()
+            for neighbor_id in adjacency[line_id][current_id]:
+                if neighbor_id not in reachable:
+                    reachable.add(neighbor_id)
+                    queue.append(neighbor_id)
+
+        unreachable = sorted(set(nodes) - reachable)
+        if unreachable:
+            warnings.append(
+                {
+                    "code": "FLOW_UNREACHABLE_NODES",
+                    "asset_ids": unreachable,
+                    "path": [],
+                    "production_line_id": line_id,
+                    "entry_asset_ids": entries,
+                    "message": (
+                        "Every active station and buffer on a production line must be "
+                        "reachable from at least one explicitly designated entry node."
+                    ),
+                }
+            )
+
     for station in sorted(
         (item for item in active_assets if item["kind"] == "station"),
         key=lambda item: (item["code"], item["id"]),
@@ -247,7 +369,9 @@ def evaluate_capability_profile(
                     "code": "PARALLEL_POLICY_REQUIRED",
                     "asset_ids": [station["id"]],
                     "path": [],
-                    "message": "A station with multiple active machines must explicitly declare shared_queue.",
+                    "message": (
+                        "A station with multiple active machines must explicitly declare shared_queue."
+                    ),
                 }
             )
 
@@ -257,9 +381,9 @@ def evaluate_capability_profile(
         "within_supported_topology": not warnings,
         "warnings": warnings,
         "analysis_boundary": (
-            "Cycle, self-loop, and parallel-machine policy checks are evaluated. "
-            "Unreachable-node analysis is deferred because the current model has no explicit "
-            "production-line entry-node contract."
+            "Reachability is evaluated over active station/buffer nodes from one or more explicit "
+            "entry nodes per production line. Publication reports unsupported topology as warnings; "
+            "runtime refusal is deferred to M4."
         ),
     }
 

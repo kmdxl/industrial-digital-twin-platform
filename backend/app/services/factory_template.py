@@ -183,6 +183,7 @@ def apply_packaging_template(
                 sequence=item["sequence"],
                 parallel_policy=item["parallel_policy"],
                 buffer_capacity=item["buffer_capacity"],
+                is_line_entry=item["is_line_entry"],
                 layout_x=item["layout_x"],
                 layout_y=item["layout_y"],
             )

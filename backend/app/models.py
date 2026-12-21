@@ -269,6 +269,11 @@ class Asset(Base):
             name="ck_assets_buffer_capacity",
         ),
         CheckConstraint(
+            "is_line_entry = false OR "
+            "(kind IN ('station', 'buffer') AND status = 'active')",
+            name="ck_assets_line_entry_kind_active",
+        ),
+        CheckConstraint(
             "(layout_x IS NULL AND layout_y IS NULL) OR "
             "(layout_x IS NOT NULL AND layout_y IS NOT NULL)",
             name="ck_assets_layout_pair",
@@ -296,6 +301,9 @@ class Asset(Base):
     sequence: Mapped[int | None] = mapped_column(Integer, nullable=True)
     parallel_policy: Mapped[str | None] = mapped_column(String(40), nullable=True)
     buffer_capacity: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_line_entry: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     layout_x: Mapped[float | None] = mapped_column(Float, nullable=True)
     layout_y: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)

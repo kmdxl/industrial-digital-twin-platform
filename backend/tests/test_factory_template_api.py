@@ -45,7 +45,7 @@ def test_packaging_template_creates_eight_station_sample_with_parallel_machines(
 
     body = response.json()
     assert body["template"]["key"] == "packaging.line.standard"
-    assert body["template"]["version"] == "1.0.0"
+    assert body["template"]["version"] == "1.1.0"
     assert body["template"]["is_sample_data"] is True
     assert body["template"]["label"]["en"] == "Packaging line sample"
     assert body["template"]["label"]["ar"] == "نموذج خط تعبئة وتغليف"
@@ -64,6 +64,10 @@ def test_packaging_template_creates_eight_station_sample_with_parallel_machines(
     assert len(machines) == 12
     assert len(buffers) == 7
     assert len(parallel_stations) == 4
+    entry_nodes = [item for item in assets if item["is_line_entry"]]
+    assert len(entry_nodes) == 1
+    assert entry_nodes[0]["kind"] == "station"
+    assert entry_nodes[0]["code"] == "PKG-ST-01"
     assert len(assets) == 29
     assert len(links) == 14
     assert all(item["parallel_policy"] == "shared_queue" for item in parallel_stations)

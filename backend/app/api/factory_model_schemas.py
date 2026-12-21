@@ -19,6 +19,7 @@ class AssetDraftInput(pydantic.BaseModel):
     name: str = pydantic.Field(min_length=1, max_length=160)
     parent_id: UUID | None = None
     status: AssetStatus = "active"
+    is_line_entry: pydantic.StrictBool | None = None
     attributes: dict[str, Any] = pydantic.Field(default_factory=dict)
     sequence: pydantic.StrictInt | None = None
     parallel_policy: str | None = pydantic.Field(default=None, max_length=40)
@@ -46,6 +47,11 @@ class AssetDraftInput(pydantic.BaseModel):
 
     @pydantic.model_validator(mode="after")
     def validate_kind_fields(self) -> "AssetDraftInput":
+        if self.is_line_entry and (
+            self.kind not in ("station", "buffer") or self.status != "active"
+        ):
+            raise ValueError("is_line_entry is only valid for active station or buffer assets")
+
         if self.kind == "machine":
             if self.sequence is None or self.sequence < 1:
                 raise ValueError("machine sequence must be an integer greater than or equal to 1")

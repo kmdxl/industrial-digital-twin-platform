@@ -42,6 +42,7 @@ def _asset_dict(asset: Asset) -> dict:
         "name": asset.name,
         "parent_id": asset.parent_id,
         "status": asset.status,
+        "is_line_entry": asset.is_line_entry,
         "attributes": asset.attributes or {},
         "sequence": asset.sequence,
         "parallel_policy": asset.parallel_policy,
@@ -114,6 +115,7 @@ def _validate_graph(
         else:
             data = _asset_dict(asset)
             data["status"] = "archived"
+            data["is_line_entry"] = False
             desired[asset_id] = data
 
     for asset_id, data in incoming.items():
@@ -132,6 +134,14 @@ def _validate_graph(
 
     active_sequences: set[tuple[str, int]] = set()
     for _asset_id, data in desired.items():
+        if data.get("is_line_entry", False) and (
+            data["kind"] not in ("station", "buffer") or data["status"] != "active"
+        ):
+            raise DraftValidationError(
+                "INVALID_LINE_ENTRY_ASSET",
+                "Only active station or buffer assets can be production-line entry nodes.",
+            )
+
         expected_parent = _PARENT_KIND.get(data["kind"])
         parent_id = data["parent_id"]
         if expected_parent is None:
@@ -264,6 +274,13 @@ def replace_factory_model_draft(
             "name": item.name,
             "parent_id": str(item.parent_id) if item.parent_id is not None else None,
             "status": item.status,
+            "is_line_entry": (
+                item.is_line_entry
+                if item.is_line_entry is not None
+                else existing_by_id[str(item.id)].is_line_entry
+                if str(item.id) in existing_by_id
+                else False
+            ),
             "attributes": item.attributes,
             "sequence": item.sequence,
             "parallel_policy": item.parallel_policy,
@@ -349,6 +366,7 @@ def replace_factory_model_draft(
                 sequence=data["sequence"],
                 parallel_policy=data["parallel_policy"],
                 buffer_capacity=data["buffer_capacity"],
+                is_line_entry=data["is_line_entry"],
                 layout_x=data["layout_x"],
                 layout_y=data["layout_y"],
             )
@@ -365,6 +383,7 @@ def replace_factory_model_draft(
         asset.sequence = data["sequence"]
         asset.parallel_policy = data["parallel_policy"]
         asset.buffer_capacity = data["buffer_capacity"]
+        asset.is_line_entry = data["is_line_entry"]
         asset.layout_x = data["layout_x"]
         asset.layout_y = data["layout_y"]
 

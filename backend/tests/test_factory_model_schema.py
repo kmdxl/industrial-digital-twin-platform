@@ -145,6 +145,77 @@ def _rejected(db: Session, callback) -> None:
             callback()
 
 
+
+def test_line_entry_migration_defaults_legacy_assets_and_enforces_kind(tmp_path, monkeypatch):
+    url = _url(tmp_path / "line-entry-upgrade.db")
+    config = _config(monkeypatch, url)
+    command.upgrade(config, "0005_m1_factory_model_versions")
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO organizations (id, name, slug, is_active, created_at) "
+                    "VALUES ('legacy-org', 'Legacy Org', 'legacy-org', 1, CURRENT_TIMESTAMP)"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO factories (id, organization_id, name, timezone, status, created_at) "
+                    "VALUES ('legacy-factory', 'legacy-org', 'Legacy Factory', "
+                    "'Europe/Istanbul', 'active', CURRENT_TIMESTAMP)"
+                )
+            )
+            type_ids = dict(
+                connection.execute(text("SELECT kind, id FROM asset_types")).all()
+            )
+            rows = (
+                ("legacy-dept", "department", None, "DEP-01", None),
+                ("legacy-line", "production_line", "legacy-dept", "LINE-01", None),
+                ("legacy-station", "station", "legacy-line", "ST-01", None),
+                ("legacy-machine", "machine", "legacy-station", "M-01", 1),
+            )
+            for asset_id, kind, parent_id, code, sequence in rows:
+                connection.execute(
+                    text(
+                        "INSERT INTO assets (id, organization_id, factory_id, parent_id, "
+                        "asset_type_id, kind, code, name, status, attributes, sequence, "
+                        "parallel_policy, buffer_capacity, layout_x, layout_y, created_at, updated_at) "
+                        "VALUES (:id, 'legacy-org', 'legacy-factory', :parent_id, :asset_type_id, "
+                        ":kind, :code, :name, 'active', '{}', :sequence, NULL, NULL, NULL, NULL, "
+                        "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                    ),
+                    {
+                        "id": asset_id,
+                        "parent_id": parent_id,
+                        "asset_type_id": type_ids[kind],
+                        "kind": kind,
+                        "code": code,
+                        "name": code,
+                        "sequence": sequence,
+                    },
+                )
+        command.upgrade(config, "head")
+        with engine.connect() as connection:
+            flags = connection.execute(
+                text("SELECT id, is_line_entry FROM assets ORDER BY id")
+            ).all()
+            assert flags == [
+                ("legacy-dept", 0),
+                ("legacy-line", 0),
+                ("legacy-machine", 0),
+                ("legacy-station", 0),
+            ]
+        with pytest.raises(IntegrityError):
+            with engine.begin() as connection:
+                connection.execute(
+                    text("UPDATE assets SET is_line_entry = 1 WHERE id = 'legacy-machine'")
+                )
+    finally:
+        engine.dispose()
+
+
+
 def test_catalogue_contains_the_five_required_asset_kinds(migrated):
     engine, _url = migrated
     with Session(engine) as db:

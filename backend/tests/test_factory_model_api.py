@@ -130,6 +130,37 @@ def test_factory_manager_can_save_and_reload_a_cyclic_draft_with_etag(system):
     assert reloaded.json() == response.json()
 
 
+
+def test_legacy_draft_put_preserves_entry_marker_when_field_is_omitted(system):
+    factory_id, csrf = _factory_with_role(system, "Factory Manager")
+    original_graph = _graph()
+    entry = next(item for item in original_graph["assets"] if item["kind"] == "station")
+    compatible_payload = deepcopy(original_graph)
+    compatible_entry = next(
+        item for item in compatible_payload["assets"] if item["id"] == entry["id"]
+    )
+    compatible_entry["is_line_entry"] = True
+
+    saved = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json=compatible_payload,
+    )
+    assert saved.status_code == 200, saved.text
+
+    legacy_update = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"1"'},
+        json=original_graph,
+    )
+    assert legacy_update.status_code == 200, legacy_update.text
+    stored_entry = next(
+        item for item in legacy_update.json()["assets"] if item["id"] == entry["id"]
+    )
+    assert stored_entry["is_line_entry"] is True
+
+
+
 def test_draft_put_requires_if_match_and_rejects_stale_revisions(system):
     factory_id, csrf = _factory_with_role(system)
     url = f"/api/v1/factories/{factory_id}/model-draft"

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from uuid import NAMESPACE_URL, uuid5
 
 TEMPLATE_KEY = "packaging.line.standard"
-TEMPLATE_VERSION = "1.0.0"
+TEMPLATE_VERSION = "1.1.0"
 TEMPLATE_LABEL_EN = "Packaging line sample"
 TEMPLATE_LABEL_AR = "نموذج خط تعبئة وتغليف"
 TEMPLATE_NOTICE_EN = "Illustrative sample data. Not a real or industrially validated factory model."
@@ -23,6 +23,7 @@ class AssetDefinition:
     parallel_policy: str | None = None
     layout_x: float | None = None
     layout_y: float | None = None
+    is_line_entry: bool = False
 
 
 _STATIONS = (
@@ -66,6 +67,7 @@ def asset_definitions() -> tuple[AssetDefinition, ...]:
                 parallel_policy="shared_queue" if parallel else None,
                 layout_x=x,
                 layout_y=240.0,
+                is_line_entry=index == 1,
             )
         )
         machine_count = 2 if parallel else 1
@@ -123,6 +125,7 @@ def build_template_graph(organization_id: str, factory_id: str) -> tuple[list[di
             "sequence": item.sequence,
             "parallel_policy": item.parallel_policy,
             "buffer_capacity": None,
+            "is_line_entry": item.is_line_entry,
             "layout_x": item.layout_x,
             "layout_y": item.layout_y,
         }
