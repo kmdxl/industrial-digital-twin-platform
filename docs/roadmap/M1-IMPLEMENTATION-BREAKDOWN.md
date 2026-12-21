@@ -2,7 +2,7 @@
 
 **Project:** Industrial Digital Twin Platform  
 **Updated:** 2026-12-20  
-**Status:** M1 planning is complete; the M1-A1 Claude handoff is prepared and committed. Awaiting Claude's proposed diff. No M1 application code has started.  
+**Status:** M1-A1 schema is implemented and CI-verified. M1-A2 is the next backend increment. M1 overall remains In Progress.  
 **Working branch:** `feature/mvp-demo-slice`  
 **Continuity parent:** `a35d468212341e61cbc17eb3464a36d337dd6a8a`
 
@@ -197,9 +197,11 @@ Do not silently rewrite the historical 0001 migration. Design a safe, explicit `
 
 ---
 
-## 6. Claude collaboration workflow
+## 6. Direct implementation workflow (owner-approved 2026-12-21)
 
-Claude has no GitHub or local-filesystem access. Every coding task must therefore be handed off as a single self-contained Markdown bundle containing:
+ChatGPT is the default implementation executor. Claude is optional and used only when the owner explicitly requests it or a specific capability is unavailable. Before every write, verify branch HEAD and source files; implement one bounded increment; review security and requirements; commit with compare-and-swap ref updates; then verify CI. Prefer mature, compatible, open-source libraries already in the pinned stack. The project budget is zero, so do not add paid hosting, APIs, SaaS, or subscriptions.
+
+The owner remains the final decision-maker. Distinguish actual test results from skipped or unverified checks.
 - task scope and exact acceptance criteria;
 - exact source-file contents needed to understand/modify the task;
 - exact source commit and Git blob SHAs;
@@ -215,11 +217,36 @@ Before the first M1 code edit, explicitly notify the owner that implementation i
 
 ## 7. Current state
 
-- M0a backend image hardening is closed by Run #159 (all three jobs Success).
+- M0a backend image hardening is closed by Run #159; M0a owner acceptance remains pending.
+- M1-A1 is implemented and verified on `feature/mvp-demo-slice` at `e0496b5ec4232b88427f9948a2b7ca1124e501da`.
+- Run #174 passed all three jobs: `python-quality-security`, `postgres-integration`, and `compose-smoke`.
+- A1 includes the generic asset catalogue, tenant/factory-scoped assets, directed material-flow links, dual-path Alembic migration, SQLite schema tests, and PostgreSQL privilege/FK/index tests.
+- The previous Claude handoff and patch are historical artifacts; the active workflow is direct ChatGPT implementation and CI verification.
+- Next: M1-A2 revisioned draft persistence, domain service, atomic GET/PUT API, optimistic concurrency, and permission/IDOR tests.
 - Working branch: `feature/mvp-demo-slice`; verify its live HEAD via GitHub before applying any patch.
 - Latest CI on the current branch HEAD is Run #164; `python-quality-security`, `postgres-integration`, and `compose-smoke` all succeeded.
 - The first implementation task, M1-A1, is defined and packaged in `docs/handoffs/CLAUDE-M1-A1-SCHEMA-HANDOFF-2026-12-20.md` with embedded source snapshot commit `43532f92fbe5601c23d7dbc9f93779450cbf98f7`.
 - Claude's first proposal was received in `M1-A1-REPORT.md` and `M1-A1-core-schema.patch`; initial review requested two revisions before applying it: enforce integer-only values on SQLite as well as PostgreSQL, and verify actual schema definitions (not just names) for pre-existing tables/indexes.
-- The proposed patch has not been applied. M1-A1 is awaiting a revised diff. No M1 code, migrations, APIs, or frontend have been committed.
+- M1-A1 is complete at code/CI level. M1-A2 is not yet implemented; publishing, snapshots, template generation, calendar, and the visual model board remain future increments.
 - M1 remains In Progress until M1-A through M1-D acceptance evidence is complete.
 - Do not claim the full M1 stage complete after only a draft API or a diagram.
+
+
+## 8. M1-A2 implementation contract
+
+M1-A2 delivers the first usable backend draft workflow over the A1 schema. It remains backend-only; publishing, immutable snapshots, Packaging template generation, calendar, and the diagram board are excluded.
+
+- Add one revisioned draft-state row per factory, tied to the same organization/factory composite scope. Add a forward Alembic migration supporting both the fresh-install dynamic-metadata path and existing databases already at M1-A1.
+- Seed draft-state rows for existing factories during migration. New factories receive a draft-state row in the same transaction as factory creation.
+- Expose authenticated factory-scoped GET and PUT endpoints through a separate router and domain/service module.
+- Require `edit_model` through `require_factory_access` for both draft reads and writes. Admin has no implicit factory data access; authorization denials remain audited by the existing helper.
+- GET returns assets and flow links in deterministic order and a strong ETag for the current draft revision.
+- PUT replaces the complete draft graph transactionally and requires `If-Match`. Missing precondition returns 428; stale revision returns 412. Increment the revision with a conditional update in the same transaction to prevent lost updates in PostgreSQL and SQLite.
+- Validate the complete model before persistence: parent-kind relationships, parent-hierarchy acyclicity, scoped IDs, factory code uniqueness including archived rows, machine sequence rules, strict typed fields, empty extension attributes while current global seed schemas are closed, and all flow-link references. Material-flow cycles/self-loops remain valid draft data.
+- Omitted assets are archived rather than hard-deleted. Previously archived rows remain archived unless explicitly reactivated and all uniqueness rules pass. Never auto-renumber machines.
+- Replace flow links in the same transaction. Invalid assets/links or DB constraints must roll back all graph mutations and the revision.
+- Do not emit an audit event for each draft save; use the existing audited authorization path and established lifecycle event contract.
+
+**A2 hierarchy mapping:** department is a factory-level root; production line belongs to department; station belongs to production line; machine belongs to station; buffer belongs to production line and is positioned between stations by directed material-flow links. The hierarchy and flow graph remain distinct.
+
+**A2 acceptance tests:** authenticated GET/PUT and reload persistence; ETag success and stale/missing If-Match behavior; Factory Manager and Process Engineer/Analyst allowed; Admin without factory membership, Data Entry, and Viewer denied; cross-org/factory IDOR concealed; parent-kind and parent-cycle validation; code/sequence/reactivation rules; flow cycles/self-loops accepted; atomic rollback on invalid batches; PostgreSQL integration and all M0a/M1-A1 tests.

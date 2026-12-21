@@ -27,12 +27,12 @@ The product should remain:
 
 The owner is the final decision-maker.
 
-**Required Claude handoff before coding:** When a task reaches implementation that requires writing or modifying application code, Dockerfiles, migrations, tests, scripts, or CI workflow code, stop before making those edits and notify the owner. The owner will bring Claude into the task because Claude is the preferred code-writing executor.
+**Direct implementation workflow (owner-approved 2026-12-21):** ChatGPT is the default engineering executor. Claude is optional and is used only when the owner explicitly requests it or a specific capability is unavailable here.
 
 The working split is:
-1. ChatGPT: analysis, requirements interpretation, architecture, task decomposition, acceptance criteria, security review, code review, test strategy, and GitHub verification.
-2. Claude: implementation and code changes after receiving a scoped engineering brief.
-3. Owner: final decisions and coordination of Claude's handoff back into this workflow.
+1. Owner: final product, scope, risk, and acceptance decisions.
+2. ChatGPT: requirements analysis, architecture, implementation, review, tests, GitHub commits, CI verification, and continuity records.
+3. Optional external tools: used only when explicitly requested or materially required.
 
 After Claude returns an implementation:
 - Review the diff against requirements and existing architecture.
@@ -41,7 +41,7 @@ After Claude returns an implementation:
 - Commit/push through the approved project branch when the result is ready.
 - Record the commit and CI run in this continuity document or the relevant implementation report.
 
-Do not silently bypass this Claude handoff for routine code-writing tasks. Pure inspection, planning, requirements analysis, reading existing code, and non-code documentation updates may proceed without it.
+Before each code increment, verify the live branch head and exact source files. Implement a bounded change, validate it against requirements/security contracts, commit with a compare-and-swap branch update, and verify GitHub Actions. Distinguish actual tests from skipped or unverified checks. A successful vulnerability scan does not mean zero vulnerabilities.
 
 ## 3. Current repository checkpoint
 
@@ -51,17 +51,17 @@ As of 2026-12-20:
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| MVP branch HEAD | Re-verify live on GitHub whenever resuming; M1-A1 handoff-preparation checkpoint: `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce` |
-| MVP branch status | Contains the M0a baseline, completed backend mount SUID hardening, and planning/handoff documents; no M1 application or model-schema code yet |
+| MVP branch HEAD | `e0496b5ec4232b88427f9948a2b7ca1124e501da` (M1-A1 verified checkpoint; re-verify live before each write) |
+| MVP branch status | Contains M0a baseline, backend image hardening, M1-A1 ORM schema, migration 0002, schema tests, PostgreSQL assertions, and planning records |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security`, at the same baseline commit above |
 | Trixie evaluation branch | `eval/debian-trixie-base-images` |
 | Trixie evaluation HEAD | `df9ce51ae3766febb8ef8a09981d8986cc2883ee` |
 | Trixie Run #150 | Success on the evaluation branch; validates that branch's CI, not the MVP branch |
 | M0a acceptance | Still In Progress; no final owner acceptance |
 | Backend mount hardening | Implemented in `9154502a5cddf84eb42cfb51735adfebd3e30c44`; Run #159 fully successful |
-| Latest MVP branch CI | Run #164 on handoff-preparation commit `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce`; all three jobs successful. Subsequent branch commits in this checkpoint are documentation-only. |
+| Latest MVP branch CI | Run #174 on `e0496b5ec4232b88427f9948a2b7ca1124e501da`; all three jobs successful (`python-quality-security`, `postgres-integration`, `compose-smoke`). |
 | M0b | Not started / not accepted |
-| M1 | Planning and M1-A1 Claude handoff are prepared; awaiting the proposed schema/migration diff; no M1 application code yet |
+| M1 | M1-A1 schema/migration foundation implemented and CI-verified; M1-A2 draft API/domain workflow is next |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
 
@@ -230,7 +230,7 @@ Inspected the Bookworm-based MVP branch at the baseline before any code changes.
 
 **Step 1 is closed.** Do not repeat the mount SUID change or its completed validation unless a later image/base-image change requires revalidation.
 
-## 10. M1 Factory Model planning and first Claude handoff (Prepared)
+## 10. M1 Factory Model implementation sequence (Direct ChatGPT workflow)
 
 - The M1 requirements-to-implementation breakdown is complete and is recorded in `docs/roadmap/M1-IMPLEMENTATION-BREAKDOWN.md`.
 - The first implementation increment is **M1-A1: Core ORM schema and migration foundation**. It is intentionally limited to the asset-type catalogue, tenant/factory-scoped assets, flow links, a forward Alembic migration, schema tests, PostgreSQL integration checks, and the CI test invocation.
@@ -238,7 +238,7 @@ Inspected the Bookworm-based MVP branch at the baseline before any code changes.
 - M1-A1 explicitly excludes API endpoints, domain services, templates, publication/snapshots, calendar logic, and frontend work. Those are later increments and must not be smuggled into this schema task.
 - The complete Claude handoff is committed at `docs/handoffs/CLAUDE-M1-A1-SCHEMA-HANDOFF-2026-12-20.md`. It contains the task requirements and exact embedded source snapshots. Its source snapshot is commit `43532f92fbe5601c23d7dbc9f93779450cbf98f7`; the handoff-preparation commit was `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce`. Claude has no GitHub or local repository access and must return a proposed unified diff only.
 - **Immediate next action:** The owner sends the handoff file and prepared message to Claude. On return, review the full diff before applying anything. ChatGPT is responsible for source-compatibility review, implementation through GitHub, test execution, and CI verification.
-- **Current implementation status:** no M1 application/schema code, migration, API, or frontend has been created. M1-A1 is awaiting Claude's proposed patch.
+- **Current implementation status:** M1-A1 is implemented and CI-verified. M1-A2 (revisioned draft persistence and authenticated API) is the next increment. Published snapshots, Packaging template, calendar, and frontend board remain future work.
 
 
 ## 11. M1-A1 Claude proposal received and initial review (2026-12-20)
@@ -251,3 +251,18 @@ Inspected the Bookworm-based MVP branch at the baseline before any code changes.
 - **Open design point for owner review before M1-A2:** seeded `attribute_schema` is currently closed (`additionalProperties: false`) and empty for every global asset kind. Confirm how packaging-template-specific extension schemas will be represented without making the global catalogue customer-writable.
 - **Deferred M1-A2 contract:** parent/child asset kind compatibility is not enforced by the A1 database schema. The service/domain layer must validate department → production line → station → machine and the chosen buffer placement/flow relationships before saving or publishing as appropriate. The machine sequence index currently groups by `parent_id`, so this service validation is essential.
 - No part of the proposed patch has been applied to GitHub. M1-A1 remains **Awaiting Claude revision**. Keep the current handoff source snapshot at `43532f92fbe5601c23d7dbc9f93779450cbf98f7`; the branch head may move with documentation-only commits, so re-fetch exact code file SHAs before applying the revised patch.
+
+
+## 12. M1-A1 implemented and verified (2026-12-21)
+
+- ChatGPT implemented M1-A1 directly on `feature/mvp-demo-slice`; no external code executor was required.
+- ORM concepts: `AssetType`, `Asset`, and `FlowLink`.
+- Migration `0002_m1_factory_model_core.py` preserves historical `0001` and supports fresh installations as well as existing installations at revision 0001.
+- Constraints include organization/factory composite FKs, factory-scoped code uniqueness including archived assets, active-machine station-scoped partial uniqueness, integer-only machine sequence and buffer capacity including SQLite decimal rejection, typed buffer capacity, kind/status checks, and directed flow links that allow draft cycles/self-loops.
+- PostgreSQL privilege boundary: `asset_types` is SELECT-only for `app_runtime`; tenant-owned asset/flow tables retain runtime DML and backup read access.
+- Added SQLite schema and migration tests, schema-drift rejection tests, PostgreSQL privilege/FK/index assertions, and CI coverage.
+- Final implementation checkpoint: `e0496b5ec4232b88427f9948a2b7ca1124e501da`.
+- Run #174 passed all three jobs: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50837276118.
+- Grype completed and uploaded vulnerability reports; a successful scan is not a zero-vulnerabilities assertion.
+- Open design items: global asset-type seed schemas are closed and empty; template-specific extension schemas need a separate design. Parent/child kind compatibility is enforced in the next domain increment, not by the A1 FK schema.
+- M1-A1 is complete at code/CI level. M0a owner acceptance remains pending; M1 remains In Progress.
