@@ -578,6 +578,57 @@ def test_stale_calendar_write_is_rejected_without_overwriting(system):
     assert system.client.get(url).headers["etag"] == '"1"'
 
 
+def test_process_engineer_can_replace_calendar(system):
+    factory_id, line_id, csrf = _factory_with_calendar_line(
+        system,
+        role="Process Engineer / Analyst",
+    )
+    url = f"/api/v1/factories/{factory_id}/production-lines/{line_id}/calendar"
+    response = system.client.put(
+        url,
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json={"rows": []},
+    )
+    assert response.status_code == 200, response.text
+    assert response.headers["etag"] == '"1"'
+
+
+def test_calendar_put_requires_a_strong_if_match_precondition(system):
+    factory_id, line_id, csrf = _factory_with_calendar_line(system)
+    url = f"/api/v1/factories/{factory_id}/production-lines/{line_id}/calendar"
+
+    missing = system.client.put(
+        url,
+        headers=csrf_headers(csrf),
+        json={"rows": []},
+    )
+    assert missing.status_code == 428
+    assert missing.json()["detail"]["code"] == "IF_MATCH_REQUIRED"
+
+    weak = system.client.put(
+        url,
+        headers={**csrf_headers(csrf), "If-Match": 'W/"0"'},
+        json={"rows": []},
+    )
+    assert weak.status_code == 400
+    assert weak.json()["detail"]["code"] == "INVALID_IF_MATCH"
+
+
+def test_calendar_evaluation_rejects_sub_millisecond_period_boundaries(system):
+    factory_id, line_id, csrf = _factory_with_calendar_line(system)
+    url = f"/api/v1/factories/{factory_id}/production-lines/{line_id}/calendar/evaluate"
+    response = system.client.post(
+        url,
+        headers=csrf_headers(csrf),
+        json={
+            "period_start": "2026-12-21T06:00:00.000001+00:00",
+            "period_end": "2026-12-21T14:00:00+00:00",
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "PRECISION_EXCEEDED"
+
+
 def test_calendar_conflict_does_not_advance_revision(system):
     factory_id, line_id, csrf = _factory_with_calendar_line(system)
     url = f"/api/v1/factories/{factory_id}/production-lines/{line_id}/calendar"
@@ -636,6 +687,16 @@ def test_viewer_can_read_calendar_but_cannot_replace_it(system):
     factory_id, line_id, csrf = _factory_with_calendar_line(system, role="Viewer")
     url = f"/api/v1/factories/{factory_id}/production-lines/{line_id}/calendar"
     assert system.client.get(url).status_code == 200
+    evaluated = system.client.post(
+        f"{url}/evaluate",
+        headers=csrf_headers(csrf),
+        json={
+            "period_start": "2026-12-21T06:00:00+00:00",
+            "period_end": "2026-12-21T14:00:00+00:00",
+        },
+    )
+    assert evaluated.status_code == 200, evaluated.text
+    assert evaluated.json()["available"] is True
     denied = system.client.put(
         url,
         headers={**csrf_headers(csrf), "If-Match": '"0"'},
