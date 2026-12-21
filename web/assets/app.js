@@ -1507,7 +1507,9 @@ import {
         output.appendChild(planned);
       } else {
         const reason = document.createElement("p");
-        reason.textContent = result.reason;
+        reason.textContent = result.reason === "CALENDAR_DST_UNRESOLVED"
+          ? result.reason
+          : String(result.reason || "");
         output.appendChild(reason);
       }
       (result.warnings || []).forEach(function (warning) {
