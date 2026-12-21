@@ -395,3 +395,22 @@ def test_draft_state_migration_accepts_fresh_install_precreated_table(tmp_path, 
     finally:
         engine.dispose()
 
+
+def test_migration_rejects_a_modified_system_asset_type_schema(migrated, monkeypatch):
+    engine, url = migrated
+    engine.dispose()
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "UPDATE asset_types SET attribute_schema = "
+                    "'{\"type\":\"object\",\"additionalProperties\":true}' WHERE kind = 'machine'"
+                )
+            )
+    finally:
+        engine.dispose()
+
+    with pytest.raises(RuntimeError, match="unexpected id or attribute schema"):
+        _run_revision_again(url, _config(monkeypatch, url))
+

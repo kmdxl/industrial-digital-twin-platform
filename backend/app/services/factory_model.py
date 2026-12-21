@@ -58,10 +58,12 @@ def read_factory_model_draft(
     factory_id: str,
 ) -> dict:
     draft = db.scalar(
-        select(FactoryModelDraft).where(
+        select(FactoryModelDraft)
+        .where(
             FactoryModelDraft.organization_id == organization_id,
             FactoryModelDraft.factory_id == factory_id,
         )
+        .with_for_update(read=True)
     )
     if draft is None:
         raise DraftStateMissing("The factory draft state has not been provisioned.")

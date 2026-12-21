@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timezone
+from uuid import uuid4
 
 import sqlalchemy as sa
 from alembic import op
@@ -175,29 +176,76 @@ def _normalize_sql(value: str | None) -> str:
     return normalized
 
 
-def _postgres_check_matches(expected: str, actual: str) -> bool:
-    expected = expected.lower()
-    actual = actual.lower().replace("btrim(", "trim(")
-    literals = re.findall(r"'[^']+'", expected)
-    identifiers = {
-        token for token in re.findall(r"\b[a-z_][a-z0-9_]*\b", expected)
-        if token not in {
-            "and", "or", "not", "is", "null", "true", "false",
-            "in", "as", "integer", "cast", "trim",
-        }
-    }
-    operators = re.findall(r"<>|>=|<=|(?<![<>=])=(?!=)", expected)
-    requires_in = re.search(r"\bin\s*\(", expected) is not None
-    has_in_semantics = " in " in f" {actual} " or "any" in actual
-    # PostgreSQL may simplify a one-value IN list to a text equality predicate.
-    if requires_in and len(literals) == 1:
-        has_in_semantics = has_in_semantics or bool(re.search(r"(?<![<>=])=(?!=)", actual))
-    return (
-        all(literal in actual for literal in literals)
-        and all(token in actual for token in identifiers)
-        and all(operator in actual for operator in operators)
-        and (not requires_in or has_in_semantics)
+def _postgres_expected_check_definitions(bind, table: sa.Table) -> dict[str, str]:
+    """Compare PostgreSQL-deparsed definitions, not a permissive substring approximation."""
+    checks = [
+        constraint
+        for constraint in table.constraints
+        if isinstance(constraint, sa.CheckConstraint) and constraint.name
+    ]
+    if not checks:
+        return {}
+
+    probe_name = f"_idtp_check_probe_{uuid4().hex[:16]}"
+    metadata = sa.MetaData()
+    probe = sa.Table(
+        probe_name,
+        metadata,
+        *[
+            sa.Column(column.name, column.type, nullable=column.nullable)
+            for column in table.columns
+        ],
+        *[
+            sa.CheckConstraint(str(constraint.sqltext), name=constraint.name)
+            for constraint in checks
+        ],
     )
+    probe.create(bind)
+    try:
+        reflected = sa.inspect(bind).get_check_constraints(probe_name)
+        return {
+            item["name"]: _normalize_sql(item.get("sqltext"))
+            for item in reflected
+            if item.get("name")
+        }
+    finally:
+        probe.drop(bind)
+
+
+def _postgres_expected_index_predicate(bind, table: sa.Table, index: sa.Index) -> str:
+    """Ask PostgreSQL to parse/deparse the expected partial-index predicate."""
+    predicate = index.dialect_options["postgresql"].get("where")
+    if predicate is None:
+        return ""
+
+    probe_name = f"_idtp_index_probe_{uuid4().hex[:16]}"
+    probe_index_name = f"_idtp_idx_{uuid4().hex[:12]}"
+    metadata = sa.MetaData()
+    probe = sa.Table(
+        probe_name,
+        metadata,
+        *[
+            sa.Column(column.name, column.type, nullable=True)
+            for column in table.columns
+        ],
+    )
+    probe.create(bind)
+    try:
+        probe_index = sa.Index(
+            probe_index_name,
+            *[probe.c[column.name] for column in index.columns],
+            unique=bool(index.unique),
+            postgresql_where=predicate,
+        )
+        probe_index.create(bind)
+        reflected = sa.inspect(bind).get_indexes(probe_name)
+        item = next(item for item in reflected if item["name"] == probe_index_name)
+        actual_predicate = (item.get("dialect_options") or {}).get("postgresql_where")
+        return _normalize_sql(str(actual_predicate) if actual_predicate is not None else None)
+    finally:
+        probe.drop(bind)
+
+
 
 
 def _type_matches(expected: sa.types.TypeEngine, actual: sa.types.TypeEngine, dialect_name: str) -> bool:
@@ -215,6 +263,10 @@ def _verify_existing_table(bind: sa.engine.Connection, table: sa.Table) -> None:
     inspector = sa.inspect(bind)
     issues: list[str] = []
     actual_columns = {column["name"]: column for column in inspector.get_columns(table.name)}
+    expected_column_names = {column.name for column in table.columns}
+    unexpected_columns = sorted(set(actual_columns) - expected_column_names)
+    if unexpected_columns:
+        issues.append(f"unexpected columns {unexpected_columns}")
 
     for expected in table.columns:
         actual = actual_columns.get(expected.name)
@@ -245,6 +297,9 @@ def _verify_existing_table(bind: sa.engine.Connection, table: sa.Table) -> None:
     for name, columns in expected_uniques.items():
         if actual_uniques.get(name) != columns:
             issues.append(f"unique constraint {name} differs from expected columns {columns}")
+    unexpected_uniques = sorted(set(actual_uniques) - set(expected_uniques))
+    if unexpected_uniques:
+        issues.append(f"unexpected unique constraints {unexpected_uniques}")
 
     expected_fks = {
         constraint.name: (
@@ -252,6 +307,7 @@ def _verify_existing_table(bind: sa.engine.Connection, table: sa.Table) -> None:
             constraint.elements[0].column.table.name,
             tuple(element.column.name for element in constraint.elements),
             (constraint.ondelete or "").upper(),
+            (constraint.onupdate or "").upper(),
         )
         for constraint in table.foreign_key_constraints
         if constraint.name
@@ -265,10 +321,14 @@ def _verify_existing_table(bind: sa.engine.Connection, table: sa.Table) -> None:
                 fk["referred_table"],
                 tuple(fk["referred_columns"] or ()),
                 (options.get("ondelete") or "").upper(),
+                (options.get("onupdate") or "").upper(),
             )
     for name, definition in expected_fks.items():
         if actual_fks.get(name) != definition:
             issues.append(f"foreign key {name} differs from its expected columns or target")
+    unexpected_fks = sorted(set(actual_fks) - set(expected_fks))
+    if unexpected_fks:
+        issues.append(f"unexpected foreign keys {unexpected_fks}")
 
     expected_checks = {
         constraint.name: str(constraint.sqltext)
@@ -280,14 +340,24 @@ def _verify_existing_table(bind: sa.engine.Connection, table: sa.Table) -> None:
         for constraint in inspector.get_check_constraints(table.name)
         if constraint.get("name")
     }
+    if bind.dialect.name == "postgresql":
+        postgres_expected_checks = _postgres_expected_check_definitions(bind, table)
+    else:
+        postgres_expected_checks = {}
     for name, expected in expected_checks.items():
         actual = actual_checks.get(name)
         if actual is None:
             issues.append(f"missing check constraint {name}")
         elif bind.dialect.name == "sqlite" and _normalize_sql(actual) != _normalize_sql(expected):
             issues.append(f"check constraint {name} has a different definition")
-        elif bind.dialect.name == "postgresql" and not _postgres_check_matches(expected, actual):
-            issues.append(f"check constraint {name} is missing expected predicates")
+        elif (
+            bind.dialect.name == "postgresql"
+            and _normalize_sql(actual) != postgres_expected_checks.get(name)
+        ):
+            issues.append(f"check constraint {name} has a different definition")
+    unexpected_checks = sorted(set(actual_checks) - set(expected_checks))
+    if unexpected_checks:
+        issues.append(f"unexpected check constraints {unexpected_checks}")
 
     expected_indexes = {index.name: index for index in table.indexes}
     actual_indexes = {index["name"]: index for index in inspector.get_indexes(table.name)}
@@ -300,12 +370,10 @@ def _verify_existing_table(bind: sa.engine.Connection, table: sa.Table) -> None:
         options = actual.get("dialect_options") or {}
         actual_where = options.get(f"{bind.dialect.name}_where")
         expected_where = expected.dialect_options[bind.dialect.name].get("where")
-        if bind.dialect.name == "postgresql" and expected_where is not None:
-            predicate = str(actual_where or "").lower()
-            where_matches = (
-                "kind" in predicate and "status" in predicate
-                and "'machine'" in predicate and "'archived'" in predicate and "<>" in predicate
-            )
+        if bind.dialect.name == "postgresql":
+            expected_predicate = _postgres_expected_index_predicate(bind, table, expected)
+            actual_predicate = _normalize_sql(str(actual_where) if actual_where is not None else None)
+            where_matches = actual_predicate == expected_predicate
         else:
             where_matches = (
                 _normalize_sql(str(actual_where) if actual_where is not None else None)
@@ -327,23 +395,31 @@ def _verify_existing_table(bind: sa.engine.Connection, table: sa.Table) -> None:
 
 def _seed_asset_types(bind: sa.engine.Connection) -> None:
     existing = {
-        row.kind: row.id for row in bind.execute(sa.select(asset_types.c.kind, asset_types.c.id))
+        row.kind: (row.id, row.attribute_schema)
+        for row in bind.execute(
+            sa.select(asset_types.c.kind, asset_types.c.id, asset_types.c.attribute_schema)
+        )
     }
+    expected_kinds = {kind for _type_id, kind in _ASSET_TYPE_SEEDS}
+    unexpected_kinds = sorted(set(existing) - expected_kinds)
+    if unexpected_kinds:
+        raise RuntimeError(f"asset_types contains unexpected catalogue kinds {unexpected_kinds}; refusing migration.")
+
     created_at = datetime.now(timezone.utc)
     new_rows = []
     for type_id, kind in _ASSET_TYPE_SEEDS:
-        current_id = existing.get(kind)
-        if current_id is None:
+        current = existing.get(kind)
+        if current is None:
             new_rows.append({
                 "id": type_id,
                 "kind": kind,
                 "attribute_schema": _CLOSED_ATTRIBUTE_SCHEMA,
                 "created_at": created_at,
             })
-        elif current_id != type_id:
+        elif current != (type_id, _CLOSED_ATTRIBUTE_SCHEMA):
             raise RuntimeError(
-                f"asset_types contains kind {kind!r} with unexpected id {current_id!r}; "
-                "refusing to continue because assets reference (id, kind) pairs."
+                f"asset_types kind {kind!r} has an unexpected id or attribute schema; "
+                "refusing to continue because the catalogue is system-owned."
             )
     if new_rows:
         bind.execute(sa.insert(asset_types), new_rows)
