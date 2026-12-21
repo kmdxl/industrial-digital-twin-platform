@@ -79,6 +79,16 @@ def system() -> TestSystem:
             "BEFORE DELETE ON audit_log BEGIN "
             "SELECT RAISE(ABORT, 'audit_log is append-only'); END"
         )
+        connection.exec_driver_sql(
+            "CREATE TRIGGER factory_model_versions_no_update "
+            "BEFORE UPDATE ON factory_model_versions BEGIN "
+            "SELECT RAISE(ABORT, 'published factory model versions are immutable'); END"
+        )
+        connection.exec_driver_sql(
+            "CREATE TRIGGER factory_model_versions_no_delete "
+            "BEFORE DELETE ON factory_model_versions BEGIN "
+            "SELECT RAISE(ABORT, 'published factory model versions are immutable'); END"
+        )
     factory = build_session_factory(engine)
     settings = Settings(
         environment="test",

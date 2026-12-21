@@ -401,3 +401,54 @@ class FactoryModelTemplateApplication(Base):
     applied_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
+
+
+class FactoryModelVersion(Base):
+    """Immutable, factory-scoped computational snapshot created by publication."""
+
+    __tablename__ = "factory_model_versions"
+    __table_args__ = (
+        UniqueConstraint(
+            "factory_id",
+            "organization_id",
+            "version_number",
+            name="uq_factory_model_version_number",
+        ),
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_factory_model_version_factory_org",
+        ),
+        ForeignKeyConstraint(
+            ["published_by_user_id", "organization_id"],
+            ["users.id", "users.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_factory_model_version_publisher_org",
+        ),
+        CheckConstraint("version_number >= 1", name="ck_factory_model_version_number"),
+        CheckConstraint(
+            "source_draft_revision >= 1",
+            name="ck_factory_model_version_source_revision",
+        ),
+        CheckConstraint(
+            "snapshot_schema_version >= 1",
+            name="ck_factory_model_version_schema_version",
+        ),
+        CheckConstraint(
+            "length(trim(snapshot_digest)) = 64",
+            name="ck_factory_model_version_digest_length",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    source_draft_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    snapshot_schema_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    snapshot_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    snapshot: Mapped[dict] = mapped_column(_JSON_DOCUMENT, nullable=False)
+    capability_report: Mapped[dict] = mapped_column(_JSON_DOCUMENT, nullable=False)
+    published_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)

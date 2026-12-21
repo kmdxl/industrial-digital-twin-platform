@@ -21,6 +21,7 @@ from app.models import (
     Factory,
     FactoryModelDraft,
     FactoryModelTemplateApplication,
+    FactoryModelVersion,
     FlowLink,
     Membership,
     Organization,
@@ -30,6 +31,7 @@ from app.security import hash_password
 from app.services.auth import issue_initial_setup_token
 from app.services.factory_model import read_factory_model_draft
 from app.services.factory_template import apply_packaging_template
+from app.services.factory_model_publication import publish_factory_model_version
 
 RUNTIME_URL = os.getenv("IDTP_POSTGRES_TEST_URL")
 MIGRATOR_URL = os.getenv("IDTP_MIGRATION_DATABASE_URL")
@@ -299,7 +301,7 @@ def test_postgres_m1_catalogue_privileges_and_physical_schema():
         with migrator_engine.connect() as connection:
             connection.exec_driver_sql("SET ROLE app_owner")
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0004_m1_packaging_template"
+                "0005_m1_factory_model_versions"
             )
             fk_names = {
                 row[0]
@@ -615,3 +617,128 @@ def test_postgres_template_application_rejects_empty_template_identity():
     finally:
         runtime_engine.dispose()
 
+
+
+
+def test_postgres_published_model_versions_are_immutable_and_sequential_under_concurrency():
+    assert RUNTIME_URL and MIGRATOR_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    migrator_engine = create_engine(MIGRATOR_URL, pool_pre_ping=True)
+    try:
+        with Session(runtime_engine) as db:
+            organization = Organization(
+                name="Published Model Organization",
+                slug=f"published-model-{uuid4().hex[:12]}",
+            )
+            db.add(organization)
+            db.flush()
+            user = User(
+                organization_id=organization.id,
+                email=f"publisher-{uuid4().hex[:10]}@example.invalid",
+                full_name="Model Publisher",
+                password_hash="test-only-not-used",
+            )
+            db.add(user)
+            db.flush()
+            factory = Factory(
+                organization_id=organization.id,
+                name="Published Model Factory",
+                timezone="Europe/Istanbul",
+            )
+            db.add(factory)
+            db.flush()
+            db.add(
+                FactoryModelDraft(
+                    organization_id=organization.id,
+                    factory_id=factory.id,
+                    revision=0,
+                )
+            )
+            db.commit()
+            organization_id = organization.id
+            factory_id = factory.id
+            actor_user_id = user.id
+
+        with Session(runtime_engine) as db:
+            applied = apply_packaging_template(
+                db,
+                organization_id=organization_id,
+                factory_id=factory_id,
+                actor_user_id=actor_user_id,
+                source_ip=None,
+            )
+            assert applied["draft"]["revision"] == 1
+            first = publish_factory_model_version(
+                db,
+                organization_id=organization_id,
+                factory_id=factory_id,
+                expected_revision=1,
+                actor_user_id=actor_user_id,
+                source_ip=None,
+            )
+            first_id = first["id"]
+            assert first["version_number"] == 1
+            assert len(first["snapshot_digest"]) == 64
+
+        barrier = Barrier(2)
+
+        def publish_again() -> int:
+            with Session(runtime_engine) as db:
+                barrier.wait(timeout=10)
+                result = publish_factory_model_version(
+                    db,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
+                    expected_revision=1,
+                    actor_user_id=actor_user_id,
+                    source_ip=None,
+                )
+                return result["version_number"]
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            version_numbers = list(pool.map(lambda _index: publish_again(), range(2)))
+        assert sorted(version_numbers) == [2, 3]
+
+        with runtime_engine.connect() as connection:
+            assert connection.scalar(text("SELECT current_user")) == "app_runtime"
+            privileges = connection.execute(text("""
+                SELECT
+                    has_table_privilege('app_runtime', 'factory_model_versions', 'SELECT'),
+                    has_table_privilege('app_runtime', 'factory_model_versions', 'INSERT'),
+                    has_table_privilege('app_runtime', 'factory_model_versions', 'UPDATE'),
+                    has_table_privilege('app_runtime', 'factory_model_versions', 'DELETE'),
+                    has_table_privilege('app_runtime', 'factory_model_versions', 'TRUNCATE'),
+                    has_table_privilege('app_backup', 'factory_model_versions', 'SELECT'),
+                    has_table_privilege('app_backup', 'factory_model_versions', 'INSERT')
+            """)).one()
+            assert privileges == (True, True, False, False, False, True, False)
+            assert connection.scalar(text(
+                "SELECT count(*) FROM factory_model_versions WHERE factory_id = :factory_id"
+            ), {"factory_id": factory_id}) == 3
+
+        with migrator_engine.connect() as connection:
+            connection.exec_driver_sql("SET ROLE app_owner")
+            with pytest.raises(DBAPIError):
+                connection.execute(
+                    text("UPDATE factory_model_versions SET snapshot_digest = :digest WHERE id = :id"),
+                    {"digest": "0" * 64, "id": first_id},
+                )
+            connection.rollback()
+            connection.exec_driver_sql("SET ROLE app_owner")
+            with pytest.raises(DBAPIError):
+                connection.execute(
+                    text("DELETE FROM factory_model_versions WHERE id = :id"),
+                    {"id": first_id},
+                )
+            connection.rollback()
+
+        with Session(runtime_engine) as db:
+            stored = db.scalar(
+                select(FactoryModelVersion).where(FactoryModelVersion.id == first_id)
+            )
+            assert stored is not None
+            assert stored.version_number == 1
+            assert len(stored.snapshot_digest) == 64
+    finally:
+        runtime_engine.dispose()
+        migrator_engine.dispose()

@@ -11,6 +11,7 @@ from sqlalchemy.engine import Engine
 
 from app.api.factory_models import router as factory_model_router
 from app.api.factory_templates import router as factory_template_router
+from app.api.factory_model_versions import router as factory_model_versions_router
 from app.api.routes import router
 from app.config import Settings, get_settings
 from app.database import build_engine, build_session_factory
@@ -29,7 +30,7 @@ def create_app(settings: Settings | None = None, engine_override: Engine | None 
 
     app = FastAPI(
         title="Industrial Digital Twin Platform API",
-        version="0.1.0-m1a3",
+        version="0.1.0-m1b",
         docs_url="/api/docs" if settings.environment != "production" else None,
         redoc_url=None,
         openapi_url="/api/openapi.json" if settings.environment != "production" else None,
@@ -65,6 +66,7 @@ def create_app(settings: Settings | None = None, engine_override: Engine | None 
     app.include_router(router)
     app.include_router(factory_model_router)
     app.include_router(factory_template_router)
+    app.include_router(factory_model_versions_router)
 
     logging.getLogger("idtp").setLevel(settings.log_level.upper())
     return app

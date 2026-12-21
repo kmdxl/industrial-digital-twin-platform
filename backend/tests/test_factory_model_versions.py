@@ -1,0 +1,277 @@
+"""M1-B publication, deterministic snapshots, capability profile, and access tests."""
+from __future__ import annotations
+
+from copy import deepcopy
+from uuid import uuid4
+
+import pytest
+from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
+from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
+
+from app.models import AuditEvent, FactoryModelVersion
+from app.services.factory_model_publication import canonical_snapshot_bytes, snapshot_sha256
+
+
+def _factory_with_role(system, role: str = "Factory Manager") -> tuple[str, str]:
+    bootstrap_admin(system)
+    admin_csrf = sign_in(system)
+    factory_id = create_factory(system, admin_csrf)
+    assigned = system.client.post(
+        f"/api/v1/admin/users/{system.admin_id}/factory-memberships",
+        headers=csrf_headers(admin_csrf),
+        json={"factory_id": factory_id, "role": role},
+    )
+    assert assigned.status_code == 201, assigned.text
+    system.client.cookies.clear()
+    return factory_id, sign_in(system)
+
+
+def _graph() -> dict:
+    department = str(uuid4())
+    line = str(uuid4())
+    station_a = str(uuid4())
+    station_b = str(uuid4())
+    machine_a = str(uuid4())
+    machine_b = str(uuid4())
+    buffer = str(uuid4())
+    return {
+        "assets": [
+            {"id": department, "kind": "department", "code": "DEP-01", "name": "Department"},
+            {
+                "id": line,
+                "kind": "production_line",
+                "code": "LINE-01",
+                "name": "Line",
+                "parent_id": department,
+            },
+            {
+                "id": station_a,
+                "kind": "station",
+                "code": "ST-01",
+                "name": "Station 1",
+                "parent_id": line,
+                "parallel_policy": "shared_queue",
+            },
+            {
+                "id": station_b,
+                "kind": "station",
+                "code": "ST-02",
+                "name": "Station 2",
+                "parent_id": line,
+            },
+            {
+                "id": machine_a,
+                "kind": "machine",
+                "code": "M-01",
+                "name": "Machine 1",
+                "parent_id": station_a,
+                "sequence": 1,
+            },
+            {
+                "id": machine_b,
+                "kind": "machine",
+                "code": "M-02",
+                "name": "Machine 2",
+                "parent_id": station_b,
+                "sequence": 1,
+            },
+            {
+                "id": buffer,
+                "kind": "buffer",
+                "code": "BUF-01",
+                "name": "Buffer",
+                "parent_id": line,
+                "buffer_capacity": 4,
+            },
+        ],
+        "flow_links": [
+            {"source_asset_id": station_a, "target_asset_id": station_b},
+            {"source_asset_id": station_b, "target_asset_id": station_a},
+            {"source_asset_id": station_a, "target_asset_id": station_a},
+        ],
+    }
+
+
+def _apply_packaging(system, factory_id: str, csrf: str) -> dict:
+    response = system.client.post(
+        f"/api/v1/factories/{factory_id}/templates/packaging",
+        headers=csrf_headers(csrf),
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["draft"]
+
+
+def _publish(system, factory_id: str, csrf: str, revision: int):
+    return system.client.post(
+        f"/api/v1/factories/{factory_id}/model-versions",
+        headers={**csrf_headers(csrf), "If-Match": f'"{revision}"'},
+    )
+
+
+
+def test_canonical_snapshot_bytes_have_a_known_digest_and_reject_floats():
+    snapshot = {"b": "x", "a": 1}
+    assert canonical_snapshot_bytes(snapshot) == b'{"a":1,"b":"x"}'
+    assert snapshot_sha256(snapshot) == "ecf9e98ec0641e23113ff3ce8bdc78d0ddd249886517fd4a7f68cc83d4e65667"
+    with pytest.raises(TypeError):
+        canonical_snapshot_bytes({"layout_value": 1.25})
+
+
+def test_canonical_snapshot_bytes_ignore_object_key_order():
+    first = {
+        "schema_version": 1,
+        "factory_id": "factory-1",
+        "assets": [{"id": "asset-1", "code": "A-1", "kind": "station"}],
+        "flow_links": [],
+    }
+    reordered = {
+        "flow_links": [],
+        "assets": [{"kind": "station", "code": "A-1", "id": "asset-1"}],
+        "factory_id": "factory-1",
+        "schema_version": 1,
+    }
+    assert canonical_snapshot_bytes(first) == canonical_snapshot_bytes(reordered)
+
+
+def test_factory_manager_can_publish_and_read_an_immutable_version(system):
+    factory_id, csrf = _factory_with_role(system)
+    draft = _apply_packaging(system, factory_id, csrf)
+    published = _publish(system, factory_id, csrf, draft["revision"])
+    assert published.status_code == 201, published.text
+
+    body = published.json()
+    assert body["version_number"] == 1
+    assert body["source_draft_revision"] == 1
+    assert body["snapshot_schema_version"] == 1
+    assert len(body["snapshot_digest"]) == 64
+    assert body["snapshot"]["schema_version"] == 1
+    assert body["snapshot"]["factory_id"] == factory_id
+    assert body["snapshot"]["is_demo"] is True
+    assert len(body["snapshot"]["assets"]) == 29
+    assert len(body["snapshot"]["flow_links"]) == 14
+    assert all("layout_x" not in item and "layout_y" not in item for item in body["snapshot"]["assets"])
+
+    history = system.client.get(f"/api/v1/factories/{factory_id}/model-versions")
+    assert history.status_code == 200
+    assert history.json()["count"] == 1
+    assert history.json()["items"][0]["snapshot_digest"] == body["snapshot_digest"]
+
+    read_back = system.client.get(f"/api/v1/factories/{factory_id}/model-versions/1")
+    assert read_back.status_code == 200
+    assert read_back.json()["snapshot"] == body["snapshot"]
+
+    with system.session_factory() as db:
+        audit = db.scalar(
+            select(AuditEvent).where(
+                AuditEvent.factory_id == factory_id,
+                AuditEvent.event_type == "factory_model.version_published",
+            )
+        )
+        assert audit is not None
+        assert audit.outcome == "success"
+        assert audit.metadata_json["model_version_id"] == body["id"]
+        assert audit.metadata_json["snapshot_digest"] == body["snapshot_digest"]
+
+
+def test_layout_only_draft_changes_do_not_change_computational_digest(system):
+    factory_id, csrf = _factory_with_role(system)
+    draft = _apply_packaging(system, factory_id, csrf)
+    first = _publish(system, factory_id, csrf, draft["revision"])
+    assert first.status_code == 201, first.text
+
+    changed = deepcopy(draft)
+    station = next(item for item in changed["assets"] if item["kind"] == "station")
+    station["layout_x"] = 987.25
+    station["layout_y"] = 654.5
+    revision = draft["revision"]
+    saved = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": f'"{revision}"'},
+        json={"assets": changed["assets"], "flow_links": changed["flow_links"]},
+    )
+    assert saved.status_code == 200, saved.text
+
+    second = _publish(system, factory_id, csrf, saved.json()["revision"])
+    assert second.status_code == 201, second.text
+    assert second.json()["version_number"] == 2
+    assert second.json()["snapshot_digest"] == first.json()["snapshot_digest"]
+    assert second.json()["snapshot"] == first.json()["snapshot"]
+
+
+def test_publish_keeps_flow_cycles_as_capability_warnings(system):
+    factory_id, csrf = _factory_with_role(system)
+    graph = _graph()
+    station_a = next(item for item in graph["assets"] if item["code"] == "ST-01")
+    station_a["parallel_policy"] = None
+    graph["assets"].append(
+        {
+            "id": str(uuid4()),
+            "kind": "machine",
+            "code": "M-03",
+            "name": "Second parallel machine",
+            "parent_id": station_a["id"],
+            "sequence": 2,
+        }
+    )
+    saved = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json=graph,
+    )
+    assert saved.status_code == 200, saved.text
+
+    published = _publish(system, factory_id, csrf, saved.json()["revision"])
+    assert published.status_code == 201, published.text
+    report = published.json()["capability_report"]
+    codes = {item["code"] for item in report["warnings"]}
+    assert {"FLOW_SELF_LOOP", "FLOW_CYCLE", "PARALLEL_POLICY_REQUIRED"} <= codes
+    assert report["within_supported_topology"] is False
+    assert report["analysis_boundary"].startswith("Cycle, self-loop")
+
+
+def test_empty_draft_cannot_be_published(system):
+    factory_id, csrf = _factory_with_role(system)
+    rejected = _publish(system, factory_id, csrf, 0)
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"]["code"] == "MODEL_REQUIRES_ACTIVE_LINE"
+    history = system.client.get(f"/api/v1/factories/{factory_id}/model-versions")
+    assert history.status_code == 200
+    assert history.json()["count"] == 0
+
+
+def test_publish_permission_is_separate_from_version_read_permission(system):
+    factory_id, csrf = _factory_with_role(system, "Process Engineer / Analyst")
+    denied = _publish(system, factory_id, csrf, 0)
+    assert denied.status_code == 404
+    history = system.client.get(f"/api/v1/factories/{factory_id}/model-versions")
+    assert history.status_code == 200
+    assert history.json()["count"] == 0
+
+
+def test_sqlite_rejects_updates_and_deletes_of_published_versions(system):
+    factory_id, csrf = _factory_with_role(system)
+    draft = _apply_packaging(system, factory_id, csrf)
+    published = _publish(system, factory_id, csrf, draft["revision"])
+    assert published.status_code == 201, published.text
+    version_id = published.json()["id"]
+
+    with pytest.raises(DBAPIError):
+        with system.engine.begin() as connection:
+            connection.exec_driver_sql(
+                "UPDATE factory_model_versions SET snapshot_digest = ? WHERE id = ?",
+                ("0" * 64, version_id),
+            )
+    with pytest.raises(DBAPIError):
+        with system.engine.begin() as connection:
+            connection.exec_driver_sql(
+                "DELETE FROM factory_model_versions WHERE id = ?",
+                (version_id,),
+            )
+
+    with system.session_factory() as db:
+        version = db.scalar(
+            select(FactoryModelVersion).where(FactoryModelVersion.id == version_id)
+        )
+        assert version is not None
+        assert len(version.snapshot_digest) == 64
