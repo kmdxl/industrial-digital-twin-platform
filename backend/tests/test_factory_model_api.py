@@ -6,7 +6,15 @@ from uuid import uuid4
 from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
 from sqlalchemy import select
 
-from app.models import Asset, AuditEvent, FactoryModelDraft, Membership, User
+from app.models import (
+    Asset,
+    AuditEvent,
+    Factory,
+    FactoryModelDraft,
+    Membership,
+    Organization,
+    User,
+)
 from app.security import hash_password
 
 
@@ -313,4 +321,52 @@ def test_archive_transition_is_audited_once_per_batch_not_per_save(system):
         ).all()
         assert len(events) == 1
         assert events[0].metadata_json["count"] == 1
+
+
+def test_viewer_cannot_read_or_replace_factory_model_draft(system):
+    factory_id, csrf = _factory_with_role(system, "Viewer")
+    url = f"/api/v1/factories/{factory_id}/model-draft"
+    read = system.client.get(url)
+    assert read.status_code == 404
+    write = system.client.put(
+        url,
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json={"assets": [], "flow_links": []},
+    )
+    assert write.status_code == 404
+
+
+def test_cross_organization_factory_draft_idor_is_concealed(system):
+    bootstrap_admin(system)
+    admin_csrf = sign_in(system)
+    own_factory_id = create_factory(system, admin_csrf, name="Authorized Factory")
+    assigned = system.client.post(
+        f"/api/v1/admin/users/{system.admin_id}/factory-memberships",
+        headers=csrf_headers(admin_csrf),
+        json={"factory_id": own_factory_id, "role": "Factory Manager"},
+    )
+    assert assigned.status_code == 201
+
+    with system.session_factory() as db:
+        other_org = Organization(name="Other Organization", slug="other-organization")
+        db.add(other_org)
+        db.flush()
+        other_factory = Factory(
+            organization_id=other_org.id,
+            name="Other Organization Factory",
+            timezone="Europe/Istanbul",
+        )
+        db.add(other_factory)
+        db.flush()
+        db.add(
+            FactoryModelDraft(
+                organization_id=other_org.id,
+                factory_id=other_factory.id,
+            )
+        )
+        db.commit()
+        other_factory_id = other_factory.id
+
+    denied = system.client.get(f"/api/v1/factories/{other_factory_id}/model-draft")
+    assert denied.status_code == 404
 

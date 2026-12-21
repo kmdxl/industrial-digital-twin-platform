@@ -4,38 +4,30 @@ from __future__ import annotations
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    FiniteFloat,
-    StrictInt,
-    field_validator,
-    model_validator,
-)
+import pydantic
 
 
 AssetKind = Literal["department", "production_line", "station", "machine", "buffer"]
 AssetStatus = Literal["active", "archived"]
 
 
-class AssetDraftInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class AssetDraftInput(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     id: UUID
     kind: AssetKind
-    code: str = Field(min_length=1, max_length=64)
-    name: str = Field(min_length=1, max_length=160)
+    code: str = pydantic.Field(min_length=1, max_length=64)
+    name: str = pydantic.Field(min_length=1, max_length=160)
     parent_id: UUID | None = None
     status: AssetStatus = "active"
-    attributes: dict[str, Any] = Field(default_factory=dict)
-    sequence: StrictInt | None = None
-    parallel_policy: str | None = Field(default=None, max_length=40)
-    buffer_capacity: StrictInt | None = None
-    layout_x: FiniteFloat | None = None
-    layout_y: FiniteFloat | None = None
+    attributes: dict[str, Any] = pydantic.Field(default_factory=dict)
+    sequence: pydantic.StrictInt | None = None
+    parallel_policy: str | None = pydantic.Field(default=None, max_length=40)
+    buffer_capacity: pydantic.StrictInt | None = None
+    layout_x: pydantic.FiniteFloat | None = None
+    layout_y: pydantic.FiniteFloat | None = None
 
-    @field_validator("code", "name")
+    @pydantic.field_validator("code", "name")
     @classmethod
     def trim_required_text(cls, value: str) -> str:
         value = value.strip()
@@ -43,7 +35,7 @@ class AssetDraftInput(BaseModel):
             raise ValueError("must contain non-whitespace characters")
         return value
 
-    @field_validator("parallel_policy")
+    @pydantic.field_validator("parallel_policy")
     @classmethod
     def normalize_parallel_policy(cls, value: str | None) -> str | None:
         if value is None:
@@ -53,7 +45,7 @@ class AssetDraftInput(BaseModel):
             raise ValueError("parallel_policy must be null or a non-empty value")
         return normalized
 
-    @model_validator(mode="after")
+    @pydantic.model_validator(mode="after")
     def validate_kind_fields(self) -> "AssetDraftInput":
         if self.kind == "machine":
             if self.sequence is None or self.sequence < 1:
@@ -78,16 +70,16 @@ class AssetDraftInput(BaseModel):
         return self
 
 
-class FlowLinkDraftInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class FlowLinkDraftInput(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     source_asset_id: UUID
     target_asset_id: UUID
     kind: Literal["material_flow"] = "material_flow"
 
 
-class FactoryModelDraftPut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class FactoryModelDraftPut(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra="forbid")
 
-    assets: list[AssetDraftInput] = Field(max_length=5000)
-    flow_links: list[FlowLinkDraftInput] = Field(max_length=20000)
+    assets: list[AssetDraftInput] = pydantic.Field(max_length=5000)
+    flow_links: list[FlowLinkDraftInput] = pydantic.Field(max_length=20000)

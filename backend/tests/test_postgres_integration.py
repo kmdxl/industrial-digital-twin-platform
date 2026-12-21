@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import os
+from threading import Barrier
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, func, select, text
+from sqlalchemy import create_engine, func, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -18,6 +19,7 @@ from app.models import (
     AssetType,
     AuditEvent,
     Factory,
+    FactoryModelDraft,
     FlowLink,
     Membership,
     Organization,
@@ -376,5 +378,63 @@ def test_postgres_m1_tenant_scope_and_cyclic_draft_graph():
             with pytest.raises(DBAPIError):
                 add_asset(org_b.id, factory_b, "station", "CROSS-TENANT", station_a)
             db.rollback()
+    finally:
+        runtime_engine.dispose()
+
+def test_postgres_factory_draft_revision_is_atomic_compare_and_swap():
+    assert RUNTIME_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        with Session(runtime_engine) as db:
+            organization = Organization(
+                name="Draft CAS Organization",
+                slug=f"draft-cas-{uuid4().hex[:12]}",
+            )
+            db.add(organization)
+            db.flush()
+            factory = Factory(
+                organization_id=organization.id,
+                name="Draft CAS Factory",
+                timezone="Europe/Istanbul",
+            )
+            db.add(factory)
+            db.flush()
+            draft = FactoryModelDraft(
+                organization_id=organization.id,
+                factory_id=factory.id,
+                revision=0,
+            )
+            db.add(draft)
+            db.commit()
+            draft_id = draft.id
+            organization_id = organization.id
+            factory_id = factory.id
+
+        barrier = Barrier(2)
+
+        def attempt_revision_update() -> int:
+            with runtime_engine.begin() as connection:
+                barrier.wait(timeout=10)
+                result = connection.execute(
+                    update(FactoryModelDraft)
+                    .where(
+                        FactoryModelDraft.id == draft_id,
+                        FactoryModelDraft.organization_id == organization_id,
+                        FactoryModelDraft.factory_id == factory_id,
+                        FactoryModelDraft.revision == 0,
+                    )
+                    .values(revision=FactoryModelDraft.revision + 1)
+                )
+                return result.rowcount
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(lambda _index: attempt_revision_update(), range(2)))
+
+        assert sorted(outcomes) == [0, 1]
+        with Session(runtime_engine) as db:
+            revision = db.scalar(
+                select(FactoryModelDraft.revision).where(FactoryModelDraft.id == draft_id)
+            )
+            assert revision == 1
     finally:
         runtime_engine.dispose()
