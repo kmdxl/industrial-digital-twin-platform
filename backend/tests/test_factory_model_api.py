@@ -346,6 +346,8 @@ def test_cross_organization_factory_draft_idor_is_concealed(system):
         json={"factory_id": own_factory_id, "role": "Factory Manager"},
     )
     assert assigned.status_code == 201
+    system.client.cookies.clear()
+    sign_in(system)
 
     with system.session_factory() as db:
         other_org = Organization(name="Other Organization", slug="other-organization")
