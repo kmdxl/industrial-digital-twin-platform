@@ -133,14 +133,14 @@ def replace_production_line_calendar(
     actor_user_id: str,
     source_ip: str | None,
 ) -> dict[str, Any]:
-    _factory, _line = _get_line(
+    factory, _line = _get_line(
         db,
         organization_id=organization_id,
         factory_id=factory_id,
         line_asset_id=line_asset_id,
     )
     payloads = [row.model_dump(mode="json", exclude_none=True) for row in rows]
-    normalized = validate_calendar_rows(payloads)
+    normalized = validate_calendar_rows(payloads, timezone_name=factory.timezone)
     calendar = db.scalar(
         select(ProductionLineCalendar).where(
             ProductionLineCalendar.organization_id == organization_id,
