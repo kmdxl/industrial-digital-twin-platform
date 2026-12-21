@@ -68,6 +68,7 @@ def _graph() -> dict:
                 "code": "ST-02",
                 "name": "Station 2",
                 "parent_id": line,
+                "parallel_policy": None,
             },
             {
                 "id": machine_a,
