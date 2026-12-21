@@ -32,6 +32,8 @@ import {
 
   const translations = {
     ar: {
+      pageTitle: "منصة التوأم الرقمي الصناعي",
+      brandSubtitle: "منصة · نموذج المصنع",
       eyebrow: "بيئة تشغيل محلية",
       title: "الأساس الصناعي يبدأ من هنا.",
       intro: "نموذج رقمي قابل للتكوين لخطوط الإنتاج. لا تتصل المنصة بمعدات المصنع ولا ترسل أوامر تحكم.",
@@ -56,6 +58,7 @@ import {
       logout: "تسجيل الخروج",
       needToken: "التثبيت يحتاج رمز إعداد. نفّذ أمر issue-setup-token على الخادم.",
       ready: "الخدمة جاهزة",
+      apiUnavailable: "تعذر الاتصال بواجهة الخدمة.",
       setupDone: "الإعداد مكتمل. سجّل الدخول.",
       authError: "تعذر إكمال الطلب. تحقق من البيانات أو الصلاحيات.",
       loginSuccess: "تم تسجيل الدخول.",
@@ -190,6 +193,8 @@ import {
       noMachines: "لا توجد آلات مرتبطة بهذه المحطة."
     },
     en: {
+      pageTitle: "Industrial Digital Twin Platform",
+      brandSubtitle: "Platform · Factory Model",
       eyebrow: "LOCAL DEPLOYMENT",
       title: "The industrial foundation starts here.",
       intro: "A configurable digital model for production lines. The platform does not connect to factory equipment or send control commands.",
@@ -214,6 +219,7 @@ import {
       logout: "Sign out",
       needToken: "This installation needs a setup token. Run issue-setup-token on the host.",
       ready: "Service ready",
+      apiUnavailable: "The service API is unavailable.",
       setupDone: "Setup complete. Sign in.",
       authError: "The request could not be completed. Check the values or your permissions.",
       loginSuccess: "Signed in.",
@@ -1627,7 +1633,7 @@ import {
   }
 
   initialize().catch(function (error) {
-    $("#system-status").textContent = "API unavailable";
+    $("#system-status").textContent = t("apiUnavailable");
     $("#system-status").classList.add("warn");
     setMessage(error.message, "error");
   });
