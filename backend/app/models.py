@@ -460,3 +460,96 @@ class FactoryModelVersion(Base):
     capability_report: Mapped[dict] = mapped_column(_JSON_DOCUMENT, nullable=False)
     published_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class ProductionLineCalendar(Base):
+    """Single revisioned calendar aggregate for one production line."""
+
+    __tablename__ = "production_line_calendars"
+    __table_args__ = (
+        UniqueConstraint(
+            "factory_id",
+            "organization_id",
+            "line_asset_id",
+            name="uq_production_line_calendar_line",
+        ),
+        UniqueConstraint(
+            "id",
+            "organization_id",
+            "factory_id",
+            name="uq_production_line_calendar_scope",
+        ),
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_production_line_calendar_factory_org",
+        ),
+        ForeignKeyConstraint(
+            ["line_asset_id", "factory_id", "organization_id"],
+            ["assets.id", "assets.factory_id", "assets.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_production_line_calendar_line_scope",
+        ),
+        CheckConstraint("revision >= 1", name="ck_production_line_calendar_revision"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    line_asset_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+
+
+class ProductionLineCalendarRow(Base):
+    """Typed calendar definition row belonging to a revisioned line calendar."""
+
+    __tablename__ = "production_line_calendar_rows"
+    __table_args__ = (
+        UniqueConstraint("calendar_id", "position", name="uq_production_line_calendar_row_position"),
+        ForeignKeyConstraint(
+            ["calendar_id", "organization_id", "factory_id"],
+            [
+                "production_line_calendars.id",
+                "production_line_calendars.organization_id",
+                "production_line_calendars.factory_id",
+            ],
+            ondelete="CASCADE",
+            name="fk_production_line_calendar_row_scope",
+        ),
+        CheckConstraint(
+            "row_type IN ('shift', 'exception', 'planned_stop')",
+            name="ck_production_line_calendar_row_type",
+        ),
+        CheckConstraint(
+            "weekday IS NULL OR weekday BETWEEN 1 AND 7",
+            name="ck_production_line_calendar_row_weekday",
+        ),
+        CheckConstraint("position >= 0", name="ck_production_line_calendar_row_position"),
+        CheckConstraint(
+            "(start_utc_offset IS NULL OR start_utc_offset <> '-00:00') AND "
+            "(end_utc_offset IS NULL OR end_utc_offset <> '-00:00')",
+            name="ck_production_line_calendar_row_known_offsets",
+        ),
+        Index("ix_production_line_calendar_rows_scope", "organization_id", "factory_id", "calendar_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    calendar_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    row_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    shift_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    weekday: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    start_local_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    end_local_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    exception_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    valid_from: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    valid_to: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    start_utc_offset: Mapped[str | None] = mapped_column(String(6), nullable=True)
+    end_utc_offset: Mapped[str | None] = mapped_column(String(6), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
