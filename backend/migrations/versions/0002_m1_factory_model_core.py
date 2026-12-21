@@ -189,6 +189,9 @@ def _postgres_check_matches(expected: str, actual: str) -> bool:
     operators = re.findall(r"<>|>=|<=|(?<![<>=])=(?!=)", expected)
     requires_in = re.search(r"\bin\s*\(", expected) is not None
     has_in_semantics = " in " in f" {actual} " or "any" in actual
+    # PostgreSQL may simplify a one-value IN list to a text equality predicate.
+    if requires_in and len(literals) == 1:
+        has_in_semantics = has_in_semantics or bool(re.search(r"(?<![<>=])=(?!=)", actual))
     return (
         all(literal in actual for literal in literals)
         and all(token in actual for token in identifiers)
