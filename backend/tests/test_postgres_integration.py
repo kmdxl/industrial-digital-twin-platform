@@ -301,7 +301,7 @@ def test_postgres_m1_catalogue_privileges_and_physical_schema():
         with migrator_engine.connect() as connection:
             connection.exec_driver_sql("SET ROLE app_owner")
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0006_m1_line_entry_nodes"
+                "0007_m1_factory_line_calendars"
             )
             assert connection.scalar(text(
                 "SELECT EXISTS (SELECT 1 FROM pg_constraint "
