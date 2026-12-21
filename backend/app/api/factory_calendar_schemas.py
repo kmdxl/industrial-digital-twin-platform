@@ -1,8 +1,8 @@
 """Pydantic contracts for production-line calendars."""
 from __future__ import annotations
 
-import re
 from datetime import date as Date, datetime, time
+import re
 from typing import Literal
 
 import pydantic
@@ -87,7 +87,10 @@ class FactoryCalendarRowInput(pydantic.BaseModel):
                 raise ValueError("An extra_working exception requires both local-time boundaries.")
         else:
             if (self.date is None) == (self.weekday is None) or not has_start:
-                raise ValueError("A planned_stop requires exactly one of date or weekday and both local-time boundaries.")
+                raise ValueError(
+                    "A planned_stop requires exactly one of date or weekday "
+                    "and both local-time boundaries."
+                )
             if self.shift_code is not None or self.exception_kind is not None:
                 raise ValueError("A planned_stop cannot contain shift_code or exception_kind.")
         return self
