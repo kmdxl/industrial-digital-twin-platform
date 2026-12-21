@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import create_engine, select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -28,10 +29,9 @@ pytestmark = pytest.mark.skipif(
 def test_calendar_schema_roles_and_factory_scope_constraints():
     assert RUNTIME_URL and BACKUP_PASSWORD
     runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
-    backup_url = RUNTIME_URL.replace(
-        "app_runtime:",
-        f"app_backup:{BACKUP_PASSWORD}",
-        1,
+    backup_url = make_url(RUNTIME_URL).set(
+        username="app_backup",
+        password=BACKUP_PASSWORD,
     )
     backup_engine = create_engine(backup_url, pool_pre_ping=True)
     try:
