@@ -31,7 +31,7 @@ class _Resolution:
 
 
 def _as_date(value: date | str | None) -> date | None:
-    if value is None or isinstance(value, date) and not isinstance(value, datetime):
+    if value is None or (isinstance(value, date) and not isinstance(value, datetime)):
         return value
     try:
         return date.fromisoformat(str(value))
@@ -49,7 +49,9 @@ def _as_time(value: time | str | None) -> time | None:
     try:
         parsed = time.fromisoformat(str(value))
     except ValueError as exc:
-        raise CalendarDefinitionError("INVALID_LOCAL_TIME", "Calendar local times must use HH:MM format.") from exc
+        raise CalendarDefinitionError(
+            "INVALID_LOCAL_TIME", "Calendar local times must use HH:MM format."
+        ) from exc
     if parsed.second or parsed.microsecond or parsed.tzinfo is not None:
         raise CalendarDefinitionError("INVALID_LOCAL_TIME", "Calendar local times must use HH:MM without seconds or offsets.")
     return parsed
@@ -59,12 +61,16 @@ def _offset_delta(value: str | None) -> timedelta | None:
     if value is None:
         return None
     if len(value) != 6 or value[0] not in "+-" or value[3] != ":":
-        raise CalendarDefinitionError("INVALID_CALENDAR_UTC_OFFSET", "UTC offsets must use the exact ±HH:MM format.")
+        raise CalendarDefinitionError(
+            "INVALID_CALENDAR_UTC_OFFSET", "UTC offsets must use the exact ±HH:MM format."
+        )
     try:
         hours = int(value[1:3])
         minutes = int(value[4:6])
     except ValueError as exc:
-        raise CalendarDefinitionError("INVALID_CALENDAR_UTC_OFFSET", "UTC offsets must use the exact ±HH:MM format.") from exc
+        raise CalendarDefinitionError(
+            "INVALID_CALENDAR_UTC_OFFSET", "UTC offsets must use the exact ±HH:MM format."
+        ) from exc
     if hours > 23 or minutes > 59 or value == "-00:00":
         raise CalendarDefinitionError("INVALID_CALENDAR_UTC_OFFSET", "The supplied UTC offset is not a known valid offset.")
     result = timedelta(hours=hours, minutes=minutes)
@@ -196,7 +202,12 @@ def _clip(
 
 
 def _duration_ms(intervals: list[tuple[datetime, datetime]]) -> int:
-    return sum(int((end - start).total_seconds() * 1000) for start, end in intervals)
+    return sum(
+        (end - start).days * 86_400_000
+        + (end - start).seconds * 1000
+        + (end - start).microseconds // 1000
+        for start, end in intervals
+    )
 
 
 def _local_window(
@@ -288,7 +299,7 @@ def _validate_conflicts(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 item.get(field)
                 for field in (
                     "row_type", "date", "exception_kind", "start_local_time", "end_local_time",
-                    "start_utc_offset", "end_utc_offset", "note",
+                    "start_utc_offset", "end_utc_offset", "note", "reason",
                 )
             )
             if identity in seen_exact:
@@ -367,13 +378,18 @@ def validate_calendar_rows(
     timezone_name: str | None = None,
 ) -> list[dict[str, Any]]:
     if len(rows) > 1000:
-        raise CalendarDefinitionError("CALENDAR_TOO_MANY_ROWS", "A production-line calendar may contain at most 1000 rows.")
+        raise CalendarDefinitionError(
+            "CALENDAR_TOO_MANY_ROWS",
+            "A production-line calendar may contain at most 1000 rows.",
+        )
     normalized = _validate_conflicts(rows)
     if timezone_name is not None:
         try:
             zone = ZoneInfo(timezone_name)
         except (ZoneInfoNotFoundError, ValueError) as exc:
-            raise CalendarDefinitionError("INVALID_IANA_TIMEZONE", "A valid IANA factory timezone is required.") from exc
+            raise CalendarDefinitionError(
+                "INVALID_IANA_TIMEZONE", "A valid IANA factory timezone is required."
+            ) from exc
         for row in normalized:
             row_date = _as_date(row.get("date"))
             if row_date is None:
@@ -434,7 +450,7 @@ def evaluate_calendar(
     warnings: list[dict[str, Any]] = []
     affected = False
 
-    for row_index, row in enumerate(normalized):
+    for row in normalized:
         row_type = row.get("row_type")
         if row_type == "exception" and row.get("exception_kind") == "non_working" and not row.get("start_local_time"):
             exact_date = _as_date(row.get("date"))
