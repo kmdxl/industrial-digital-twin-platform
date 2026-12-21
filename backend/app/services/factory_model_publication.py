@@ -203,7 +203,10 @@ def evaluate_capability_profile(
                     "code": "FLOW_SELF_LOOP",
                     "asset_ids": [asset_id],
                     "path": [asset_id, asset_id],
-                    "message": "A material-flow self-loop is stored in the draft and is not supported by the first production-line profile.",
+                    "message": (
+                        "A material-flow self-loop is stored in the draft and is not supported "
+                        "by the first production-line profile."
+                    ),
                 }
             )
 
@@ -229,7 +232,10 @@ def evaluate_capability_profile(
                     "code": "UNSUPPORTED_PARALLEL_POLICY",
                     "asset_ids": [station["id"]],
                     "path": [],
-                    "message": "The station declares a parallel-machine policy that is not supported by the first profile.",
+                    "message": (
+                        "The station declares a parallel-machine policy that is not supported "
+                        "by the first profile."
+                    ),
                 }
             )
         elif machine_count > 1 and policy != _SUPPORTED_PARALLEL_POLICY:
@@ -249,7 +255,8 @@ def evaluate_capability_profile(
         "warnings": warnings,
         "analysis_boundary": (
             "Cycle, self-loop, and parallel-machine policy checks are evaluated. "
-            "Unreachable-node analysis is deferred because the current model has no explicit production-line entry-node contract."
+            "Unreachable-node analysis is deferred because the current model has no explicit "
+            "production-line entry-node contract."
         ),
     }
 

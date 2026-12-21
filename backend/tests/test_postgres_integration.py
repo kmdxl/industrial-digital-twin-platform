@@ -30,8 +30,8 @@ from app.models import (
 from app.security import hash_password
 from app.services.auth import issue_initial_setup_token
 from app.services.factory_model import read_factory_model_draft
-from app.services.factory_template import apply_packaging_template
 from app.services.factory_model_publication import publish_factory_model_version
+from app.services.factory_template import apply_packaging_template
 
 RUNTIME_URL = os.getenv("IDTP_POSTGRES_TEST_URL")
 MIGRATOR_URL = os.getenv("IDTP_MIGRATION_DATABASE_URL")

@@ -77,7 +77,10 @@ def post_model_version(
         db.rollback()
         raise HTTPException(
             status_code=409,
-            detail={"code": "MODEL_VERSION_CONFLICT", "message": "The model version conflicted with a database constraint."},
+            detail={
+                "code": "MODEL_VERSION_CONFLICT",
+                "message": "The model version conflicted with a database constraint.",
+            },
         ) from exc
 
 
