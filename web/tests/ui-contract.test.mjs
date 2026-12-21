@@ -148,7 +148,7 @@ test("HTML and JavaScript translation keys exist in both Arabic and English", fu
 
 
 test("Nginx serves the browser ES module with a JavaScript MIME type", function () {
-));
+  assert.ok(nginx.includes(".mjs$"));
   assert.ok(nginx.includes("default_type application/javascript;"));
 });
 
