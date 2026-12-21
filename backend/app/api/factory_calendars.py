@@ -29,7 +29,10 @@ def _expected_revision(value: str | None) -> int:
     if value is None:
         raise HTTPException(
             status_code=428,
-            detail={"code": "IF_MATCH_REQUIRED", "message": "If-Match is required to replace a production-line calendar."},
+            detail={
+                "code": "IF_MATCH_REQUIRED",
+                "message": "If-Match is required to replace a production-line calendar.",
+            },
         )
     match = _ETAG_RE.fullmatch(value.strip())
     if match is None:
@@ -101,7 +104,10 @@ def put_production_line_calendar(
         db.rollback()
         raise HTTPException(
             status_code=412,
-            detail={"code": "CALENDAR_REVISION_CONFLICT", "message": "The calendar changed. Reload it before saving again."},
+            detail={
+                "code": "CALENDAR_REVISION_CONFLICT",
+                "message": "The calendar changed. Reload it before saving again.",
+            },
         ) from exc
     except CalendarNotFound as exc:
         db.rollback()
@@ -116,7 +122,10 @@ def put_production_line_calendar(
         db.rollback()
         raise HTTPException(
             status_code=409,
-            detail={"code": "CALENDAR_CONSTRAINT_CONFLICT", "message": "The calendar conflicts with a persisted constraint."},
+            detail={
+                "code": "CALENDAR_CONSTRAINT_CONFLICT",
+                "message": "The calendar conflicts with a persisted constraint.",
+            },
         ) from exc
     _set_etag(response, result["revision"])
     return result
