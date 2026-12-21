@@ -79,6 +79,7 @@ class Factory(Base):
     )
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     timezone: Mapped[str] = mapped_column(String(80), nullable=False)
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
@@ -361,4 +362,42 @@ class FactoryModelDraft(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
     )
+
+class FactoryModelTemplateApplication(Base):
+    """Immutable provenance marker for a versioned factory-model template application."""
+
+    __tablename__ = "factory_model_template_applications"
+    __table_args__ = (
+        UniqueConstraint(
+            "factory_id",
+            "organization_id",
+            "template_key",
+            "template_version",
+            name="uq_factory_template_application_version",
+        ),
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_factory_template_application_factory_org",
+        ),
+        ForeignKeyConstraint(
+            ["applied_by_user_id", "organization_id"],
+            ["users.id", "users.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_factory_template_application_actor_org",
+        ),
+        CheckConstraint("length(trim(template_key)) > 0", name="ck_factory_template_application_key"),
+        CheckConstraint("length(trim(template_version)) > 0", name="ck_factory_template_application_version"),
+        CheckConstraint("applied_revision >= 1", name="ck_factory_template_application_revision"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    template_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    template_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    applied_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    applied_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
