@@ -358,7 +358,8 @@ def test_draft_state_migration_creates_table_for_existing_0002_database(tmp_path
             )
             connection.exec_driver_sql(
                 "INSERT INTO factories (id, organization_id, name, timezone, status, created_at) "
-                "VALUES ('factory-existing', 'org-existing', 'Existing Factory', 'Europe/Istanbul', 'active', CURRENT_TIMESTAMP)"
+                "VALUES ('factory-existing', 'org-existing', 'Existing Factory', "
+                "'Europe/Istanbul', 'active', CURRENT_TIMESTAMP)"
             )
         command.upgrade(config, "head")
         with engine.connect() as connection:

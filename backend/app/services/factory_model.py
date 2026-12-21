@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.factory_model_schemas import FactoryModelDraftPut
 from app.models import Asset, AssetType, FactoryModelDraft, FlowLink, utc_now
+from app.services.audit import record_event
 
 
 class DraftValidationError(Exception):
@@ -216,6 +217,8 @@ def replace_factory_model_draft(
     factory_id: str,
     expected_revision: int,
     payload: FactoryModelDraftPut,
+    actor_user_id: str,
+    source_ip: str | None,
 ) -> dict:
     draft = db.scalar(
         select(FactoryModelDraft.id, FactoryModelDraft.revision).where(
@@ -295,6 +298,17 @@ def replace_factory_model_draft(
     ]
     desired = _validate_graph(incoming, existing_by_id, links)
 
+    archived_ids = sorted(
+        asset_id
+        for asset_id, asset in existing_by_id.items()
+        if asset.status == "active" and desired[asset_id]["status"] == "archived"
+    )
+    reactivated_ids = sorted(
+        asset_id
+        for asset_id, asset in existing_by_id.items()
+        if asset.status == "archived" and desired[asset_id]["status"] == "active"
+    )
+
     type_ids = dict(db.execute(select(AssetType.kind, AssetType.id)).all())
     if any(data["kind"] not in type_ids for data in desired.values()):
         raise DraftValidationError("ASSET_TYPE_MISSING", "The system asset-type catalogue is incomplete.")
@@ -372,5 +386,28 @@ def replace_factory_model_draft(
             for link in links
         ]
     )
+    if archived_ids:
+        record_event(
+            db,
+            organization_id=organization_id,
+            actor_user_id=actor_user_id,
+            factory_id=factory_id,
+            event_type="factory_model.assets_archived",
+            outcome="success",
+            source_ip=source_ip,
+            metadata={"asset_ids": archived_ids, "count": len(archived_ids)},
+        )
+    if reactivated_ids:
+        record_event(
+            db,
+            organization_id=organization_id,
+            actor_user_id=actor_user_id,
+            factory_id=factory_id,
+            event_type="factory_model.assets_reactivated",
+            outcome="success",
+            source_ip=source_ip,
+            metadata={"asset_ids": reactivated_ids, "count": len(reactivated_ids)},
+        )
+
     db.commit()
     return read_factory_model_draft(db, organization_id=organization_id, factory_id=factory_id)

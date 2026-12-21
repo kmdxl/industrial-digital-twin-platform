@@ -266,6 +266,12 @@ def test_postgres_m1_catalogue_privileges_and_physical_schema():
                 "SELECT has_table_privilege('app_backup', 'asset_types', 'INSERT')"
             )) is False
             assert connection.scalar(text("SELECT count(*) FROM asset_types")) == len(ASSET_KINDS)
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_runtime', 'factory_model_drafts', 'UPDATE')"
+            )) is True
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_backup', 'factory_model_drafts', 'SELECT')"
+            )) is True
 
         with migrator_engine.connect() as connection:
             connection.exec_driver_sql("SET ROLE app_owner")

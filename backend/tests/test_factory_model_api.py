@@ -267,3 +267,47 @@ def test_process_engineer_can_edit_factory_model_draft(system):
     )
     assert response.status_code == 200, response.text
     assert response.json()["revision"] == 1
+
+
+def test_duplicate_active_machine_sequence_is_rejected_without_revision_change(system):
+    factory_id, csrf = _factory_with_role(system)
+    graph = _graph()
+    graph["assets"][5]["parent_id"] = graph["assets"][3]["parent_id"]
+    graph["assets"][5]["sequence"] = 1
+    response = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json=graph,
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "DUPLICATE_MACHINE_SEQUENCE"
+    current = system.client.get(f"/api/v1/factories/{factory_id}/model-draft")
+    assert current.headers["etag"] == '"0"'
+
+
+def test_archive_transition_is_audited_once_per_batch_not_per_save(system):
+    factory_id, csrf = _factory_with_role(system)
+    graph = _graph()
+    saved = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"0"'},
+        json=graph,
+    )
+    assert saved.status_code == 200, saved.text
+    smaller = {"assets": graph["assets"][1:4] + graph["assets"][5:], "flow_links": graph["flow_links"]}
+    archived = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": '"1"'},
+        json=smaller,
+    )
+    assert archived.status_code == 200, archived.text
+    with system.session_factory() as db:
+        events = db.scalars(
+            select(AuditEvent).where(
+                AuditEvent.factory_id == factory_id,
+                AuditEvent.event_type == "factory_model.assets_archived",
+            )
+        ).all()
+        assert len(events) == 1
+        assert events[0].metadata_json["count"] == 1
+

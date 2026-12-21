@@ -4,13 +4,13 @@ from __future__ import annotations
 import re
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_context, get_db
 from app.api.factory_model_schemas import FactoryModelDraftPut
-from app.services.auth import AuthContext
+from app.services.auth import AuthContext, source_ip
 from app.services.authorization import require_factory_access
 from app.services.factory_model import (
     DraftRevisionConflict,
@@ -69,6 +69,7 @@ def get_model_draft(
 def put_model_draft(
     factory_id: str,
     payload: FactoryModelDraftPut,
+    request: Request,
     response: Response,
     context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
@@ -83,6 +84,8 @@ def put_model_draft(
             factory_id=factory_id,
             expected_revision=expected,
             payload=payload,
+            actor_user_id=context.user.id,
+            source_ip=source_ip(request),
         )
     except DraftRevisionConflict as exc:
         db.rollback()
