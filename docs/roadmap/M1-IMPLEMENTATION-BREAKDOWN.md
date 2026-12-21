@@ -1,7 +1,7 @@
 # M1 Implementation Breakdown and Engineering Gates
 
 **Project:** Industrial Digital Twin Platform  
-**Updated:** 2026-12-20  
+**Updated:** 2026-12-21  
 **Status:** M1-A1 schema is implemented and CI-verified. M1-A2 is the next backend increment. M1 overall remains In Progress.  
 **Working branch:** `feature/mvp-demo-slice`  
 **Continuity parent:** `a35d468212341e61cbc17eb3464a36d337dd6a8a`
@@ -98,7 +98,7 @@ Deliver a working backend draft-model workflow.
 
 M1-A does not yet include snapshots/publish, calendar, or frontend canvas. Those remain explicit M1 work, not silently completed by a backend draft API.
 
-### M1-A1: Core ORM schema and migration foundation (first Claude task)
+### M1-A1: Core ORM schema and migration foundation (Completed)
 
 Keep the first coding increment deliberately narrow:
 - Extend the ORM with `asset_type`, `asset`, and `flow_link` core tables (or an equivalent normalized schema that is justified against the architecture).
@@ -121,6 +121,19 @@ Keep the first coding increment deliberately narrow:
 - Do not add `model_version` in M1-A1; it is handled in M1-B with its own immutability and runtime privilege controls.
 
 **M1-A1 acceptance:** clean and upgrade migration paths pass, schema constraints are tested on SQLite and PostgreSQL, role grants are verified, and all existing M0a tests still pass.
+
+### M1-A3: Packaging sample template (Next)
+
+- Deliver a clearly labelled, illustrative Packaging line containing 6–8 sequential stations, several stations with parallel machines, and buffers between stations.
+- Keep hierarchy separate from directed material flow. A buffer belongs to the production line and is connected into the process through material-flow links.
+- Declare `shared_queue` explicitly for parallel-machine stations. Do not silently treat an unset or unsupported policy as supported.
+- Mark all generated data as sample/demo; do not imply that it represents a real customer factory or an industrially validated process.
+- Define safe repeat-application behavior. Recommended contract: applying the same template version again is idempotent; applying it to a non-empty unrelated draft returns a conflict and never implicitly overwrites or archives user-created data.
+- Persist a stable template identifier/version or equivalent application marker so idempotency can be verified after reload. Do not rely only on display names.
+- Apply the template assets and links atomically. A failed application must not alter the draft or increment its revision.
+- Test station count and ordering, parallel-machine groups, buffers and flow placement, explicit policy, repeat idempotency, non-empty-draft conflict, rollback, SQLite and PostgreSQL.
+
+**A3 acceptance:** the sample is reproducible, clearly labelled, non-destructive, and passes the full M0a/A1/A2 suite.
 
 ### M1-B: Structural validation, Capability Profile, and immutable published versions
 
@@ -199,40 +212,33 @@ Do not silently rewrite the historical 0001 migration. Design a safe, explicit `
 
 ## 6. Direct implementation workflow (owner-approved 2026-12-21)
 
-ChatGPT is the default implementation executor. Claude is optional and used only when the owner explicitly requests it or a specific capability is unavailable. Before every write, verify branch HEAD and source files; implement one bounded increment; review security and requirements; commit with compare-and-swap ref updates; then verify CI. Prefer mature, compatible, open-source libraries already in the pinned stack. The project budget is zero, so do not add paid hosting, APIs, SaaS, or subscriptions.
+ChatGPT is the default engineering executor. Claude is optional and is used only when the owner explicitly requests it or a specific capability is unavailable. Before every write, verify the live branch HEAD and exact source files; implement one bounded increment; review requirements, security, migrations, and compatibility; commit with a compare-and-swap ref update; then verify GitHub Actions.
 
-The owner remains the final decision-maker. Distinguish actual test results from skipped or unverified checks.
-- task scope and exact acceptance criteria;
-- exact source-file contents needed to understand/modify the task;
-- exact source commit and Git blob SHAs;
-- explicit file scope;
-- required commands/tests and expected behavior;
-- a request for a unified Git diff only, with no fabricated execution claims.
+Use mature, maintained, compatible open-source libraries already in the pinned stack where they meet the requirement. The project budget is zero: do not add paid hosting, APIs, SaaS, subscriptions, or unnecessary dependencies. Do not chase a new library merely because it is newer; stability, security, compatibility, maintainability, and operational cost take priority.
 
-Claude returns the proposed diff. ChatGPT reviews it, applies the approved changes through GitHub, runs CI, and updates the continuity/traceability documents. The owner remains the decision-maker.
+The owner remains the final decision-maker. Report exact test counts and workflow results. Separate passed, failed, skipped, and still-running checks. A successful vulnerability scan is not a zero-vulnerability assertion.
 
-Before the first M1 code edit, explicitly notify the owner that implementation is beginning and provide the Claude bundle. No code edits should be made by ChatGPT directly.
+M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude bundle is required for future implementation increments. Historical Claude handoffs remain archived context only.
 
 ---
 
-## 7. Current state
+## 7. Current state (verified 2026-12-21)
 
-- M0a backend image hardening is closed by Run #159; M0a owner acceptance remains pending.
-- M1-A1 is implemented and verified on `feature/mvp-demo-slice` at `e0496b5ec4232b88427f9948a2b7ca1124e501da`.
-- Run #174 passed all three jobs: `python-quality-security`, `postgres-integration`, and `compose-smoke`.
-- A1 includes the generic asset catalogue, tenant/factory-scoped assets, directed material-flow links, dual-path Alembic migration, SQLite schema tests, and PostgreSQL privilege/FK/index tests.
-- The previous Claude handoff and patch are historical artifacts; the active workflow is direct ChatGPT implementation and CI verification.
-- Next: M1-A2 revisioned draft persistence, domain service, atomic GET/PUT API, optimistic concurrency, and permission/IDOR tests.
-- Working branch: `feature/mvp-demo-slice`; verify its live HEAD via GitHub before applying any patch.
-- Latest CI on the current branch HEAD is Run #164; `python-quality-security`, `postgres-integration`, and `compose-smoke` all succeeded.
-- The first implementation task, M1-A1, is defined and packaged in `docs/handoffs/CLAUDE-M1-A1-SCHEMA-HANDOFF-2026-12-20.md` with embedded source snapshot commit `43532f92fbe5601c23d7dbc9f93779450cbf98f7`.
-- Claude's first proposal was received in `M1-A1-REPORT.md` and `M1-A1-core-schema.patch`; initial review requested two revisions before applying it: enforce integer-only values on SQLite as well as PostgreSQL, and verify actual schema definitions (not just names) for pre-existing tables/indexes.
-- M1-A1 is complete at code/CI level. M1-A2 is not yet implemented; publishing, snapshots, template generation, calendar, and the visual model board remain future increments.
-- M1 remains In Progress until M1-A through M1-D acceptance evidence is complete.
-- Do not claim the full M1 stage complete after only a draft API or a diagram.
+- M0a backend image hardening remains complete and validated by Run #159. M0a owner acceptance is still pending and must not be inferred from CI success.
+- M1-A1 core schema and migration are implemented: `AssetType`, `Asset`, `FlowLink`, forward Migration `0002`, dual fresh/upgrade path, SQLite constraints, PostgreSQL role/FK/index checks.
+- M1-A2 revisioned draft persistence and authenticated GET/PUT API are implemented: Migration `0003`, transactional graph replacement, ETag/If-Match optimistic concurrency, parent-kind and hierarchy validation, tenant/factory scoping, archive/reactivation semantics, audit events for archive transitions, and role/IDOR protection.
+- Working branch: `feature/mvp-demo-slice`. Verify the live HEAD via GitHub before every write. At this checkpoint the code/test commit is `63541d964e1321f309f51b246af1b461d427c899`.
+- Run #195 passed all three CI jobs on the preceding implementation checkpoint: 70 SQLite/application tests, 4 PostgreSQL integration tests, dependency audits, Ruff, Compose smoke, offline bundle, SBOM, and Grype.
+- Run #197 passed all three jobs after stricter migration verification and test correction: 72 SQLite/application tests, 4 PostgreSQL integration tests, dependency audits, Ruff, Compose smoke, offline bundle, SBOM, and Grype report generation.
+- Run #198 is validating the latest additional tests for cross-factory ID reuse, conflicting/non-conflicting machine reactivation, and PostgreSQL draft reads under the shared row lock. Its Python job passed 74 tests, dependency audits, and Ruff; its PostgreSQL job passed 4 tests. Compose SBOM/Grype validation was still in progress at the time of this checkpoint.
+- Migration schema verification compares PostgreSQL CHECK expressions and partial-index predicates against PostgreSQL's own parse/deparse output using short-lived probe objects inside the migration transaction. It also verifies columns, types, nullability, unique/FK/check definitions, referential actions, index definitions, and seeded catalogue schema drift.
+- Draft GET uses a PostgreSQL shared lock on the factory's draft revision row while reading assets and links, preventing a mixed revision/graph response under READ COMMITTED.
+- Open design point: the five global asset-type seed schemas currently permit no extension attributes. A3/M1-B must define template-specific extension schemas without allowing customer mutation of the system catalogue.
+- Next: M1-A3 Packaging sample-template application with explicit idempotency/conflict semantics. After it is verified, proceed to M1-B publishing, Capability Profile, and immutable model snapshots. M1-C visual board and M1-D calendar remain later increments.
+- M1 remains In Progress; M0a remains pending owner acceptance. No published snapshot, Packaging template application, model board, or factory calendar has been delivered yet.
+- Do not claim M1 complete after backend draft CRUD alone.
 
-
-## 8. M1-A2 implementation contract
+## 8. M1-A2 implementation contract (Implemented and CI-verified at backend level)
 
 M1-A2 delivers the first usable backend draft workflow over the A1 schema. It remains backend-only; publishing, immutable snapshots, Packaging template generation, calendar, and the diagram board are excluded.
 
@@ -250,3 +256,8 @@ M1-A2 delivers the first usable backend draft workflow over the A1 schema. It re
 **A2 hierarchy mapping:** department is a factory-level root; production line belongs to department; station belongs to production line; machine belongs to station; buffer belongs to production line and is positioned between stations by directed material-flow links. The hierarchy and flow graph remain distinct.
 
 **A2 acceptance tests:** authenticated GET/PUT and reload persistence; ETag success and stale/missing If-Match behavior; Factory Manager and Process Engineer/Analyst allowed; Admin without factory membership, Data Entry, and Viewer denied; cross-org/factory IDOR concealed; parent-kind and parent-cycle validation; code/sequence/reactivation rules; flow cycles/self-loops accepted; atomic rollback on invalid batches; PostgreSQL integration and all M0a/M1-A1 tests.
+
+**Implementation evidence (2026-12-21):** Migration `0003_m1_factory_model_drafts`, `FactoryModelDraft`, transactional domain service, and separate GET/PUT router are committed. New factories receive draft state within the factory-creation transaction; migration seeds existing factories. GET/PUT is scoped by `organization_id` and `factory_id`, uses `edit_model`, and preserves Admin's lack of implicit factory access. Draft revision uses conditional compare-and-swap updates; GET uses a shared PostgreSQL row lock while reading the aggregate. Omitted assets are archived, not deleted. Conflicting reactivation is rejected without advancing the draft revision.
+
+Latest evidence: Run #198 passed 74 SQLite/application tests, all four dependency audits, Ruff, and 4 PostgreSQL integration tests. The Compose offline bundle and SBOM stages passed; the final Grype/report-upload step was still in progress at the time of this checkpoint.
+

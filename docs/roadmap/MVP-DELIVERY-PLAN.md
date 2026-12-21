@@ -1,7 +1,7 @@
 # MVP Delivery Plan and Continuity Record
 
 **Project:** Industrial Digital Twin Platform  
-**Last updated:** 2026-12-20  
+**Last updated:** 2026-12-21  
 **Document status:** Active working plan; owner approval is recorded in the project conversation.  
 **Primary working branch:** `feature/mvp-demo-slice`
 
@@ -34,34 +34,27 @@ The working split is:
 2. ChatGPT: requirements analysis, architecture, implementation, review, tests, GitHub commits, CI verification, and continuity records.
 3. Optional external tools: used only when explicitly requested or materially required.
 
-After Claude returns an implementation:
-- Review the diff against requirements and existing architecture.
-- Check for regressions, security issues, and scope drift.
-- Run the relevant unit, integration, static, and deployment checks.
-- Commit/push through the approved project branch when the result is ready.
-- Record the commit and CI run in this continuity document or the relevant implementation report.
+Claude is not a required part of this project workflow. ChatGPT performs analysis, architecture, implementation, code review, test design, GitHub commits, CI verification, and continuity updates directly. Claude or another external tool is optional and used only if the owner explicitly requests it or a specific capability is unavailable.
 
-Before each code increment, verify the live branch head and exact source files. Implement a bounded change, validate it against requirements/security contracts, commit with a compare-and-swap branch update, and verify GitHub Actions. Distinguish actual tests from skipped or unverified checks. A successful vulnerability scan does not mean zero vulnerabilities.
+Before each code increment, verify the live branch HEAD and exact source files. Implement a bounded change, validate it against requirements and security contracts, commit with a compare-and-swap branch update, and verify GitHub Actions. Prefer maintained, compatible open-source libraries already in the pinned stack; the budget is zero, so do not introduce paid APIs, SaaS, hosting, or unnecessary dependencies. Distinguish actual tests from skipped or unverified checks. A successful vulnerability scan does not mean zero vulnerabilities.
 
 ## 3. Current repository checkpoint
 
-As of 2026-12-20:
+As of 2026-12-21 (live GitHub checkpoint):
 
 | Item | Verified state |
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| MVP branch HEAD | `e0496b5ec4232b88427f9948a2b7ca1124e501da` (M1-A1 verified checkpoint; re-verify live before each write) |
-| MVP branch status | Contains M0a baseline, backend image hardening, M1-A1 ORM schema, migration 0002, schema tests, PostgreSQL assertions, and planning records |
-| M0a baseline branch | `fix/m0a-nginx-alpine-security`, at the same baseline commit above |
-| Trixie evaluation branch | `eval/debian-trixie-base-images` |
-| Trixie evaluation HEAD | `df9ce51ae3766febb8ef8a09981d8986cc2883ee` |
-| Trixie Run #150 | Success on the evaluation branch; validates that branch's CI, not the MVP branch |
-| M0a acceptance | Still In Progress; no final owner acceptance |
-| Backend mount hardening | Implemented in `9154502a5cddf84eb42cfb51735adfebd3e30c44`; Run #159 fully successful |
-| Latest MVP branch CI | Run #174 on `e0496b5ec4232b88427f9948a2b7ca1124e501da`; all three jobs successful (`python-quality-security`, `postgres-integration`, `compose-smoke`). |
+| Code/test checkpoint | `63541d964e1321f309f51b246af1b461d427c899` |
+| M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
+| Trixie evaluation branch | `eval/debian-trixie-base-images` (kept separate) |
+| M0a acceptance | Pending owner acceptance |
+| Backend image hardening | Implemented and fully validated by Run #159 |
+| M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
+| M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
+| M1 | In Progress. Packaging template, published snapshots, visual board, and factory calendar remain outstanding |
 | M0b | Not started / not accepted |
-| M1 | M1-A1 schema/migration foundation implemented and CI-verified; M1-A2 draft API/domain workflow is next |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
 
@@ -175,11 +168,13 @@ Only after the M1 model workflow is stable:
 
 ## 6. Immediate status and next action
 
-**Current state (verified 2026-12-20):** The MVP branch is `feature/mvp-demo-slice`; verify its live HEAD through GitHub before applying any patch. Backend mount SUID hardening is implemented in `9154502a5cddf84eb42cfb51735adfebd3e30c44` and fully validated by Run #159. The latest CI run before the documentation-only status sync was Run #164 on `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce`, with all three jobs successful. M1 planning is complete for the first increment; the M1-A1 Claude handoff is committed. No M1 application code or migration has been written yet.
+**Current state (verified 2026-12-21):** M0a backend image hardening is complete and validated by Run #159, but M0a owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1 core schema/Migration 0002 and M1-A2 revisioned draft state/Migration 0003 plus authenticated GET/PUT endpoints have been implemented. The active code/test checkpoint is `63541d964e1321f309f51b246af1b461d427c899`.
 
-**Next action:** The owner sends `docs/handoffs/CLAUDE-M1-A1-SCHEMA-HANDOFF-2026-12-20.md` to Claude with the prepared prompt. Claude returns a proposed unified diff only. ChatGPT reviews it against the requirements and source snapshot, then applies approved changes through GitHub and validates the actual repository with CI.
+Run #197 completed all jobs successfully, including 72 SQLite/application tests, 4 PostgreSQL integration tests, Python dependency audits, Ruff, Compose smoke, offline bundle validation, SBOM, and Grype report generation. Run #198 on the latest test commit has passed the Python job (74 tests, dependency audits, Ruff) and PostgreSQL job (4 integration tests). The Compose job has completed its offline image bundle and SBOM stages and is finishing Grype scanning/report upload. Do not claim Run #198 complete until GitHub reports all jobs successful.
 
-When resuming work, read this document first, verify the current GitHub branch heads and latest workflow runs, then continue from the first incomplete action. Do not recreate completed work.
+**Next action:** Finish M1-A3, the idempotent and non-destructive Packaging sample template. Then implement M1-B publishing, Capability Profile, canonical snapshot hashing, and immutable model versions. The bilingual model board (M1-C) and factory calendar (M1-D) remain later work.
+
+When resuming, read this document, verify the live branch HEAD and latest workflow run, then continue from the first incomplete action. Do not recreate completed work.
 
 ## 7. Step 1 non-code inspection record (2026-12-20)
 
@@ -232,16 +227,17 @@ Inspected the Bookworm-based MVP branch at the baseline before any code changes.
 
 ## 10. M1 Factory Model implementation sequence (Direct ChatGPT workflow)
 
-- The M1 requirements-to-implementation breakdown is complete and is recorded in `docs/roadmap/M1-IMPLEMENTATION-BREAKDOWN.md`.
-- The first implementation increment is **M1-A1: Core ORM schema and migration foundation**. It is intentionally limited to the asset-type catalogue, tenant/factory-scoped assets, flow links, a forward Alembic migration, schema tests, PostgreSQL integration checks, and the CI test invocation.
-- Historical migration `0001_m0a_identity_security.py` must remain unchanged. Migration `0002` must support both clean installations, where the historical dynamic metadata creation may already have created the new tables, and existing installations already at revision 0001 where those tables are absent.
-- M1-A1 explicitly excludes API endpoints, domain services, templates, publication/snapshots, calendar logic, and frontend work. Those are later increments and must not be smuggled into this schema task.
-- The complete Claude handoff is committed at `docs/handoffs/CLAUDE-M1-A1-SCHEMA-HANDOFF-2026-12-20.md`. It contains the task requirements and exact embedded source snapshots. Its source snapshot is commit `43532f92fbe5601c23d7dbc9f93779450cbf98f7`; the handoff-preparation commit was `7683e9e6cd9d5e8a3474a7f2ffaeb63a4d2306ce`. Claude has no GitHub or local repository access and must return a proposed unified diff only.
-- **Immediate next action:** The owner sends the handoff file and prepared message to Claude. On return, review the full diff before applying anything. ChatGPT is responsible for source-compatibility review, implementation through GitHub, test execution, and CI verification.
-- **Current implementation status:** M1-A1 is implemented and CI-verified. M1-A2 (revisioned draft persistence and authenticated API) is the next increment. Published snapshots, Packaging template, calendar, and frontend board remain future work.
+The M1 requirements-to-implementation breakdown is recorded in `docs/roadmap/M1-IMPLEMENTATION-BREAKDOWN.md`. ChatGPT is the default implementation executor; Claude handoffs are historical and optional.
 
+- **M1-A1 is complete:** normalized asset catalogue, tenant/factory-scoped assets, directed material-flow links, dual-path Migration 0002, SQLite constraints, and PostgreSQL role/FK/index tests.
+- **M1-A2 is complete at backend code/CI level:** one revisioned draft per factory, Migration 0003, transactional GET/PUT service and router, strong ETag/If-Match concurrency, hierarchy validation, archive/reactivation semantics, audit events, and organization/factory permission isolation.
+- Historical migration `0001_m0a_identity_security.py` remains unchanged. Migration 0002 supports fresh and upgrade paths; Migration 0003 seeds draft states for existing factories and safely handles a fresh-install pre-created table.
+- **Next: M1-A3 Packaging sample template.** It must be illustrative/demo data, with 6–8 sequential stations, parallel machines, buffers, explicit `shared_queue`, and idempotency/conflict behavior that never silently overwrites an unrelated draft.
+- **Then M1-B:** Capability Profile, publication validation, canonical snapshot serialization and SHA-256, and immutable model versions.
+- M1-C (bilingual 2D board) and M1-D (factory calendar with IANA/DST semantics) follow.
+- M1 remains In Progress. A working draft API is not a completed product or a fully validated Digital Twin.
 
-## 11. M1-A1 Claude proposal received and initial review (2026-12-20)
+## 11. Historical record: first M1-A1 Claude proposal review (2026-12-20, superseded)
 
 - The owner supplied a ZIP containing `M1-A1-REPORT.md` and `M1-A1-core-schema.patch`. The patch proposes exactly the five files allowed by the M1-A1 handoff; historical migration `0001` is untouched.
 - The report transparently says it did not modify the repository or run the actual project's CI. It describes isolated patch application and SQLite/PostgreSQL 16 tests only. These are preliminary evidence, not acceptance for the repository's PostgreSQL 18 CI environment.
@@ -250,7 +246,7 @@ Inspected the Bookworm-based MVP branch at the baseline before any code changes.
 - **Revision required before application:** migration `_verify_existing_table` currently checks column names and constraint names only. It does not verify column types/nullability, constraint definitions/column mappings, or whether an existing same-name index has the correct columns/uniqueness/predicate. Strengthen this to fail closed on semantic drift and add tests for same-name-but-wrong definitions.
 - **Open design point for owner review before M1-A2:** seeded `attribute_schema` is currently closed (`additionalProperties: false`) and empty for every global asset kind. Confirm how packaging-template-specific extension schemas will be represented without making the global catalogue customer-writable.
 - **Deferred M1-A2 contract:** parent/child asset kind compatibility is not enforced by the A1 database schema. The service/domain layer must validate department → production line → station → machine and the chosen buffer placement/flow relationships before saving or publishing as appropriate. The machine sequence index currently groups by `parent_id`, so this service validation is essential.
-- No part of the proposed patch has been applied to GitHub. M1-A1 remains **Awaiting Claude revision**. Keep the current handoff source snapshot at `43532f92fbe5601c23d7dbc9f93779450cbf98f7`; the branch head may move with documentation-only commits, so re-fetch exact code file SHAs before applying the revised patch.
+- At the time of this historical review, no part of Claude's proposal had been applied. This status was superseded on 2026-12-21 when M1-A1 was implemented directly on GitHub; it is not the current project state.
 
 
 ## 12. M1-A1 implemented and verified (2026-12-21)
@@ -266,3 +262,26 @@ Inspected the Bookworm-based MVP branch at the baseline before any code changes.
 - Grype completed and uploaded vulnerability reports; a successful scan is not a zero-vulnerabilities assertion.
 - Open design items: global asset-type seed schemas are closed and empty; template-specific extension schemas need a separate design. Parent/child kind compatibility is enforced in the next domain increment, not by the A1 FK schema.
 - M1-A1 is complete at code/CI level. M0a owner acceptance remains pending; M1 remains In Progress.
+
+
+## 13. M1-A2 implementation and hardening review (2026-12-21)
+
+- Added `FactoryModelDraft` and Migration `0003_m1_factory_model_drafts`. New factories receive revision-0 draft state within the factory-creation transaction; existing factories are seeded during migration.
+- Added `backend/app/services/factory_model.py` and separate authenticated GET/PUT routes in `backend/app/api/factory_models.py`. The API uses existing `edit_model` permission checks, requires explicit factory membership (including for Admin), returns strong ETags, and requires `If-Match` for replacement.
+- Draft replacement is atomic. Parent-kind validation and parent-tree cycle rejection are separate from material-flow topology; material-flow cycles/self-loops are allowed. Omitted assets are archived, not deleted. Machine sequences are never auto-renumbered; conflicting reactivation is rejected.
+- Added tests for cross-factory ID reuse, non-conflicting and conflicting machine reactivation, archive audit events, ETag conflicts, permissions/IDOR, transaction rollback, and PostgreSQL CAS behavior.
+- Migration verification was hardened to compare PostgreSQL CHECK and partial-index predicates against PostgreSQL's own canonical parse/deparse output using short-lived probe objects in the migration transaction. It also checks columns, types, nullability, unique/FK/check definitions, referential actions, index definitions, and seeded catalogue schema drift.
+- Draft GET takes a shared lock on the factory draft revision row while reading its assets and links, avoiding a mixed revision/graph response under PostgreSQL READ COMMITTED.
+- Run #197 completed successfully on commit `4601ecf7a1cc3d70cbdf8b8c95f10990c7cf6bd0`: 72 SQLite/application tests; 4 PostgreSQL integration tests; all dependency audits and Ruff; Compose smoke, offline bundle, SBOM, and Grype.
+- Run #198 on commit `63541d964e1321f309f51b246af1b461d427c899`: Python job passed 74 SQLite/application tests, all four dependency audits, and Ruff; PostgreSQL job passed 4 integration tests. Compose offline bundle and SBOM stages passed; final Grype/report-upload result must be checked before marking Run #198 fully successful.
+- Run #197: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50852087767
+- Run #198: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50852512973
+
+## 14. Current checkpoint and next action
+
+- Working branch: `feature/mvp-demo-slice`.
+- Last code/test commit: `63541d964e1321f309f51b246af1b461d427c899`.
+- M0a backend hardening: complete; owner acceptance remains pending.
+- M1-A1 and M1-A2: implemented; Run #197 fully successful, and Run #198 has passed all code-level tests and PostgreSQL integration. Confirm final Compose/Grype completion before calling Run #198 fully successful.
+- No M1-A3 Packaging template, M1-B published snapshots, M1-C board, or M1-D calendar has been implemented yet.
+- **Next:** verify Run #198 final conclusion, then start M1-A3 as a bounded change. Preserve A1/A2 work and do not repeat it.
