@@ -190,6 +190,16 @@
         </div>
         <p class="muted" data-i18n="calendarHint">حدد نمط الورديات والاستثناءات والتوقفات المخططة. تستخدم الأوقات المحلية منطقة المصنع الزمنية، وتبقى حدود التوقيت الصيفي غير المحسومة ظاهرة للتحقق.</p>
         <div id="calendar-row-list" class="calendar-row-list"></div>
+        <form id="calendar-evaluate-form" class="calendar-evaluate-form">
+          <h4 data-i18n="calendarEvaluateTitle">تقييم مدة الإنتاج المخطط</h4>
+          <p class="muted" data-i18n="calendarEvaluateHint">أدخل بداية ونهاية الفترة بصيغة ISO 8601 مع إزاحة صريحة، مثل 2026-12-21T06:00:00+03:00.</p>
+          <div class="two-col">
+            <label><span data-i18n="calendarPeriodStart">بداية الفترة</span><input name="period_start" type="text" required placeholder="2026-12-21T06:00:00+03:00"></label>
+            <label><span data-i18n="calendarPeriodEnd">نهاية الفترة</span><input name="period_end" type="text" required placeholder="2026-12-21T14:00:00+03:00"></label>
+          </div>
+          <button class="secondary" type="submit" data-i18n="calendarEvaluate">احسب الفترة</button>
+        </form>
+        <div id="calendar-evaluation" class="calendar-evaluation" role="status" aria-live="polite" hidden></div>
         <form id="calendar-row-form" class="calendar-row-form">
           <div class="two-col">
             <label><span data-i18n="calendarRowType">نوع الصف</span>
@@ -204,6 +214,7 @@
           <div class="two-col">
             <label class="calendar-weekday-field"><span data-i18n="calendarWeekday">اليوم</span>
               <select name="weekday">
+                <option value="" data-i18n="chooseWeekday">اختر يوماً</option>
                 <option value="1" data-i18n="monday">الاثنين</option>
                 <option value="2" data-i18n="tuesday">الثلاثاء</option>
                 <option value="3" data-i18n="wednesday">الأربعاء</option>
@@ -245,7 +256,7 @@
     </section>
 
     <div id="message" class="message" role="status" aria-live="polite"></div>
-    <footer><span data-i18n="footerBoundary">محلي وقابل للعمل دون اتصال · لا توجد أوامر تحكم صناعي</span><span>v0.1.0 · M1-C</span></footer>
+    <footer><span data-i18n="footerBoundary">محلي وقابل للعمل دون اتصال · لا توجد أوامر تحكم صناعي</span><span>v0.1.0 · M1-D</span></footer>
   </main>
 </body>
 </html>
