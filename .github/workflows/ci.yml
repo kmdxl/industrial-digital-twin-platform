@@ -35,6 +35,10 @@ jobs:
         run: pip-audit --strict --vulnerability-service pypi --requirement backend/requirements.txt
       - name: Audit runtime dependencies against OSV
         run: pip-audit --strict --vulnerability-service osv --requirement backend/requirements.txt
+      - name: Audit development dependencies against the PyPA advisory database
+        run: pip-audit --strict --vulnerability-service pypi --requirement backend/requirements-dev.txt
+      - name: Audit development dependencies against OSV
+        run: pip-audit --strict --vulnerability-service osv --requirement backend/requirements-dev.txt
       - name: Lint Python source
         working-directory: backend
         run: ruff check app migrations tests ../scripts/check_fastapi_security_floor.py
