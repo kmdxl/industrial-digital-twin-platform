@@ -1376,6 +1376,7 @@ import {
   }
 
   async function loadCalendar() {
+    const requestedLineId = state.selectedLineId;
     const url = calendarApiUrl();
     if (!url) {
       state.calendar = null;
@@ -1391,7 +1392,8 @@ import {
     renderCalendar();
     try {
       const result = await api(url, { withMeta: true });
-      if (state.calendarLineId !== state.selectedLineId) return;
+      if (requestedLineId !== state.selectedLineId) return;
+      state.calendarLineId = requestedLineId;
       state.calendar = result.data;
       state.calendarEtag = result.etag;
       state.calendarDirty = false;
@@ -1422,20 +1424,23 @@ import {
       if (raw.valid_from) row.valid_from = raw.valid_from;
       if (raw.valid_to) row.valid_to = raw.valid_to;
     } else if (type === "exception") {
-      if (!raw.date || !raw.exception_kind) {
+      const hasStart = Boolean(raw.start_local_time);
+      const hasEnd = Boolean(raw.end_local_time);
+      if (!raw.date || !raw.exception_kind || hasStart !== hasEnd ||
+          (!hasStart && (raw.start_utc_offset || raw.end_utc_offset))) {
         setMessage(t("calendarAddError"), "error");
         return;
       }
       row.date = raw.date;
       row.exception_kind = raw.exception_kind;
-      if (raw.start_local_time && raw.end_local_time) {
+      if (hasStart && hasEnd) {
         row.start_local_time = raw.start_local_time;
         row.end_local_time = raw.end_local_time;
       }
       if (raw.start_utc_offset) row.start_utc_offset = raw.start_utc_offset.trim();
       if (raw.end_utc_offset) row.end_utc_offset = raw.end_utc_offset.trim();
     } else {
-      if ((!raw.date && !raw.weekday) || (raw.date && raw.weekday && $("#calendar-row-form .calendar-date-field").hidden === false && false) ||
+      if ((!raw.date && !raw.weekday) || (raw.date && raw.weekday) ||
           !raw.start_local_time || !raw.end_local_time) {
         setMessage(t("calendarAddError"), "error");
         return;
@@ -1477,6 +1482,7 @@ import {
     const form = payload(event.currentTarget);
     const output = $("#calendar-evaluation");
     output.replaceChildren();
+    show(output, false);
     try {
       const result = await api(url + "/evaluate", {
         method: "POST",
@@ -2034,6 +2040,7 @@ import {
         state.published = null;
         state.selectedAssetId = null;
         renderWorkspace();
+        await loadCalendar();
       } else if (value.indexOf("published:") === 0) {
         const number = Number(value.split(":")[1]);
         try {
@@ -2064,7 +2071,11 @@ import {
     $("#asset-form").addEventListener("submit", applyAssetForm);
     $("#flow-link-form").addEventListener("submit", addFlowLink);
     $("#calendar-row-form").addEventListener("submit", addCalendarRow);
-    $("#calendar-row-form").elements.row_type.addEventListener("change", updateCalendarFormFields);
+    $("#calendar-row-form").elements.row_type.addEventListener("change", function () {
+      $("#calendar-row-form").elements.weekday.value = "";
+      $("#calendar-row-form").elements.date.value = "";
+      updateCalendarFormFields();
+    });
     $("#calendar-row-form").elements.exception_kind.addEventListener("change", updateCalendarFormFields);
     $("#calendar-evaluate-form").addEventListener("submit", evaluateCalendar);
     $("#calendar-save-button").addEventListener("click", saveCalendar);
