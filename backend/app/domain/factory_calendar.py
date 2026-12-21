@@ -485,6 +485,11 @@ def evaluate_calendar(
         raise CalendarDefinitionError("PERIOD_TIMEZONE_REQUIRED", "Evaluation period start must include a timezone.")
     if period_end.tzinfo is None or period_end.utcoffset() is None:
         raise CalendarDefinitionError("PERIOD_TIMEZONE_REQUIRED", "Evaluation period end must include a timezone.")
+    if period_start.microsecond % 1000 or period_end.microsecond % 1000:
+        raise CalendarDefinitionError(
+            "PRECISION_EXCEEDED",
+            "Calendar evaluation period boundaries must use millisecond precision.",
+        )
     query_start = period_start.astimezone(UTC)
     query_end = period_end.astimezone(UTC)
     if query_start >= query_end:

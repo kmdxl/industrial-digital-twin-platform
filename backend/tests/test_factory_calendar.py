@@ -52,6 +52,17 @@ def _evaluate(rows: list[dict], timezone_name: str, start: str, end: str) -> dic
     )
 
 
+def test_evaluation_period_rejects_sub_millisecond_precision():
+    with pytest.raises(CalendarDefinitionError) as error:
+        _evaluate(
+            [],
+            "Europe/Istanbul",
+            "2026-12-21T06:00:00.000001+00:00",
+            "2026-12-21T14:00:00+00:00",
+        )
+    assert error.value.code == "PRECISION_EXCEEDED"
+
+
 def test_overnight_shift_uses_start_date_and_actual_elapsed_time():
     result = _evaluate(
         [_shift(1, "21:00", "05:00")],

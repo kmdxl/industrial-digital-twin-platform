@@ -90,11 +90,13 @@ def read_production_line_calendar(
         line_asset_id=line_asset_id,
     )
     calendar = db.scalar(
-        select(ProductionLineCalendar).where(
+        select(ProductionLineCalendar)
+        .where(
             ProductionLineCalendar.organization_id == organization_id,
             ProductionLineCalendar.factory_id == factory_id,
             ProductionLineCalendar.line_asset_id == line_asset_id,
         )
+        .with_for_update(read=True)
     )
     if calendar is None:
         return {
