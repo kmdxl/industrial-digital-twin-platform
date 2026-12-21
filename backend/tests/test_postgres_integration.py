@@ -270,7 +270,7 @@ def test_postgres_m1_catalogue_privileges_and_physical_schema():
         with migrator_engine.connect() as connection:
             connection.exec_driver_sql("SET ROLE app_owner")
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0002_m1_factory_model_core"
+                "0003_m1_factory_model_drafts"
             )
             fk_names = {
                 row[0]

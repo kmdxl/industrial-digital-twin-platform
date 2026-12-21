@@ -351,6 +351,7 @@ def test_draft_state_migration_creates_table_for_existing_0002_database(tmp_path
     engine = create_engine(url)
     try:
         with engine.begin() as connection:
+            connection.exec_driver_sql("DROP TABLE factory_model_drafts")
             connection.exec_driver_sql(
                 "INSERT INTO organizations (id, name, slug, is_active, created_at) "
                 "VALUES ('org-existing', 'Existing Org', 'org-existing', 1, CURRENT_TIMESTAMP)"
@@ -360,7 +361,6 @@ def test_draft_state_migration_creates_table_for_existing_0002_database(tmp_path
                 "VALUES ('factory-existing', 'org-existing', 'Existing Factory', 'Europe/Istanbul', 'active', CURRENT_TIMESTAMP)"
             )
         command.upgrade(config, "head")
-        row = engine.execute if hasattr(engine, "execute") else None
         with engine.connect() as connection:
             draft = connection.execute(
                 text("SELECT organization_id, factory_id, revision FROM factory_model_drafts")
