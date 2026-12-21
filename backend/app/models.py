@@ -8,13 +8,16 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
     Integer,
     String,
     UniqueConstraint,
+    text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -199,3 +202,80 @@ class AuditEvent(Base):
     source_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now, index=True)
     metadata_json: Mapped[dict] = mapped_column("metadata", JSON, nullable=False, default=dict)
+
+ASSET_KINDS = ("department", "production_line", "station", "machine", "buffer")
+ASSET_STATUSES = ("active", "archived")
+FLOW_LINK_KINDS = ("material_flow",)
+_JSON_DOCUMENT = JSON().with_variant(JSONB(), "postgresql")
+_ACTIVE_MACHINE_PREDICATE = text("kind = 'machine' AND status <> 'archived'")
+
+def _sql_in(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN ({', '.join(repr(value) for value in values)})"
+
+class AssetType(Base):
+    __tablename__ = "asset_types"
+    __table_args__ = (
+        UniqueConstraint("kind", name="uq_asset_types_kind"),
+        UniqueConstraint("id", "kind", name="uq_asset_types_id_kind"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    attribute_schema: Mapped[dict] = mapped_column(_JSON_DOCUMENT, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+class Asset(Base):
+    __tablename__ = "assets"
+    __table_args__ = (
+        UniqueConstraint("id", "factory_id", "organization_id", name="uq_assets_id_factory_org"),
+        UniqueConstraint("factory_id", "code", name="uq_assets_factory_code"),
+        ForeignKeyConstraint(["factory_id", "organization_id"], ["factories.id", "factories.organization_id"], ondelete="RESTRICT", name="fk_assets_factory_org"),
+        ForeignKeyConstraint(["parent_id", "factory_id", "organization_id"], ["assets.id", "assets.factory_id", "assets.organization_id"], ondelete="RESTRICT", name="fk_assets_parent_scope"),
+        ForeignKeyConstraint(["asset_type_id", "kind"], ["asset_types.id", "asset_types.kind"], ondelete="RESTRICT", name="fk_assets_type_kind"),
+        CheckConstraint(_sql_in("kind", ASSET_KINDS), name="ck_assets_kind"),
+        CheckConstraint(_sql_in("status", ASSET_STATUSES), name="ck_assets_status"),
+        CheckConstraint("length(trim(code)) > 0", name="ck_assets_code_nonempty"),
+        CheckConstraint("length(trim(name)) > 0", name="ck_assets_name_nonempty"),
+        CheckConstraint("(kind = 'department' AND parent_id IS NULL) OR (kind <> 'department' AND parent_id IS NOT NULL)", name="ck_assets_parent_by_kind"),
+        CheckConstraint("(kind = 'machine' AND sequence IS NOT NULL AND sequence >= 1 AND sequence = CAST(sequence AS INTEGER)) OR (kind <> 'machine' AND sequence IS NULL)", name="ck_assets_machine_sequence"),
+        CheckConstraint("parallel_policy IS NULL OR kind = 'station'", name="ck_assets_parallel_policy_station"),
+        CheckConstraint("buffer_capacity IS NULL OR (kind = 'buffer' AND buffer_capacity >= 1 AND buffer_capacity = CAST(buffer_capacity AS INTEGER))", name="ck_assets_buffer_capacity"),
+        CheckConstraint("(layout_x IS NULL AND layout_y IS NULL) OR (layout_x IS NOT NULL AND layout_y IS NOT NULL)", name="ck_assets_layout_pair"),
+        Index("ix_assets_parent_id", "parent_id"),
+        Index("uq_assets_active_machine_sequence", "parent_id", "sequence", unique=True, sqlite_where=_ACTIVE_MACHINE_PREDICATE, postgresql_where=_ACTIVE_MACHINE_PREDICATE),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    parent_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    asset_type_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    code: Mapped[str] = mapped_column(String(64), nullable=False)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active", server_default="active")
+    attributes: Mapped[dict] = mapped_column(_JSON_DOCUMENT, nullable=False, default=dict, server_default=text("'{}'"))
+    sequence: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    parallel_policy: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    buffer_capacity: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    layout_x: Mapped[float | None] = mapped_column(Float, nullable=True)
+    layout_y: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+
+class FlowLink(Base):
+    __tablename__ = "flow_links"
+    __table_args__ = (
+        UniqueConstraint("source_asset_id", "target_asset_id", "kind", name="uq_flow_links_edge"),
+        ForeignKeyConstraint(["factory_id", "organization_id"], ["factories.id", "factories.organization_id"], ondelete="RESTRICT", name="fk_flow_links_factory_org"),
+        ForeignKeyConstraint(["source_asset_id", "factory_id", "organization_id"], ["assets.id", "assets.factory_id", "assets.organization_id"], ondelete="RESTRICT", name="fk_flow_links_source_scope"),
+        ForeignKeyConstraint(["target_asset_id", "factory_id", "organization_id"], ["assets.id", "assets.factory_id", "assets.organization_id"], ondelete="RESTRICT", name="fk_flow_links_target_scope"),
+        CheckConstraint(_sql_in("kind", FLOW_LINK_KINDS), name="ck_flow_links_kind"),
+        Index("ix_flow_links_factory_org", "factory_id", "organization_id"),
+        Index("ix_flow_links_target_asset_id", "target_asset_id"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    source_asset_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    target_asset_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False, default="material_flow", server_default="material_flow")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
