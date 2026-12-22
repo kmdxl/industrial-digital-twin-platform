@@ -3,8 +3,8 @@
 **Project:** Industrial Digital Twin Platform  
 **Working branch:** `feature/mvp-demo-slice`  
 **Plan date:** 2026-12-22  
-**Plan status:** Detailed proposal ready for Project Owner review  
-**Implementation status:** **Not started**  
+**Plan status:** **Owner-approved (2026-12-22)**; implementation breakdown is the active M2 reference  
+**Implementation status:** **In progress** — M2-B1 PostgreSQL queue foundation implemented and CI-verified in Run #292; M2-C through M2-F not started  
 **Entry condition:** M1 accepted by the Project Owner on 2026-12-22. M0a acceptance remains a separate, pending gate.
 
 > هذه الوثيقة خطة تنفيذ تفصيلية وليست تفويضاً تلقائياً لتغيير حالات ADR أو تجاوز بوابات M0a/M0b. لا تُعد أي مرحلة من M2 منفذة لمجرد وجود خطة أو واجهة.
@@ -20,7 +20,7 @@
 ## 2. بوابات وحالة المشروع
 
 - **M1:** Accepted بموافقة المالك بتاريخ 2026-12-22. سجل القبول: `docs/reviews/M1-owner-acceptance-2026-12-22.md`.
-- **M2:** التخطيط موثق هنا؛ التنفيذ لم يبدأ.
+- **M2:** قيد التنفيذ؛ اكتمل M2-B1 (طابور PostgreSQL وWorker foundation) في Run #292. M2-C/M2-D/M2-E/M2-F لم تبدأ.
 - **M0a:** ما زالت In Progress وقبولها النهائي مستقل. لا تسجل هذه الخطة قبولاً لها.
 - **M0b:** لم تبدأ/لم تُقبل. يجب أن تبقى بيانات العملاء الحقيقية مغلقة خلف بوابة خادمية حتى تُستوفى متطلبات M0b وتُقبل مرحلتها.
 - **M3:** استهلاك التغطية والتقويم في KPIs واللوحات، وحساب OEE، وجودة البيانات على مستوى المؤشرات.
@@ -65,9 +65,9 @@
 
 | المجال | الحالة المرصودة | نتيجة التخطيط |
 |---|---|---|
-| Worker | `backend/app/worker.py` يتصل بقاعدة البيانات ثم يبقى خاملاً عمداً | تحويله إلى منفّذ طابور حقيقي في M2-B |
-| Compose | خدمة Worker موجودة مسبقاً وتستخدم صورة Backend وحساب `app_runtime` | لا نضيف خدمة Redis أو خدمة تشغيل دائمة جديدة |
-| ORM | توجد الهوية والمصانع والنموذج والتقويم وسجل التدقيق | لا توجد بعد جداول `job` أو `data_source` أو `import_batch` أو `coverage` أو قياسات الإنتاج/التوقف أو المنتجات/المعاملات |
+| Worker | `backend/app/worker.py` يستهلك الطابور مع heartbeat وlease fencing، لكن `JOB_HANDLERS` ما زال فارغاً | أساس الطابور منفذ؛ لا يمكن تنفيذ عمل مجال قبل تسجيل handlers صريحة في M2-C/M2-D |
+| Compose | Worker يستخدم صورة Backend وحساب `app_runtime`، مع polling/lease/heartbeat؛ لا Redis ولا خدمة إضافية | لا نضيف خدمة تشغيل دائمة جديدة |
+| ORM | Migration 0010 تضيف جدول `jobs`؛ جداول `data_source` و`import_batch` و`coverage` وقياسات الإنتاج/التوقف والمنتجات/المعاملات ما زالت غير موجودة | تُضاف جداول البيانات في شرائح لاحقة بعد قراراتها الخاصة |
 | الاستيراد | العقود التفصيلية موجودة في `docs/import-templates.md` فقط | ننفذ parser/domain/persistence على مراحل، لا endpoint يكتب مباشرة |
 | التغطية | ADR-0018 يحدد سلوكها، لكنه Proposed | يلزم اعتماد الدلالات قبل migration |
 | المصدر | المصنع يملك `is_demo`، لكن جداول القياس غير موجودة | يلزم قيد DB يمنع المصدر الخاطئ وخلط نوعي البيانات |
@@ -92,44 +92,39 @@
 
 ### M2-A: حسم العقود والقرارات
 
-**الهدف:** إغلاق القرارات التي تؤثر في المخطط أو حدود الأمان قبل أول migration.
+**الحالة:** جزئي. اعتمد المالك ADR-0002 في 2026-12-22 بعد نجاح اختبارات الكفاية الأساسية في PostgreSQL 18 (Run #292). ما زالت تفاصيل ADR-0006 وADR-0018 وتخزين الملفات وتجربة XLSX مفتوحة؛ لا يبدأ تنفيذ جداول الاستيراد قبل حسم القرارات التي تمس مصدر البيانات والتغطية والاحتفاظ بالملفات.
+
+**الهدف:** إغلاق القرارات التي تؤثر في مخطط بيانات الاستيراد وحدود الأمان قبل أول migration خاص بالاستيراد.
 
 **المخرجات:**
-- مراجعة واعتماد أو تعديل تفاصيل ADR-0002 (طابور PostgreSQL وFencing).
+- **مكتمل:** اعتماد ADR-0002 (طابور PostgreSQL وFencing)؛ سجل القرار في `docs/decisions/ADR-0002-postgres-backed-job-queue.md`.
 - مراجعة واعتماد أو تعديل تفاصيل ADR-0006 (الفصل بين `source_kind` و`result_kind`، وقيم CHECK، وقواعد `is_demo`).
 - مراجعة واعتماد أو تعديل ADR-0018 (تغطية الإنتاج/التوقف، الحالات، التأكيد بعد المراجعة، Void).
 - قرار تخزين الملفات الأصلية مؤقتاً/دائماً، سياسة الاحتفاظ والتنظيف والنسخ الاحتياطي، وأذونات volume.
 - تجربة تقنية موثقة لاختيار قارئ XLSX قبل إضافة dependency إنتاجية.
 - اعتماد state machine للدفعة والطابور، ورموز الأخطاء العامة.
 
-**بوابة الخروج:** لا توجد نقطة غير محسومة تمس سلامة الفصل بين البيانات أو الاستعادة أو التغطية أو صلاحية العامل.
-
 ### M2-B: أساس الطابور والعامل
 
-**التنفيذ المقترح:** جدول PostgreSQL داخلي، دون Redis، باستخدام `SELECT ... FOR UPDATE SKIP LOCKED` لالتقاط الأعمال المستقلة. يجب قصر هذا السلوك على التقاط الطابور، لا استخدامه كبديل عن اتساق استعلامات الأعمال.
+<badge color="success">M2-B1 implemented + verified</badge>
 
-**حقول/عقود أولية يجب تفصيلها في ADR قبل migration:** نوع المهمة، payload مُتحقق ومحدود الحجم، `organization_id`، `factory_id`، الحالة، `attempts`، `max_attempts`، `run_after`، `locked_by`، `locked_at`، `heartbeat_at`، `lease_token`، `unique_key`، timestamps، وآخر خطأ منقح من الأسرار.
+**الحالة:** نُفذ أساس الطابور في Migration `0010_m2_job_queue` و`backend/app/services/job_queue.py` وWorker. لا يوجد Redis أو اعتماد إنتاجي جديد.
 
-**سلوك مطلوب:**
-- أنواع مهام مسموحة بقائمة صريحة، مثل `synthetic.generate` و`ingestion.validate` و`ingestion.commit`. لا تنفيذ لأسماء دوال أو imports يرسلها العميل.
-- التقاط ذري، وعدد عمال متزامنين مضبوط، ومهلة lease وheartbeat وإعادة جدولة مع backoff وحد محاولات.
-- كل التقارير/النتائج وتغيير حالة المهمة مشروط بـ `lease_token` الحالي داخل المعاملة. العامل الذي انتهت ملكيته لا يستطيع حفظ نتيجة متأخرة.
-- Idempotency على مستوى handler ومفتاح التفرّد؛ لا تعتمد على ذلك بديلاً عن Fencing.
-- معالجة واضحة للإلغاء، والفشل النهائي، والاستثناءات، وإعادة تشغيل Worker.
-- لا تُخزّن بيانات ملفات أو أسرار أو مسارات filesystem حرة في job payload.
-- Worker وAPI يعملان بـ `app_runtime` فقط. لا DDL ولا superuser. نطاق المستأجر والمصنع يُعاد التحقق منه عند التنفيذ.
+**العقد المنفذ:**
+- `jobs` scoped by organization/factory، مع task allowlist ثابتة وحالات queued/running/succeeded/failed/cancelled وJSON payload/result مقيد بالحجم والعمق.
+- `SELECT ... FOR UPDATE SKIP LOCKED`، lease token جديد عند كل claim، heartbeat، orphan recovery، max attempts، exponential backoff، وunique-key idempotency مع رفض اختلاف تعريف المهمة.
+- Fencing عبر `lock_current_job_lease()` داخل معاملة كتابة handler، وإرجاع false لعمليات heartbeat/complete/fail من token قديم.
+- Registry صريح للمهام؛ لا arbitrary import/callable من payload. Registry ما زال فارغاً عمداً، ولا handlers خاصة باستيراد البيانات أو توليدها مسجلة بعد.
+- payload/نتيجة لا يقبلان مسارات ملفات أو محتوى ملفات أو مفاتيح أسرار. `app_runtime` يملك SELECT/INSERT/UPDATE فقط؛ `app_backup` SELECT؛ وPUBLIC/maintenance بلا صلاحيات.
+- الإلغاء متاح للمهام queued فقط؛ لا يُدّعى إيقاف handler جارٍ قبل وجود بروتوكول إلغاء تعاوني آمن.
 
-**اختبارات الخروج الإلزامية على PostgreSQL 18:**
-1. عاملان يتنافسان على المهمة نفسها ولا ينفذانها معاً.
-2. انتهاء lease ثم التقاط عامل ثانٍ للمهمة.
-3. عودة العامل الأول بعد انتهاء lease: تحديثه وحفظه يؤثران في صفر صفوف.
-4. إعادة مهمة يتيمة بعد موت العامل، حتى حد المحاولات.
-5. backoff وحد المحاولات والفشل النهائي.
-6. unique key يمنع تكرار المهمة المكافئة.
-7. إلغاء آمن، وإيقاف نظيف عند SIGTERM.
-8. منع عبور المنظمة/المصنع في الإنشاء والالتقاط والتنفيذ والقراءة.
+**اختبارات PostgreSQL 18 التي اجتازت Run #292:** عاملان على مهمة واحدة؛ 24 مهمة موزعة دون تكرار على 6 عمال؛ enqueue متزامن بمفتاح واحد؛ takeover بعد انتهاء lease؛ رفض العامل القديم؛ إعادة المحاولة والفشل النهائي بعد exhaustion؛ تحقق النطاق بين المصانع؛ تنفيذ handler مسجل؛ ورفض النتيجة غير الآمنة.
 
-**بوابة الخروج:** نتائج التنافس وFencing مثبتة على PostgreSQL، لا باستبدالها باختبارات SQLite فقط.
+**أدلة Run #292:** 168 Python tests، و21 PostgreSQL integration tests (بما فيها اختبارات التقويم الموجودة)، و15 Node tests؛ Ruff وPyPA/OSV نجحت؛ Compose وHTTPS والعزل وإعادة التثبيت Offline وSBOM/Grype نجحت. الروابط في سجل المشروع وCI run.
+
+**الحد:** هذا اختبار تنافس/موثوقية تكاملي محدود وليس اختبار حمل مستداماً ولا مقياس throughput/SLO. يظل قياس الأداء لاحقاً، كما أن عدم تسجيل handlers يعني أن الطابور لا ينفذ مهام أعمال حالياً.
+
+**بوابة الخروج:** اجتازت اختبارات PostgreSQL وFencing المذكورة. M2-B1 مغلقة؛ M2-B لا تشمل بعد توصيل استيراد أو مولد بيانات بها.
 
 ### M2-C: كتالوج المنتجات والمولد الاصطناعي
 
@@ -308,7 +303,7 @@
 
 | القرار | التوصية | وضعه الحالي |
 |---|---|---|
-| ADR-0002: الطابور | طابور داخلي صغير على PostgreSQL مع `SKIP LOCKED` وlease/heartbeat/Fencing، بلا Redis. اعتماد مشروط باجتياز اختبارات الكفاية والحمل | Proposed |
+| ADR-0002: الطابور | طابور داخلي على PostgreSQL مع `SKIP LOCKED` وlease/heartbeat/Fencing، بلا Redis | **Accepted by owner 2026-12-22؛ Run #292 verified**. لا اختبار حمل مستدام أو SLO مقاس |
 | ADR-0006: مصدر البيانات | اعتماد الفصل بين `source_kind` للقياسات و`result_kind` للنتائج المستقبلية، وقيد DB يسمح فقط بـ `imported_historical` و`synthetic` في MVP، ومنع خلط المصنع | DEC-MVP-01 اعتمد المبدأ؛ التفاصيل التنفيذية Proposed |
 | ADR-0018: التغطية | اعتماد التغطية المستقلة للإنتاج/التوقف وحالاتها والتأكيد بعد المراجعة وVoid على مستوى الدفعة | Proposed |
 | تخزين الملفات | Volume محلي خاص خارج web root، مفتاح تخزين opaque، checksum، وعدم تخزين الملف داخل job payload؛ قرار الاحتفاظ/التنظيف النهائي قبل migration | يلزم قرار |
@@ -317,7 +312,7 @@
 
 ### مواصفة البدء المقترحة
 
-ابدأ التنفيذ فقط بعد اعتماد المالك لخطة M2 والقرارات الأربعة الأولى أو تعديلها. بعد ذلك تكون أول دفعة تنفيذ صغيرة هي **M2-B1: job schema + claim/lease/fencing + PostgreSQL tests**، دون إنشاء import routes أو قبول ملفات قبل نجاح بوابة الطابور. يليها M2-C ثم parser/import slices.
+وافق المالك على خطة M2 في 2026-12-22. **M2-B1 مكتملة ومتحققة**؛ الخطوة التالية هي M2-C (كتالوج المنتجات ومعاملات الآلات ثم المولد الاصطناعي) داخل المصانع التجريبية فقط. قبل M2-D/E يجب حسم التفاصيل التنفيذية لـ ADR-0006 وADR-0018، وسياسة تخزين/احتفاظ الملفات، وتجربة قارئ XLSX. لا تُفتح بيانات العملاء الحقيقية قبل قبول M0b.
 
 ## 10. حدود صريحة
 
