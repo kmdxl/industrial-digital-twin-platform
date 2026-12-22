@@ -4,7 +4,7 @@
 **Working branch:** `feature/mvp-demo-slice`  
 **Plan date:** 2026-12-22  
 **Plan status:** **Owner-approved (2026-12-22)**; implementation breakdown is the active M2 reference  
-**Implementation status:** **In progress** — M2-B1, M2-C1 and M2-C2 preview-only generator core implemented and CI-verified (Runs #293, #305 and #307); synthetic persistence/Worker integration and M2-D through M2-F not started  
+**Implementation status:** **In progress** — M2-B1, M2-C1 and M2-C2 preview-only generator core implemented and CI-verified (Runs #293, #305, #307 and #308); Run #308 adds bottleneck-station eligibility regression coverage. Synthetic persistence/Worker integration and M2-D through M2-F not started  
 **Entry condition:** M1 accepted by the Project Owner on 2026-12-22. M0a acceptance remains a separate, pending gate.
 
 > هذه الوثيقة خطة تنفيذ تفصيلية وليست تفويضاً تلقائياً لتغيير حالات ADR أو تجاوز بوابات M0a/M0b. لا تُعد أي مرحلة من M2 منفذة لمجرد وجود خطة أو واجهة.
@@ -20,7 +20,7 @@
 ## 2. بوابات وحالة المشروع
 
 - **M1:** Accepted بموافقة المالك بتاريخ 2026-12-22. سجل القبول: `docs/reviews/M1-owner-acceptance-2026-12-22.md`.
-- **M2:** قيد التنفيذ؛ اكتمل M2-B1 وM2-C1، كما اكتملت نواة M2-C2 للمعاينة فقط وتحققت في Runs #293 و#305 و#307. الخطوة التالية هي مراجعة واعتماد التفاصيل التنفيذية لـ ADR-0006 قبل أي persistence أو Worker integration. M2-D/M2-E/M2-F لم تبدأ.
+- **M2:** قيد التنفيذ؛ اكتمل M2-B1 وM2-C1، كما اكتملت نواة M2-C2 للمعاينة فقط وتحققت في Runs #293 و#305 و#307، واجتاز hardening اختيار محطة الاختناق Run #308. الخطوة التالية هي مراجعة واعتماد التفاصيل التنفيذية لـ ADR-0006 قبل أي persistence أو Worker integration. M2-D/M2-E/M2-F لم تبدأ.
 - **M0a:** ما زالت In Progress وقبولها النهائي مستقل. لا تسجل هذه الخطة قبولاً لها.
 - **M0b:** لم تبدأ/لم تُقبل. يجب أن تبقى بيانات العملاء الحقيقية مغلقة خلف بوابة خادمية حتى تُستوفى متطلبات M0b وتُقبل مرحلتها.
 - **M3:** استهلاك التغطية والتقويم في KPIs واللوحات، وحساب OEE، وجودة البيانات على مستوى المؤشرات.
@@ -341,7 +341,7 @@
 
 ### الخطوة التالية بعد اكتمال نواة M2-C2 للمعاينة
 
-وافق المالك على خطة M2 في 2026-12-22. **M2-B1 وM2-C1 ونواة M2-C2 preview-only مكتملة ومتحقق منها** في Runs #293 و#305 و#307. لا يزال المولد في الذاكرة فقط دون API أو UI أو persistence أو Worker handler. الخطوة التالية قبل ربطه بالحفظ أو العامل هي مراجعة واعتماد التفاصيل التنفيذية لـ ADR-0006، ثم تصميم حواجز الفصل بين مصانع demo وغير demo واختبارها على مستوى الخدمة وقاعدة البيانات. وقبل M2-D/E يجب حسم ADR-0018، وسياسة تخزين/احتفاظ الملفات، وتجربة قارئ XLSX. لا تُفتح بيانات العملاء الحقيقية قبل استيفاء M0b وقبولها من المالك.
+وافق المالك على خطة M2 في 2026-12-22. **M2-B1 وM2-C1 ونواة M2-C2 preview-only مكتملة ومتحقق منها** في Runs #293 و#305 و#307، واجتاز إصلاح اختيار محطة الاختناق Run #308. لا يزال المولد في الذاكرة فقط دون API أو UI أو persistence أو Worker handler. الخطوة التالية قبل ربطه بالحفظ أو العامل هي مراجعة واعتماد التفاصيل التنفيذية لـ ADR-0006، ثم تصميم حواجز الفصل بين مصانع demo وغير demo واختبارها على مستوى الخدمة وقاعدة البيانات. وقبل M2-D/E يجب حسم ADR-0018، وسياسة تخزين/احتفاظ الملفات، وتجربة قارئ XLSX. لا تُفتح بيانات العملاء الحقيقية قبل استيفاء M0b وقبولها من المالك.
 
 ## 10. حدود صريحة
 
@@ -354,4 +354,4 @@
 
 ---
 
-**M2 implementation status: In Progress. M2-B1, M2-C1, and the M2-C2 preview-only generator core are implemented and CI-verified (Runs #293, #305, and #307). Synthetic persistence/Worker integration and M2-D through M2-F remain Not Started. ADR-0006 execution details remain Proposed and require Project Owner review before persistence.**
+**M2 implementation status: In Progress. M2-B1, M2-C1, and the M2-C2 preview-only generator core are implemented and CI-verified (Runs #293, #305, #307, and #308). Run #308 adds regression coverage for eligible bottleneck-station selection. Synthetic persistence/Worker integration and M2-D through M2-F remain Not Started. ADR-0006 execution details remain Proposed and require Project Owner review before persistence.**
