@@ -1,6 +1,6 @@
 # M2-D Preflight Review — 2026-12-23
 
-**Status:** Updated 2026-12-23. The owner accepted ADR-0018 v0.4 / DEC-ING-01 and the original-file retention lifecycle / DEC-OPS-04. The numeric retention period remains open as DEC-OPS-05. No authorization for historical customer-data ingestion is implied.
+**Status:** Updated 2026-12-23. The owner accepted ADR-0018 v0.4 / DEC-ING-01 and ADR-0024 retention lifecycle / DEC-OPS-04, including the 12-calendar-month default retention duration / DEC-OPS-05. No authorization for historical customer-data ingestion is implied.
 **Branch:** `feature/mvp-demo-slice`
 **Latest CI baseline:** [Run #375](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51184447439) on `9bba13962e014020a95464d19e988c678740ecf2`, all four jobs successful: 190 Python, 30 PostgreSQL 18, 15 Node.
 
@@ -43,7 +43,7 @@ Write to a temporary file with restrictive permissions, calculate the digest whi
 
 **Owner-approved retention lifecycle (DEC-OPS-04):** keep the original through processing and the batch retention period; do not delete on success, failure, or Void. Cleanup is permitted only after the retention period expires and a successful integrity-verified backup contains that exact object and matching digest. Cleanup must coordinate with backup snapshots and active Worker leases; retain metadata and audit history after removing the primary copy.
 
-**Still open (DEC-OPS-05):** the numeric retention duration. It must be explicitly configured before production ingestion is enabled; no arbitrary default is assumed.
+**DEC-OPS-05 accepted:** 12 calendar months from the batch terminal-state timestamp, configurable by an explicit per-installation Host Operator override. Storage-volume implementation, validated configuration, backup-manifest verification, and cleanup coordination remain unimplemented.
 
 ## 4. XLSX reader evaluation (as of 2026-12-23)
 
@@ -79,4 +79,4 @@ Write to a temporary file with restrictive permissions, calculate the digest whi
 
 ## 6. Scope and next gate
 
-No import endpoint, production parser dependency, upload volume, coverage table, or historical-data write path is introduced by this review. ADR-0018 semantics are owner-accepted, but coverage implementation and concurrency tests remain open. M0b remains closed. DEC-OPS-05 (numeric retention duration), private-volume/metadata implementation, and the remaining XLSX ZIP/XML/resource-limit tests must be completed before production ingestion or the M2-D design is frozen.
+No import endpoint, production parser dependency, upload volume, coverage table, or historical-data write path is introduced by this review. ADR-0018 semantics are owner-accepted, but coverage implementation and concurrency tests remain open. M0b remains closed. private-volume/metadata implementation, retention configuration and cleanup, and the remaining XLSX ZIP/XML/resource-limit tests must be completed before production ingestion or the M2-D design is frozen.

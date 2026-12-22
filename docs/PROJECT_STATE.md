@@ -3,8 +3,8 @@
 **المشروع:** Industrial Digital Twin Platform  
 **آخر تحديث:** 2026-12-23  
 **المصدر المرجعي:** حزمة الوثائق v0.5 بعد مراجعة الاستلام بتاريخ 2026-11-23، مع تحديثات M1 اللاحقة.    
-**حالة المشروع:** M1 Accepted؛ M2 In Progress. M2-B1 وM2-C1 وM2-C2 وM2-C3 CI-Verified؛ آخر تحقق شامل Run #375 على commit `9bba139` (190 Python / 30 PostgreSQL / 15 Node)، وجميع وظائف CI الأربع ناجحة. ADR-0018 وADR-0024 اعتمدهما المالك؛ المدة الرقمية لاحتفاظ الملف مفتوحة في DEC-OPS-05. M2-D/E/F لم تبدأ. M0a acceptance remains pending.
-**المرحلة الحالية:** استكمال بوابات ما قبل M2-D: تعيين مدة احتفاظ ملفات الاستيراد (DEC-OPS-05)، تنفيذ مخزن خاص وبياناته الوصفية، واستكمال فحوص ZIP/XML وحدود موارد XLSX.
+**حالة المشروع:** M1 Accepted؛ M2 In Progress. M2-B1 وM2-C1 وM2-C2 وM2-C3 CI-Verified؛ آخر تحقق كامل سابق Run #376 ناجح على commit `911ddf9`، وجميع وظائف CI الأربع ناجحة. ADR-0018 وADR-0024 معتمدان؛ مدة الاحتفاظ المعتمدة 12 شهراً تقويمياً في DEC-OPS-05. M2-D/E/F لم تبدأ. M0a acceptance remains pending.
+**المرحلة الحالية:** استكمال بوابات ما قبل M2-D: تنفيذ مخزن الملفات الخاص وبياناته الوصفية والتهيئة الصريحة لمدة الاحتفاظ، وإكمال فحوص ZIP/XML وحدود موارد XLSX وخدمة التنظيف المتحققة بالنسخ الاحتياطي.
 **حالة M0a:** In Progress؛ قبول M0a النهائي ما زال بيد المالك.
 
 ## 0. سجل تحقق M1 واللقطات التنفيذية اللاحقة (2026-12-22)
@@ -20,7 +20,7 @@
 - **Artifacts:** Run #285: SBOM `17552265134` وتقارير الثغرات `17550838459`. ويظل دليل FR-MOD-06 التفصيلي في Run #283.
 - **آخر تحقق شامل حالي:** [Run #375](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51184447439) على commit `9bba13962e014020a95464d19e988c678740ecf2`؛ نجحت الوظائف الأربع: 190 اختبار Python، و30 اختبار PostgreSQL 18، و15 اختبار Node. نجحت فحوص FastAPI security floor، وتدقيقات PyPA/OSV الأربعة، وRuff، وCompose/HTTPS والعزل والحزمة غير المتصلة وSBOM وGrype والتنظيف.
 - **قرار المالك:** قُبلت M1 صراحةً في 2026-12-22؛ سجل القرار `docs/reviews/M1-owner-acceptance-2026-12-22.md`. القبول يغلق بوابة M1 على الأدلة والحدود المسجلة ولا يغيّر حالة ADRs المقترحة تلقائياً.
-- **M2:** الخطة التفصيلية معتمدة. M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. M2-D/E/F لم تبدأ. ADR-0018 (DEC-ING-01) وADR-0024 (DEC-OPS-04) Accepted؛ تبقى المدة الرقمية DEC-OPS-05 وتصميم/تنفيذ المخزن الخاص وفحوص ZIP/XML وحدود الموارد. بيانات `imported_historical` تبقى محجوبة ببوابة M0b.
+- **M2:** الخطة التفصيلية معتمدة. M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. M2-D/E/F لم تبدأ. ADR-0018 (DEC-ING-01) وADR-0024 (DEC-OPS-04/05) Accepted؛ مدة الاحتفاظ 12 شهراً تقويمياً من terminal state، مع ضبط صريح لكل تثبيت. تصميم/تنفيذ المخزن الخاص وفحوص ZIP/XML وحدود الموارد والتنظيف المتحقق باقية. بيانات `imported_historical` تبقى محجوبة ببوابة M0b.
 - **الحدود المرحّلة:** ربط كل simulation run بنسخة نموذج ثابتة وبوابة المحاكاة للطوبولوجيا/الفترات تبقيان M4؛ استهلاك تقويم المصنع في KPIs يبقى M3. لا يُنشأ جدول تشغيل مؤقت ضمن M1.
 - **حالات مستقلة:** قبول M0a النهائي ما زال بيد المالك. ADR-0002 وADR-0006 وADR-0018 وADR-0024 Accepted؛ ADR-0003/0004/0008/0022/0023 تبقى على الحالات المسجلة إلى أن تُراجع كل على حدة.
 
@@ -35,7 +35,7 @@
 - **Artifacts Run #293:** SBOM `17560945402` وتقارير Grype `17560423044`. Grype report-only؛ 1,351 package/advisory matches، و229 CVE IDs، و587 package findings؛ 5 Critical و44 High و102 Medium و18 Low و60 Negligible، مع 30 CPE fallback. هذه نتائج فرز وليست دليلاً على قابلية الاستغلال.
 - **حد التحقق (لقطة Run #293):** اختبارات التنافس تكاملية ومحدودة وليست اختبار حمل مستدام أو SLO إنتاجي. كان `JOB_HANDLERS` فارغاً في تلك اللقطة؛ أضيف لاحقاً handler `synthetic.generate` ضمن M2-C3، ولم يضف أي handler للاستيراد.
 - **M0a:** قبولها النهائي ما زال مستقلاً وبيد المالك. **M0b:** لم تبدأ/لم تُقبل؛ بيانات العملاء الحقيقية تظل مغلقة خادمياً.
-- **ADR-0002:** Accepted بموافقة المالك بعد Run #292، وأعيد تعزيز أدلة التحقق في Run #293. ADR-0006 Accepted صراحةً في 2026-12-22 (DEC-DATA-01). ADR-0018 Accepted في 2026-12-23 (DEC-ING-01)، وADR-0024 Accepted في 2026-12-23 (DEC-OPS-04)؛ المدة الرقمية مفتوحة في DEC-OPS-05. قبول الدلالات لا يعني تنفيذ جدول التغطية أو فتح ingestion.
+- **ADR-0002:** Accepted بموافقة المالك بعد Run #292، وأعيد تعزيز أدلة التحقق في Run #293. ADR-0006 Accepted صراحةً في 2026-12-22 (DEC-DATA-01). ADR-0018 Accepted في 2026-12-23 (DEC-ING-01)، وADR-0024 Accepted في 2026-12-23 (DEC-OPS-04/05)؛ مدة الاحتفاظ 12 شهراً تقويمياً وقابلة للضبط لكل تثبيت. قبول الدلالات والسياسة لا يعني أن مسارات الاستيراد أو التخزين والتنظيف قد نُفذت.
 
 ## M2-C2 Execution Snapshot (2026-12-22)
 
@@ -302,6 +302,6 @@
 ## M2-D Preflight Decision Snapshot (2026-12-23)
 
 - **ADR-0024 / DEC-OPS-04 — Accepted:** الاحتفاظ بالملف الأصلي immutable طوال معالجة الدفعة ومدة احتفاظها؛ لا حذف عند success/failure/Void؛ التنظيف فقط بعد انقضاء المدة ووجود نسخة احتياطية متحققة تتضمن الملف وبصمته.
-- **DEC-OPS-05 — Open:** تحديد المدة الرقمية قبل تفعيل استيراد الإنتاج؛ لا مدة افتراضية مخمّنة.
+- **DEC-OPS-05 — Accepted:** 12 شهراً تقويمياً بعد الحالة النهائية للدفعة؛ القيمة الافتراضية لكل تثبيت ويمكن تغييرها صراحةً بواسطة Host Operator.
 - **XLSX spike — CI-Verified in Run #373:** 3 dedicated tests passed within the 190-test Python suite. `openpyxl` detects formula cells in read-only mode; `defusedxml` is active; current `python-calamine` binding does not expose formula text. Keep parser packages development-only until ZIP/XML/resource-limit tests pass.
-- **Remaining gates:** ADR-0018 coverage semantics; private upload volume and metadata lifecycle; ZIP-bomb/XML/formula and resource limits; M0b remains closed.
+- **Remaining gates:** private upload volume/metadata and retention cleanup; ZIP-bomb/XML/formula and resource limits; coverage implementation/concurrency tests; M0b remains closed.
