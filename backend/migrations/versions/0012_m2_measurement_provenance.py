@@ -568,7 +568,8 @@ def upgrade() -> None:
             "GRANT SELECT, INSERT ON TABLE public.production_records, public.downtime_events TO app_runtime"
         ))
         op.execute(sa.text(
-            "GRANT SELECT ON TABLE public.import_batches, public.production_records, public.downtime_events TO app_backup"
+            "GRANT SELECT ON TABLE public.import_batches, public.production_records, "
+            "public.downtime_events TO app_backup"
         ))
     elif bind.dialect.name == "sqlite":
         _install_sqlite_guards()
