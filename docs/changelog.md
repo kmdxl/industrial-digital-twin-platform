@@ -6,7 +6,7 @@
 - أضيف API POST/GET لإنشاء طلب توليد وقراءة حالته مع idempotency key، وربط Worker handler واحد `synthetic.generate`. يتحقق العامل من snapshot النموذج المنشور وبصمة الكتالوج قبل التوليد؛ تغير الكتالوج بعد enqueue يفشل الدفعة دون كتابة قياسات. الكتابة تتم في معاملة تحت lease Fencing.
 - أُصلح نطاق اختبارات Worker PostgreSQL كي تعمل على organization/factory المقصودتين، بعد أن كانت بعض الاختبارات تلتقط مهمة اصطناعية أخرى من نطاق غير مقصود. Run #351 أثبت 28 PostgreSQL integration tests و187 Python tests ناجحة، لكنه توقف عند Ruff `I001` في imports. أزيلت المسافة الفارغة الزائدة لاحقاً في commit `713d716622ee`.
 - صححت قيود نموذج التوقف لتمثيل `reason_code` و`reason_text` كحقول اختيارية وفق قالب البيانات، وأضيفت `category` إلى المفتاح الطبيعي لأحداث التوقف، ووضع حد قاعدة البيانات لـ seed ضمن unsigned 64-bit. أضيف اختباران PostgreSQL لهذه الحالات.
-- **CI الحالي:** Runs #352–#356 وRun #357 (المحاولتان 1 و2) فشلت قبل تشغيل أي خطوة؛ سجلات GitHub Jobs تُظهر `runner_id=0` و`steps=[]` لكل الوظائف الأربع. لذلك لم يتحقق CI من كود C3 بعد. Run #357: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51139424042.
+- **CI الحالي:** Runs #352–#356 وRun #357 (المحاولتان 1 و2) وRun #358 فشلت قبل تشغيل أي خطوة؛ سجلات GitHub Jobs تُظهر `runner_id=0` و`steps=[]` لكل الوظائف الأربع. لذلك لم يتحقق CI من كود C3 بعد. Run #358: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51140033129.
 - **الحدود:** هذه ليست واجهة UI ولا مسار استيراد تاريخي. لا تغطية بيانات أو CSV/XLSX أو KPIs/OEE أو محاكاة. يظل M0b مغلقاً.
 
 ---
