@@ -2,9 +2,9 @@
 
 **Project:** Industrial Digital Twin Platform  
 **Working branch:** `feature/mvp-demo-slice`  
-**Plan date:** 2026-12-22  
+**Plan date:** 2026-12-23  
 **Plan status:** **Owner-approved (2026-12-22)**; implementation breakdown is the active M2 reference  
-**Implementation status:** **In progress** — M2-B1, M2-C1, M2-C2 and M2-C3 implemented and CI-verified (latest full verification: Run #368, commit `2e126936`). M2-D through M2-F have not started  
+**Implementation status:** **In progress** — M2-B1, M2-C1, M2-C2 and M2-C3 implemented and CI-verified (latest full verification: Run #373, commit `216173ae`). XLSX spike baseline CI-verified; M2-D through M2-F have not started  
 **Entry condition:** M1 accepted by the Project Owner on 2026-12-22. M0a acceptance remains a separate, pending gate.
 
 > هذه الوثيقة خطة تنفيذ تفصيلية وليست تفويضاً تلقائياً لتغيير حالات ADR أو تجاوز بوابات M0a/M0b. لا تُعد أي مرحلة من M2 منفذة لمجرد وجود خطة أو واجهة.
@@ -20,7 +20,7 @@
 ## 2. بوابات وحالة المشروع
 
 - **M1:** Accepted بموافقة المالك بتاريخ 2026-12-22. سجل القبول: `docs/reviews/M1-owner-acceptance-2026-12-22.md`.
-- **M2:** قيد التنفيذ؛ M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. Run #368 نجح 4/4 على commit `2e126936`، ويثبت M2-C3 بما فيها API/Worker والقياسات الاصطناعية الدائمة. M2-D/M2-E/M2-F لم تبدأ. تبقى ADR-0018 وسياسة تخزين/احتفاظ الملفات وتجربة XLSX شروطاً تحضيرية قبل بدء تنفيذ M2-D.
+- **M2:** قيد التنفيذ؛ M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. Run #368 يثبت مسار C3؛ وRun #373 نجح 4/4 على commit `216173ae` مع 190 Python و30 PostgreSQL 18 و15 Node، بما فيها اختبار XLSX spike. مبدأ احتفاظ ملف المصدر معتمد في ADR-0024؛ المدة الرقمية مفتوحة في DEC-OPS-05. M2-D/M2-E/M2-F لم تبدأ؛ ADR-0018 والمخزن الخاص وفحوص ZIP/XML/حدود الموارد باقية.
 - **M0a:** ما زالت In Progress وقبولها النهائي مستقل. لا تسجل هذه الخطة قبولاً لها.
 - **M0b:** لم تبدأ/لم تُقبل. يجب أن تبقى بيانات العملاء الحقيقية مغلقة خلف بوابة خادمية حتى تُستوفى متطلبات M0b وتُقبل مرحلتها.
 - **M3:** استهلاك التغطية والتقويم في KPIs واللوحات، وحساب OEE، وجودة البيانات على مستوى المؤشرات.
@@ -349,13 +349,15 @@
 | ADR-0002: الطابور | طابور داخلي على PostgreSQL مع `SKIP LOCKED` وlease/heartbeat/Fencing، بلا Redis | **Accepted by owner 2026-12-22؛ Run #292 verified**. لا اختبار حمل مستدام أو SLO مقاس |
 | ADR-0006: مصدر البيانات | اعتماد الفصل بين `source_kind` للقياسات و`result_kind` للنتائج المستقبلية، وقيد DB يسمح فقط بـ `imported_historical` و`synthetic` في MVP، ومنع خلط المصنع | **Accepted by owner 2026-12-22 (DEC-DATA-01)**؛ نُفذت الحواجز في M2-C3 ونجحت في Run #368 |
 | ADR-0018: التغطية | اعتماد التغطية المستقلة للإنتاج/التوقف وحالاتها والتأكيد بعد المراجعة وVoid على مستوى الدفعة | Proposed |
-| تخزين الملفات | Volume محلي خاص خارج web root، مفتاح تخزين opaque، checksum، وعدم تخزين الملف داخل job payload؛ قرار الاحتفاظ/التنظيف النهائي قبل migration | يلزم قرار |
-| XLSX | عدم قفل dependency قبل تجربة formula detection والأمان وتوافق Python 3.13 وoffline packaging | يلزم تجربة ثم قرار |
+| تخزين الملفات | Volume محلي خاص خارج web root، مفتاح opaque من الخادم، SHA-256 metadata، وعدم تخزين الملف داخل job payload؛ يحتفظ بالملف طوال مدة الدفعة ولا ينظف قبل expiry + نسخة احتياطية متحققة (ADR-0024) | مبدأ الاحتفاظ معتمد؛ DEC-OPS-05 للمدة الرقمية؛ volume/metadata/cleanup لم تنفذ |
+| XLSX | `openpyxl` + `defusedxml` كشفا الصيغ ونجحا في الاختبارات الثلاثة على Python 3.13 ضمن Run #373؛ Calamine لا يكشفها عبر واجهة Python الحالية | spike الأساسي CI-Verified؛ ZIP/XML/resource limits والترخيص النهائي واعتماد runtime dependency ما زالت مفتوحة |
 | بوابة بيانات حقيقية | إبقاء `imported_historical` مغلقاً خادمياً حتى شروط M0b وقبول المالك | متطلب مرحّل قائم |
 
 ### الخطوة التالية بعد اكتمال M2-C3 والتحقق منه
 
-وافق المالك على خطة M2 في 2026-12-22، وقُبلت تفاصيل ADR-0006. **M2-B1 وM2-C1 وM2-C2 وM2-C3 مكتملة من ناحية التنفيذ ومتحققة عبر CI**؛ الدليل الأحدث Run #368 على commit `2e1269362191cb6ad7cf6f67badb1d287895dd5f`. يبدأ العمل التالي بإغلاق بوابات M2-A المتبقية: اعتماد ADR-0018، وتثبيت سياسة تخزين/احتفاظ/تنظيف/نسخ احتياطي الملفات، وتنفيذ تجربة قارئ XLSX آمنة. بعد حسمها يبدأ M2-D: استقبال الملف وتخزينه الخاص والتحليل الأولي وإرجاع تقرير تحقق دون كتابة قياسات. لا تُفتح بيانات العملاء الحقيقية قبل استيفاء M0b وقبولها من المالك.
+وافق المالك على خطة M2 في 2026-12-22، وقُبلت تفاصيل ADR-0006، واعتمد المالك مبدأ احتفاظ ملفات المصدر في ADR-0024 بتاريخ 2026-12-23. **M2-B1 وM2-C1 وM2-C2 وM2-C3 مكتملة من ناحية التنفيذ ومتحققة عبر CI**؛ Run #368 يثبت C3، وRun #373 يثبت خط الأساس واختبارات XLSX spike الثلاثة (190 Python، 30 PostgreSQL 18، 15 Node، 4/4 وظائف).
+
+قبل بدء M2-D، يلزم: مراجعة/اعتماد ADR-0018 ودلالات التغطية؛ اختيار قيمة DEC-OPS-05 الرقمية لاحتفاظ ملف المصدر؛ تصميم وتنفيذ volume خاص ومفاتيح opaque وسجل metadata؛ إكمال فحوص ZIP/XML وlimits للذاكرة/الصفوف/الأعمدة/الوقت؛ وتحديد آلية cleanup المقفلة مع backup وWorker leases وفق ADR-0024. بعد ذلك يبدأ M2-D باستقبال الملف والتحليل الأولي وتقرير التحقق دون كتابة قياسات. تبقى بوابة M0b مغلقة ولا تُفتح البيانات التاريخية قبل قبول المالك.
 
 ## 10. حدود صريحة
 
@@ -368,4 +370,4 @@
 
 ---
 
-**M2 implementation status: In Progress. M2-B1, M2-C1, M2-C2, and M2-C3 are implemented and CI-verified (latest full verification: [Run #368](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51177787598) on `2e1269362191cb6ad7cf6f67badb1d287895dd5f`, 4/4 jobs successful). M2-D through M2-F have not started. ADR-0006 is Accepted and implemented; ADR-0018, private file-storage/retention policy, and the XLSX parser security/compatibility spike remain prerequisites for M2-D. M0b remains closed.**
+**M2 implementation status: In Progress. M2-B1 through M2-C3 are implemented and CI-verified (latest full CI: [Run #373](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51181121653) on `216173ae1a844d20ab341f4c4ed2775eb0934d10`, 4/4 jobs successful). The initial XLSX spike passed (190 Python, 30 PostgreSQL 18, 15 Node). ADR-0024 / DEC-OPS-04 owner-approves the original-file retention lifecycle; DEC-OPS-05 numeric duration remains open. ADR-0018, private upload-volume/metadata implementation, ZIP/XML/resource hardening, and retention cleanup implementation remain prerequisites for production M2-D. M0b remains closed.**

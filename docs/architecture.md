@@ -2,7 +2,7 @@
 
 **الإصدار:** 1.0 · **التاريخ:** 2026-12-23 · **آخر تحديث:** 2026-12-23
 **المرجع:** `requirements.md`، `simulation-semantics.md`، `import-templates.md`، `industrial-constraints-and-assumptions.md`، `security-and-permissions.md`، `runbooks/backup-and-restore.md`، وقرارات `docs/decisions/`.
-**الحالة:** قبول M0a النهائي ما زال بيد المالك بصورة مستقلة. قُبلت M1 في 2026-12-22 على أدلة Run #285. اكتمل M2-B1 وM2-C1 ونواة M2-C2 وM2-C3 من ناحية التنفيذ، والتحقق الشامل الأحدث هو [Run #368]( + runUrl + ) على `2e1269362191cb6ad7cf6f67badb1d287895dd5f`: 187 Python، و30 PostgreSQL 18، و15 Node، وجميع وظائف CI الأربع ناجحة. M2-C3 يضيف دفعات قياس اصطناعية دائمة وAPI وWorker handler صريحاً `synthetic.generate` مع حواجز مصدر ونطاق. لا توجد بعد واجهات استقبال CSV/XLSX أو جداول تغطية، ولا يبدأ M2-D قبل حسم ADR-0018 وسياسة تخزين الملفات وتجربة XLSX. استهلاك المعاملات داخل KPIs يبقى M3، والمحاكاة M4. M0a acceptance remains pending. Grype تقرير فرز وليس شهادة خلو من الثغرات.
+**الحالة:** قبول M0a النهائي ما زال بيد المالك بصورة مستقلة. قُبلت M1 في 2026-12-22 على أدلة Run #285. M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة. آخر تحقق شامل هو [Run #373](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51181121653) على `216173ae1a844d20ab341f4c4ed2775eb0934d10`: 190 Python، و30 PostgreSQL 18، و15 Node، وجميع وظائف CI الأربع ناجحة. يثبت Run #368 مسار M2-C3، ويثبت Run #373 اختبار كشف صيغ XLSX في `read_only` وتفعيل `defusedxml`. لم تُنفذ بعد واجهات استقبال CSV/XLSX أو جداول التغطية أو مخزن الملفات الخاص. ADR-0024 اعتمد مبدأ الاحتفاظ بالملف حتى انتهاء مدة الدفعة والتحقق من نسخة احتياطية؛ قيمة المدة مفتوحة في DEC-OPS-05، وADR-0018 ما زال Proposed. استهلاك المعاملات داخل KPIs يبقى M3، والمحاكاة M4. M0a acceptance remains pending. Grype تقرير فرز وليس شهادة خلو من الثغرات.
 
 ---
 
@@ -125,7 +125,7 @@ validate(snapshot, profile) -> list[Violation(node_ids, path, code, message_key)
 | النسخ | `factory_model_version` | Migration 0005 وجدول النسخ غير القابلة للتعديل. Snapshot schema v2 يضيف `is_line_entry` إلى محتوى SHA-256 القياسي؛ النسخ v1 المنشورة تبقى كما هي. Capability Profile v2 يقيّم الدورات والحلقات الذاتية وسياسة الآلات المتوازية والوصول إلى عقد الخط. مشغلات SQLite/PostgreSQL تمنع UPDATE/DELETE، وصلاحيات `app_runtime` هي SELECT/INSERT و`app_backup` SELECT فقط. Migration 0006 متحقق في Run #220. قارئ النسخ في Run #283 يتحقق من schema/factory/digest قبل القراءة؛ يدعم `current` و`stored` ويحوّل v1 إلى v2 عبر deep copy دون تحديث JSONB أو بصمة المصدر. Fixture v1 وبصمة SHA-256 ثابتة؛ اختُبر PostgreSQL JSONB. ربط كل simulation run بنسخة محددة مؤجل إلى M4 عند إنشاء run aggregate. |
 | التقويم | `ProductionLineCalendar`، `ProductionLineCalendarRow` | Migration 0007؛ تقويم revisioned واحد لكل خط. صفوف typed من الأنواع `shift`/`exception`/`planned_stop`. واجهة API GET/PUT/evaluate مع ETag وصلاحيات المصنع؛ المجال يستخدم IANA timezone وUTC half-open intervals لـ `T_sched` و`T_plan`. تحقق PostgreSQL وSQLite في Run #272. استهلاك النتائج داخل KPIs ومحرك المحاكاة مؤجل إلى M3/M4. |
 | المنتجات | `product`، `machine_product_parameter` | زمن الدورة المثالي لكل آلة ومنتج بتاريخ سريان؛ وجود الصف يعني الأهلية |
-| الاستيراد | `import_batch` (Migration 0012)؛ `data_source` و`coverage` لم تُنفذا بعد | `ImportBatch` يدعم حالياً دفعات التوليد الاصطناعي ونوع الاستيراد التاريخي المحجوب ببوابة M0b. بصمة ملف/تخزين خاص ومسار تحليل CSV/XLSX غير منفذ. تفاصيل التغطية في ADR-0018 المقترح ولم يُنشأ جدول coverage بعد. |
+| الاستيراد | `import_batch` (Migration 0012)؛ `data_source` و`coverage` لم تُنفذا بعد | `ImportBatch` يدعم حالياً دفعات التوليد الاصطناعي ونوع الاستيراد التاريخي المحجوب ببوابة M0b. بصمة ملف/تخزين خاص ومسار تحليل CSV/XLSX غير منفذ. دورة الاحتفاظ بملف المصدر معتمدة في ADR-0024؛ المدة الرقمية مفتوحة في DEC-OPS-05. تفاصيل التغطية في ADR-0018 المقترح ولم يُنشأ جدول coverage بعد. |
 | القياسات | `production_record`، `downtime_event` (Migration 0012) | `source_kind` بقيد CHECK يسمح فقط بـ `imported_historical` و`synthetic`، و`import_batch_id` و`received_at` ومفاتيح نطاق مركبة. حواجز PostgreSQL/SQLite تمنع `synthetic` في مصنع غير تجريبي وتمنع خلط المصدر؛ `imported_historical` ما زال محجوباً بـ M0b. |
 | المؤشرات | `kpi_definition` | رمز، إصدار، معاملات. النتائج تُحسب عند القراءة |
 | المحاكاة | `scenario`، `simulation_run`، `simulation_result` | **منفصلة تماماً** عن القياسات. `result_kind = simulated` على النتائج، ولا `source_kind` عليها (ADR-0006) |
@@ -134,7 +134,7 @@ validate(snapshot, profile) -> list[Violation(node_ids, path, code, message_key)
 
 قرارات: أعمدة مكتوبة النوع لما تقرؤه المحركات + JSONB لامتدادات القطاع (ADR-0004). النسخ بلقطات غير قابلة للتعديل (ADR-0003). لا حذف صلب لكيان تشير إليه نسخة منشورة.
 
-**حد التنفيذ:** Migration 0012 أضافت `import_batches` و`production_records` و`downtime_events`، وM2-C3 أضاف API/Worker للتوليد الاصطناعي فقط. لا توجد بعد جداول `data_sources` أو `coverage` أو مسارات استقبال الملفات. ADR-0002 Accepted ومتحقق في Run #293؛ ADR-0018 ما زال Proposed ويحتاج مراجعة/قبول المالك. راجع `roadmap/M2-IMPLEMENTATION-BREAKDOWN.md` و`reviews/M2-D-preflight-review-2026-12-23.md` للبوابات المتبقية.
+**حد التنفيذ:** Migration 0012 أضافت `import_batches` و`production_records` و`downtime_events`، وM2-C3 أضاف API/Worker للتوليد الاصطناعي فقط. لا توجد بعد جداول `data_sources` أو `coverage` أو مخزن ملفات خاص أو مسارات استقبال الملفات. دورة احتفاظ ملفات المصدر معتمدة مبدئياً في ADR-0024، لكن DEC-OPS-05 وقيمة المدة الرقمية ما زالتا مفتوحتين. ADR-0002 Accepted ومتحقق؛ ADR-0018 ما زال Proposed ويحتاج مراجعة/قبول المالك. راجع `roadmap/M2-IMPLEMENTATION-BREAKDOWN.md` و`reviews/M2-D-preflight-review-2026-12-23.md` للبوابات المتبقية.
 
 **حالة التنفيذ (سجل تاريخي حتى Run #204):** تحقق ORM/Migrations 0002 و0003 وواجهات Backend للمسودات في Run #204 (75 اختبار تطبيق و4 اختبارات PostgreSQL، مع تدقيق الاعتماديات وRuff وCompose/Offline/SBOM/Grype). لا يمثل هذا السجل التاريخي حالة التنفيذ الحالية للقوالب أو النسخ المنشورة أو لوحة المخطط أو التقويم؛ راجع الحالة الحالية في أعلى الوثيقة.
 
@@ -198,7 +198,7 @@ Migration `0010_m2_job_queue` تضيف جدول `jobs` على PostgreSQL. الن
 
 **Worker:** حلقة تشغيل graceful shutdown مع heartbeat thread، وregistry صريح في `app.job_handlers.JOB_HANDLERS`. الـ allowlist الحالية تضم `synthetic.generate` فقط؛ لا يوجد handler لاستيراد الملفات. لا تُستقرأ callable أو import path أو مسار ملف حر من payload. كل من API وWorker يستخدمان `app_runtime`; امتيازات جدول `jobs` تمنح التطبيق SELECT/INSERT/UPDATE فقط، و`app_backup` SELECT فقط، ولا صلاحيات لـ PUBLIC أو `app_maintenance`.
 
-**التحقق:** Run #293 على PostgreSQL 18 اختبر أساس الطابور وFencing والتزامن وامتيازات DB (دليل تاريخي لـ M2-B1). Run #368 تحقق من مسار `synthetic.generate` مع 187 اختبار Python و30 PostgreSQL 18 و15 Node؛ جميع وظائف CI الأربع نجحت، ومنها Ruff وتدقيقات PyPA/OSV وCompose/HTTPS/SBOM/Grype. لم يُنفذ بعد اختبار حمل مستدام أو قياس throughput/SLO؛ تبقى تلك الأعمال ضمن قياس الأداء اللاحق.
+**التحقق:** Run #293 على PostgreSQL 18 اختبر أساس الطابور وFencing والتزامن وامتيازات DB (دليل تاريخي لـ M2-B1). Run #368 تحقق من مسار `synthetic.generate`. آخر تحقق شامل [Run #373](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51181121653) نجح 4/4: 190 اختبار Python، و30 PostgreSQL 18، و15 Node؛ اختبارات XLSX spike وRuff وتدقيقات PyPA/OSV وCompose/SBOM/Grype كلها نجحت. لم يُنفذ بعد اختبار حمل مستدام أو قياس throughput/SLO؛ تبقى تلك الأعمال ضمن قياس الأداء اللاحق.
 
 ---
 
@@ -219,7 +219,7 @@ Migration `0010_m2_job_queue` تضيف جدول `jobs` على PostgreSQL. الن
 
 ## 11. التشغيل
 
-- **النسخ الاحتياطي:** لقطة قاعدة بيانات متسقة وملفات مرفوعة غير قابلة للتعديل، مشفرة لمفتاح عام والمفتاح الخاص خارج الخادم (ADR-0011). التفاصيل في `runbooks/backup-and-restore.md`. أداة التشفير تُحسم بـ ADR بعد التحقق من ترخيصها وصيانتها وأنها تدعم التشفير لمفتاح عام.
+- **النسخ الاحتياطي:** لقطة قاعدة بيانات متسقة وملفات مصدر غير قابلة للتعديل بمفاتيح opaque وبصمات SHA-256، وفق ADR-0024، وتُشفّر لمفتاح عام والمفتاح الخاص خارج الخادم (ADR-0011). لا يُنظف ملف المصدر قبل انقضاء مدة الدفعة والتحقق من نسخة تتضمن الملف وبصمته. التفاصيل في `runbooks/backup-and-restore.md`. أداة التشفير تُحسم بـ ADR بعد التحقق من ترخيصها وصيانتها وأنها تدعم التشفير لمفتاح عام.
 - **الاستعادة:** بأمر على الخادم إلى قاعدة جديدة، مع اختبار فعلي أثناء الإعداد الأولي ودورياً (يدوي، لأن المفتاح الخاص ليس على الخادم).
 - **الترقية:** هجرات Alembic مع نسخة احتياطية قبلها وخطة تراجع.
 - **الوقت:** اشتراط NTP على خادم العميل.

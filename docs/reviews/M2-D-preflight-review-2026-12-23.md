@@ -1,8 +1,8 @@
 # M2-D Preflight Review — 2026-12-23
 
-**Status:** Engineering review / proposed. This document does not accept ADR-0018, choose a retention period, or authorize historical customer-data ingestion.
+**Status:** Preflight review updated 2026-12-23. The owner accepted the original-file retention lifecycle in ADR-0024 / DEC-OPS-04; the numeric period remains open as DEC-OPS-05. ADR-0018 remains Proposed. No authorization for historical customer-data ingestion is implied.
 **Branch:** `feature/mvp-demo-slice`
-**Code verification baseline:** [Run #368](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51177787598) on `2e1269362191cb6ad7cf6f67badb1d287895dd5f`, all four CI jobs successful.
+**Latest CI baseline:** [Run #373](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51181121653) on `216173ae1a844d20ab341f4c4ed2775eb0934d10`, all four jobs successful: 190 Python, 30 PostgreSQL 18, 15 Node.
 
 ## 1. Current implementation boundary
 
@@ -36,9 +36,11 @@ Use a server-generated opaque storage key (random UUID/128-bit identifier), not 
 
 Write to a temporary file with restrictive permissions, calculate the digest while streaming, enforce compressed upload limits, then atomically rename into the staged namespace. The parser must independently inspect ZIP entries and enforce entry-count, per-entry/total uncompressed size, compression-ratio, allowed-member, and path-safety limits before parsing XML. The 8 MiB Nginx setting is not a substitute for application-level and decompressed-size limits.
 
-**Backup alignment:** `docs/runbooks/backup-and-restore.md` currently describes immutable uploaded files with names derived from their hashes. The proposed opaque-key design instead keeps the hash as integrity metadata and uses a random object key. Reconcile this wording before implementation; the backup must still copy every referenced file and fail if any referenced object is missing.
+**Backup alignment:** The runbook now follows ADR-0024: immutable original bytes use a server-generated opaque storage key, while SHA-256 remains integrity metadata and is included in the backup manifest. A backup must contain every referenced file and fail if any referenced object is missing.
 
-**Retention remains a product/owner decision.** No retention period is selected here. Define what happens to originals after validation, after successful commit, after void, and after batch/audit retention expires. Cleanup must coordinate with backup snapshots and active Worker leases; do not purge files just because a job completed.
+**Owner-approved retention lifecycle (DEC-OPS-04):** keep the original through processing and the batch retention period; do not delete on success, failure, or Void. Cleanup is permitted only after the retention period expires and a successful integrity-verified backup contains that exact object and matching digest. Cleanup must coordinate with backup snapshots and active Worker leases; retain metadata and audit history after removing the primary copy.
+
+**Still open (DEC-OPS-05):** the numeric retention duration. It must be explicitly configured before production ingestion is enabled; no arbitrary default is assumed.
 
 ## 4. XLSX reader evaluation (as of 2026-12-23)
 
@@ -56,7 +58,9 @@ Write to a temporary file with restrictive permissions, calculate the digest whi
 - `defusedxml` 0.7.1 is PSF-licensed but its latest stable PyPI release is dated 2021-03-08. This age is a maintenance consideration to record, not a reason to omit XML hardening.
 - Neither read-only mode nor XML hardening replaces ZIP-bomb controls. Those must be enforced before handing the archive to the workbook parser.
 
-**Recommendation:** the isolated development spike uses `openpyxl` + `defusedxml` as the leading candidate because formula-cell detection is a hard acceptance criterion. `python-calamine` is included only for the comparative spike; neither library is added to the production runtime image by this change. Final adoption depends on the spike, the security limits, and dependency audit results.
+**Spike result (Run #373):** the three tests in `backend/tests/test_xlsx_reader_spike.py` were executed as part of the Python CI suite. `openpyxl` detected an actual formula in read-only mode; `openpyxl.xml.DEFUSEDXML` was `True`; the Calamine binding did not expose formula text through its current Python API. Run #373 passed all four CI jobs: 190 Python, 30 PostgreSQL 18, and 15 Node tests, with PyPA/OSV audits and Ruff green.
+
+**Recommendation:** retain `openpyxl` + `defusedxml` as the leading reader candidate because formula-cell detection is a hard acceptance criterion. Keep both libraries in the development-only spike for now; do not add either to the production runtime image until the remaining ZIP/XML/resource-limit tests pass and the dependency/license review is completed.
 
 ## 5. Spike acceptance checklist
 
@@ -70,4 +74,4 @@ Write to a temporary file with restrictive permissions, calculate the digest whi
 
 ## 6. Scope and next gate
 
-No import endpoint, parser runtime dependency, upload volume, coverage table, or historical-data write path is introduced by this review. M0b remains closed. After the owner resolves ADR-0018 and the file-retention policy, the XLSX spike can be accepted and the M2-D design can be frozen before implementation.
+No import endpoint, production parser dependency, upload volume, coverage table, or historical-data write path is introduced by this review. M0b remains closed. The retention lifecycle principle is accepted in ADR-0024, but DEC-OPS-05 (numeric duration), ADR-0018, the private-volume implementation, and the remaining XLSX ZIP/XML/resource-limit tests must be completed before production ingestion or the M2-D design is frozen.
