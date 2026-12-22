@@ -2,7 +2,7 @@
 
 **Project:** Industrial Digital Twin Platform  
 **Updated:** 2026-12-22  
-**Status:** M1-A1/A2/A3, M1-B, M1-C, M1-D, FR-ORG-01, FR-MOD-03, FR-MOD-06, and FR-I18N-01 implementation increments are implemented and CI-verified. Latest code/test checkpoint: `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1` (Run #285, all four jobs passed). M1 is ready for owner acceptance review, not accepted; do not start M2 until explicit owner approval. The future simulation-run-to-model-version association remains an M4 responsibility when the run aggregate is introduced. KPI and simulation calendar consumers remain in M3/M4.
+**Status:** M1 Accepted by the Project Owner on 2026-12-22. Acceptance record: `docs/reviews/M1-owner-acceptance-2026-12-22.md`. Evidence remains the latest Run #285 plus the feature-specific checkpoints listed below. M2 is unblocked for planning but has not started. The future simulation-run-to-model-version association remains an M4 responsibility; KPI/calendar consumers remain M3/M4.
 **Working branch:** `feature/mvp-demo-slice`; latest verified code/test checkpoint is `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1`.
 **Continuity parent:** `a35d468212341e61cbc17eb3464a36d337dd6a8a`
 
@@ -262,15 +262,15 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
 - **Read API contract:** the version-detail route defaults to `representation=current`; `representation=stored` returns the validated historical representation. Both responses retain the original `snapshot_schema_version` and `snapshot_digest`, and include separate `snapshot_representation_schema_version` and `snapshot_representation_digest`. Unknown versions, schema drift, factory mismatch, non-canonical values, or digest mismatch fail closed.
 - **Compatibility evidence:** the immutable v1 fixture has a golden SHA-256; tests cover v1→v2 non-mutation, current/stored reads, v2 reads, unknown/mismatched versions, unexpected fields, non-canonical floats, and digest mismatch. PostgreSQL 18 verifies the same behavior against JSONB, not only SQLite.
 - **Cross-phase boundary:** the requirement that each future simulation run references one exact published model version will be implemented with the simulation-run aggregate in M4. No placeholder run table or premature coupling is introduced in M1. Runtime capability refusal for affected simulation periods remains M4; KPI calendar integration remains M3.
-- FR-SYN-02 screen-level labels and ingestion-time no-mixing guards remain required in M2/M3. M2 does not start until M1 closure and owner approval.
-- M1's implementation gates are CI-verified. M1 remains In Progress pending the owner's acceptance review and explicit resolution of the documented M1/M4 boundary; it is not accepted automatically by CI. M0a owner acceptance remains pending. ADR-0003, ADR-0004, ADR-0008, ADR-0022, and ADR-0023 remain Proposed for owner review. This implementation does not represent an industrially validated Digital Twin.
+- FR-SYN-02 screen-level labels and ingestion-time no-mixing guards remain required in M2/M3. M1 has now been accepted; these requirements are carried forward into the M2/M3 work plan.
+- M1's implementation gates were CI-verified and the Project Owner accepted the phase on 2026-12-22. The M1/M4 boundary is recorded: run-to-model-version binding is M4, while KPI/calendar consumption is M3. M0a owner acceptance remains pending. ADR-0003, ADR-0004, ADR-0008, ADR-0022, and ADR-0023 remain Proposed for separate owner review; M1 acceptance does not silently change their status. This implementation does not represent an industrially validated Digital Twin.
 
 ## 14. FR-I18N-01 bilingual interface and direction contract (implemented and CI-verified 2026-12-22)
 
 - The existing static HTML/CSS/Vanilla JS application maintains Arabic and English dictionaries. The page-level language switch updates the document `lang` (`ar`/`en`) and direction (`rtl`/`ltr`), then applies dictionary values to static `data-i18n` labels and dynamic application messages through `t()`.
 - The UI contract test checks that every translation key referenced by HTML and application JavaScript exists in both dictionaries. Run #285 adds explicit assertions for language-toggle wiring, document direction updates, and logical CSS layout declarations; the ISO timestamp field preserves LTR value direction while using `text-align: start` for direction-aware alignment.
 - Run #285 passed all four jobs on commit `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1`: 153 Python tests, 10 PostgreSQL integration tests, and 15 Node tests; Ruff and the four PyPA/OSV audits passed. Compose validated HTTPS/readiness, offline image installation, SBOM generation, Grype report upload, and cleanup.
-- No frontend dependency was added. The automated evidence validates translation contracts and direction wiring; it is not a full visual end-to-end matrix across every browser/device. M1 is ready for owner acceptance review, not implicitly accepted.
+- No frontend dependency was added. The automated evidence validates translation contracts and direction wiring; it is not a full visual end-to-end matrix across every browser/device. The Project Owner accepted M1 with this verification boundary explicitly recorded in the M1 acceptance record.
 
 ## 8. M1-A2 implementation contract (Implemented and CI-verified at backend level)
 

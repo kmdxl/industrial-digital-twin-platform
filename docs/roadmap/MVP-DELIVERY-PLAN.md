@@ -57,7 +57,7 @@ As of 2026-12-22 (live GitHub checkpoint):
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | Implementation increments M1-A1/A2/A3, M1-B/C/D, FR-ORG-01, FR-MOD-03, FR-MOD-06, and FR-I18N-01 are implemented and CI-verified. Ready for owner acceptance review; not yet accepted. Do not start M2 before explicit owner approval. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4 |
+| M1 | **Accepted by Project Owner (2026-12-22)** on the verified evidence in Run #285 and the linked M1 implementation checkpoints. M2 is the next phase; planning has not yet started. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4 |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -172,7 +172,7 @@ Only after the M1 model workflow is stable:
 
 ## 6. Immediate status and next action
 
-**Current state (verified 2026-12-22):** M0a backend image hardening is CI-validated by Run #159, but owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/A2/A3, M1-B, M1-C, M1-D, FR-ORG-01, FR-MOD-03, FR-MOD-06, and FR-I18N-01 are implemented and CI-verified. Latest code/test checkpoint: `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1`, verified by [Run #285](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51068830054) with all four jobs successful. Run #285: 153 Python tests, 10 PostgreSQL tests, 15 Node tests; Ruff and all PyPA/OSV audits passed; Compose verified HTTPS/readiness, offline image install, Syft SBOM and Grype report upload, and cleanup. The new UI contract verifies language switching and document direction alongside Arabic/English translation-key coverage. M1 is ready for owner acceptance review, not automatically accepted. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
+**Current state (owner-reviewed 2026-12-22):** M1 was explicitly accepted by the Project Owner; see `docs/reviews/M1-owner-acceptance-2026-12-22.md`. The accepted evidence includes Run #285 on `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1` (all four jobs: 153 Python, 10 PostgreSQL, 15 Node; Ruff and PyPA/OSV audits; Compose/offline image installation; SBOM and Grype report uploads), plus the feature-specific Runs #272, #275, #281, and #283 recorded in the M1 breakdown. M2 ingestion and synthetic data is now the next phase to plan; no M2 implementation has started. M0a acceptance remains separate and pending. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
 
 **Run #220 completed successfully on the current checkpoint (`67f171b`):**
 - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.
@@ -192,7 +192,7 @@ Only after the M1 model workflow is stable:
 
 **Run #226 completed successfully:**
 
-**Next work:** perform the M1 owner-acceptance review and review ADR-0003's proposed canonicalization, source-digest, and upcaster contract. Do not start M2 until M1 acceptance is explicitly granted. When M4 introduces the simulation-run aggregate, each run must persist a foreign-keyed reference to one immutable factory-model version; do not create a placeholder run table in M1. M3 versioned KPIs/dashboards must consume production-line calendar availability; M4 deterministic simulation must gate periods requiring unresolved calendar boundaries and enforce unsupported topology at runtime. M5 analysis/reporting follows these stages. M0a acceptance remains pending, and the product is not an industrially validated Digital Twin.
+**Next work:** M1 is closed by explicit owner acceptance. Begin with a bounded M2 design increment for ingestion and synthetic data: establish provenance/source-kind rules, demo-vs-real data separation, CSV/Excel parsing and validation, audit behavior, and the background job queue before implementing import flows. Do not add KPI or simulation behavior to M2. M3 versioned KPIs/dashboards must consume production-line calendar availability; M4 must persist a foreign-keyed reference from every simulation run to one immutable factory-model version and gate unresolved calendar periods/unsupported topology. M5 analysis/reporting follows those stages. M0a acceptance remains pending, and the product is not an industrially validated Digital Twin.
 
 When resuming,
 
