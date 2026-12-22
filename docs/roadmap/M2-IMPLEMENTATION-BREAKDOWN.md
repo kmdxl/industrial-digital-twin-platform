@@ -194,10 +194,10 @@
 **مسار الاستقبال المقترح:**
 1. يتحقق API من هوية المستخدم وصلاحية المصنع والبوابة ونوع الملف والحدود الأولية.
 2. يحفظ الملف في مساحة تخزين محلية خاصة/خارج web root باسم opaque غير مشتق من اسم المستخدم، ثم يحسب SHA-256.
-3. ينشئ `data_source` و`import_batch` بحالة staged/queued ويربطهما بالنطاق، دون كتابة أي قياس.
-4. Worker يقرأ مرجعاً داخلياً ثابتاً، ويفحص الحاوية/المحتوى، ثم يحلل ويعيد تقرير تحقق قابل للمراجعة.
+3. يحفظ DataSource هوية الملف immutable، ثم ينشئ IngestionBatch مستقلة بحالة queued ويربطها بالمصدر والنطاق؛ لا ينشأ ImportBatch الخاص بالقياسات في هذه المرحلة.
+4. مهمة ingestion.validate تجعل Worker يقرأ المصدر عبر DataSource scoped، ويعيد فحص SHA-256 والحجم، ويفحص الحاوية/المحتوى، ثم ينتج تقرير التحقق وحالات الصفوف دون كتابة قياسات.
 5. قبل الإدخال، يعرض التقرير عدد الصفوف السليمة والمرفوضة والتحذيرات والتغطية المقترحة؛ لا تُفعل التغطية بمجرد رفع الملف.
-6. بعد مراجعة المستخدم وتأكيده، تُجدول مهمة commit مستقلة وتنفذ المعاملة الذرية وفق وضع الدفعة.
+6. strict يرفض الدفعة كلها عند أي صف مرفوض؛ accept_valid_rows مع صفوف مرفوضة ينتقل إلى review_pending ولا يصبح جاهزاً إلا بعد تأكيد Factory Manager. بعد ذلك، وفقط إذا كانت بوابة M0b مفتوحة، تُجدول ingestion.commit مستقلة. ينشأ ImportBatch الخاص بالقياسات داخل معاملة commit فقط.
 
 **القوالب الأربعة:**
 - `production_records`
@@ -230,9 +230,10 @@
 ### M2-E: المعاملة، المصدر، التغطية والتدقيق
 
 **نماذج البيانات المقترحة (تُراجع ضمن ADR/التصميم قبل الهجرة):**
-- `data_source`: checksum، media/format، حجم، اسم عرض منقح، مكان التخزين opaque، وmetadata المصدر.
-- `import_batch`: template/type، factory/org scope، source ref، state، mode، user، counts، validation summary، timestamps، وسبب فشل منقح.
-- `coverage`: data type (production أو downtime)، نطاق الأصل/الخط، فترة نصف مفتوحة، الحالة، ومرجع دفعة/تأكيد.
+- data_source: هوية الملف الأصلي immutable، checksum، media/format، الحجم، storage key opaque، الرافع، ونطاق المصنع/المنظمة؛ بلا اسم ملف خام أو مسار.
+- ingestion_batch: محاولة تحقق/مراجعة مرتبطة بـ data_source، template/parser versions، mode، idempotency digest، الحالة، counts، report وreview/terminal timestamps.
+- import_batch: سجل provenance للقياسات الفعلية التي كتبت عند commit؛ ليس سجل رفع أو تحقق. يلزم فصل حقول synthetic-only من مخططه قبل historical commit دون قيم افتراضية مصطنعة.
+- coverage: data type (production أو downtime)، نطاق الأصل/الخط، فترة نصف مفتوحة، الحالة، ومرجع دفعة/تأكيد.
 - `production_record` و`downtime_event`: أعمدة typed للحقول التي تقرؤها وحدات الحساب، FK نطاقي، وقيود uniqueness/check المناسبة.
 - `product` و`machine_product_parameter`: كتالوج المنتج والمعاملات وفترات السريان.
 - `job`: الطابور المحدد في M2-B.
@@ -240,7 +241,7 @@
 **قواعد الإدخال والتكرار:**
 - تجري القراءة والتحقق خارج transaction طويلة. وبعد التأكيد تنفذ الكتابة على دفعات محدودة داخل معاملات ذرية.
 - في strict، لا يظهر أي صف من دفعة فاشلة في جداول القياس. لا يُحفظ نصف الدفعة ثم يُترك الأمر غامضاً.
-- في accept-valid، تُدرج الصفوف السليمة فقط، وتصبح التغطية `invalid_rejected_rows` تلقائياً حتى مراجعة/تأكيد منفصل من Factory Manager.
+- في accept_valid_rows، لا تُكتب الصفوف أثناء validation؛ تحفظ نتيجة قبول/رفض منظمة، وتصبح الدفعة review_pending والتغطية invalid_rejected_rows حتى مراجعة/تأكيد منفصل من Factory Manager. لا يعيد التأكيد الصفوف المرفوضة.
 - الصف المطابق تماماً لمفتاح طبيعي وقيم موجودة يُتخطى ويُحصى. المفتاح نفسه بقيم مختلفة يرفض بـ `CONFLICT_EXISTING`; والتعارضات داخل الملف لها رموزها.
 - يجب أن تقاوم قيود DB سباقات الاستيراد المتزامنة، فلا تعتمد صحة التكرار على pre-check منفرد.
 
@@ -349,15 +350,15 @@
 | ADR-0002: الطابور | طابور داخلي على PostgreSQL مع `SKIP LOCKED` وlease/heartbeat/Fencing، بلا Redis | **Accepted by owner 2026-12-22؛ Run #292 verified**. لا اختبار حمل مستدام أو SLO مقاس |
 | ADR-0006: مصدر البيانات | اعتماد الفصل بين `source_kind` للقياسات و`result_kind` للنتائج المستقبلية، وقيد DB يسمح فقط بـ `imported_historical` و`synthetic` في MVP، ومنع خلط المصنع | **Accepted by owner 2026-12-22 (DEC-DATA-01)**؛ نُفذت الحواجز في M2-C3 ونجحت في Run #368 |
 | ADR-0018: التغطية | اعتماد التغطية المستقلة للإنتاج/التوقف وحالاتها والتأكيد بعد المراجعة وVoid على مستوى الدفعة | Accepted by owner (DEC-ING-01); implementation not started |
-| تخزين الملفات | Volume محلي خاص خارج web root، مفتاح opaque من الخادم، SHA-256 metadata، وعدم تخزين الملف داخل job payload؛ الاحتفاظ 12 شهراً تقويمياً بعد terminal state ثم cleanup بعد backup متحقق (ADR-0024) | المبدأ والمدة معتمدان (DEC-OPS-04/05)؛ volume/metadata/cleanup لم تنفذ |
-| XLSX | `openpyxl` + `defusedxml` كشفا الصيغ ونجحا في الاختبارات الثلاثة على Python 3.13 ضمن Run #373؛ Calamine لا يكشفها عبر واجهة Python الحالية | spike الأساسي CI-Verified؛ ZIP/XML/resource limits والترخيص النهائي واعتماد runtime dependency ما زالت مفتوحة |
+| تخزين الملفات | Volume محلي خاص خارج web root، مفتاح opaque من الخادم، SHA-256 metadata، وعدم تخزين الملف داخل job payload؛ الاحتفاظ 12 شهراً تقويمياً بعد terminal state ثم cleanup بعد backup متحقق (ADR-0024) | المبدأ والمدة معتمدان (DEC-OPS-04/05)؛ D0/D1 volume وmetadata CI-verified؛ backup/restore/cleanup غير منفذة |
+| XLSX | openpyxl + defusedxml اختبارا formula-cell detection وZIP/XML preflight؛ Calamine لا يكشف الصيغ عبر Python binding الحالية | XLSX archive spike CI-verified في Run #391؛ parser الإنتاجي وحدود الصفوف/الأعمدة/الخلايا/الوقت واعتماد runtime dependency ما زالت مفتوحة |
 | بوابة بيانات حقيقية | إبقاء `imported_historical` مغلقاً خادمياً حتى شروط M0b وقبول المالك | متطلب مرحّل قائم |
 
 ### الخطوة التالية بعد اكتمال M2-C3 والتحقق منه
 
 وافق المالك على خطة M2 في 2026-12-22، وقُبلت تفاصيل ADR-0006، واعتمد المالك مبدأ احتفاظ ملفات المصدر في ADR-0024 بتاريخ 2026-12-23. **M2-B1 وM2-C1 وM2-C2 وM2-C3 مكتملة من ناحية التنفيذ ومتحققة عبر CI**؛ Run #368 يثبت C3، وRun #373 يثبت خط الأساس واختبارات XLSX spike الثلاثة (190 Python، 30 PostgreSQL 18، 15 Node، 4/4 وظائف).
 
-قبل بدء M2-D، يلزم: تنفيذ volume خاص ومفاتيح opaque وسجل metadata وتهيئة مدة الاحتفاظ الافتراضية 12 شهراً تقويمياً مع override صريح؛ إكمال فحوص ZIP/XML وlimits للذاكرة/الصفوف/الأعمدة/الوقت؛ وتنفيذ آلية cleanup المقفلة مع backup وWorker leases وفق ADR-0024. دلالات ADR-0018 ومدة الاحتفاظ معتمدتان (DEC-ING-01/DEC-OPS-05)، لكن جدول التغطية وخدماته واختبارات التزامن لم تنفذ بعد. بعد ذلك يبدأ M2-D باستقبال الملف والتحليل الأولي وتقرير التحقق دون كتابة قياسات. تبقى بوابة M0b مغلقة ولا تُفتح البيانات التاريخية قبل قبول المالك.
+أساس التخزين الخاص وDataSource metadata وفاحص ZIP/XML التطويري أُنجزت وتحققت عبر CI. الخطوة التالية ليست إعادة تنفيذها، بل اعتماد ADR-0025 الذي يفصل DataSource عن IngestionBatch وعن ImportBatch الخاص بالقياسات. بعد اعتماد المالك تنفذ migration لحالات الدفعة وقيودها واختبارات PostgreSQL/SQLite، ثم validation handler. يبقى upload orchestration/API مشروطاً بتصميم معالجة الملفات اليتيمة عند فشل DB بعد نشر كائن التخزين، كما تبقى تغطية ADR-0018 والتنظيف بعد backup متحقق وحدود parser الإنتاجي مفتوحة. M0b مغلقة ولا تُفتح البيانات التاريخية قبل قبول المالك.
 
 ## 10. حدود صريحة
 
