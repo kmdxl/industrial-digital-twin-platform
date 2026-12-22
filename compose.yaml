@@ -82,7 +82,11 @@ services:
       context: .
       dockerfile: deploy/backend.Dockerfile
     restart: unless-stopped
-    environment: *app-env
+    environment:
+      <<: *app-env
+      IDTP_WORKER_POLL_SECONDS: "2"
+      IDTP_JOB_LEASE_SECONDS: "60"
+      IDTP_JOB_HEARTBEAT_SECONDS: "15"
     command: ["python", "-m", "app.worker"]
     depends_on:
       migrate:
