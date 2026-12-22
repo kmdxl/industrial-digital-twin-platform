@@ -7,9 +7,9 @@
 **المرحلة الحالية:** M2؛ M2-C2 deterministic synthetic generator هي الخطوة التالية  
 **حالة M0a:** In Progress؛ قبول M0a النهائي ما زال بيد المالك.
 
-## 0. آخر تحقق تنفيذي (2026-12-22)
+## 0. سجل تحقق M1 واللقطات التنفيذية اللاحقة (2026-12-22)
 
-- **Run #285 (آخر تحقق شامل):** [GitHub Actions](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51068830054) على commit `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1`؛ نجحت الوظائف الأربع: `python-quality-security` و`postgres-integration` و`web-quality` و`compose-smoke`.
+- **Run #285 (تحقق M1 وقبولها):** [GitHub Actions](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51068830054) على commit `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1`؛ نجحت الوظائف الأربع: `python-quality-security` و`postgres-integration` و`web-quality` و`compose-smoke`.
 - **Python Quality/Security:** 153 اختباراً ناجحاً؛ فحص حد إصدار FastAPI الأمني نجح؛ تدقيقات PyPA وOSV لتبعيات التشغيل والتطوير نجحت؛ Ruff أعاد `All checks passed!`.
 - **PostgreSQL Integration (Run #285):** 10 اختبارات ناجحة على PostgreSQL 18، مع تطبيق الهجرات والتحقق من تكامل المخطط. اختبار قراءة v1 من JSONB بصيغتي `current` و`stored` وعدم تغيير صف النسخة وبصمة المصدر موثق تحديداً في Run #283.
 - **Web Quality (Run #285):** 15 اختبار Node ناجحاً، وفحوص صياغة وحدات JavaScript نجحت؛ أضيف اختبار تبديل اللغة وتحديث `lang`/`dir` مع التحقق من الخصائص المنطقية في CSS.
@@ -18,6 +18,7 @@
 - **واجهة القراءة:** `representation=current` يعيد التمثيل الحالي، و`representation=stored` يعيد الشكل المخزن. يحتفظ الرد بإصدار وبصمة المصدر، ويعرض إصدار وبصمة مستقلين للتمثيل المعاد.
 - **Grype (تفاصيل Run #283 التاريخية):** تقرير فقط لا بوابة فشل. سجّل آنذاك عبر الصور الخمس 1,351 مطابقة حزم/تنبيه، و229 معرّف CVE فريداً، و587 نتيجة فريدة على مستوى الحزمة والإصدار؛ التوزيع 5 Critical و44 High و102 Medium و18 Low و60 Negligible، مع 30 مطابقة CPE fallback. هذه مطابقات للفحص والتقصّي وليست إثباتاً مستقلاً لقابلية الاستغلال. تقارير Run #285 مرفوعة كـartifact مستقل دون نقل هذه الأرقام إليها.
 - **Artifacts:** Run #285: SBOM `17552265134` وتقارير الثغرات `17550838459`. ويظل دليل FR-MOD-06 التفصيلي في Run #283.
+- **آخر تحقق شامل حالي:** [Run #305](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51099697095) على code commit `47ccaec792281bf9e7ebc82a71b3b1262f578b37`؛ نجحت الوظائف الأربع: 175 Python و24 PostgreSQL 18 و15 Node، مع Ruff وFastAPI security floor وPyPA/OSV، وCompose/offline/SBOM/Grype. تفاصيل شريحة M2-C1 في اللقطة أدناه.
 - **قرار المالك:** قُبلت M1 صراحةً في 2026-12-22؛ سجل القرار `docs/reviews/M1-owner-acceptance-2026-12-22.md`. القبول يغلق بوابة M1 على الأدلة والحدود المسجلة ولا يغيّر حالة ADRs المقترحة تلقائياً.
 - **M2:** الخطة التفصيلية معتمدة. اكتمل M2-B1 (الطابور والعامل) وM2-C1 (كتالوج المنتجات ومعاملات الآلات الزمنية) وتحققا في Run #293 وRun #305. M2-C2 (المولد الاصطناعي) وما بعدها لم تبدأ. لا توجد handlers أعمال مسجلة، ولا توجد قياسات اصطناعية/تاريخية محفوظة، ولم تُفتح مسارات الاستيراد أو البيانات الحقيقية.
 - **الحدود المرحّلة:** ربط كل simulation run بنسخة نموذج ثابتة وبوابة المحاكاة للطوبولوجيا/الفترات تبقيان M4؛ استهلاك تقويم المصنع في KPIs يبقى M3. لا يُنشأ جدول تشغيل مؤقت ضمن M1.

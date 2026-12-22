@@ -48,7 +48,7 @@ As of 2026-12-22 (live GitHub checkpoint):
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Latest M2 code/test checkpoint | `1ae77d1035a611050b99eed9cea0a5e9135bb8b3` (Run #293, all four jobs passed); M1 acceptance evidence remains Run #285 |
+| Latest M2 code/test checkpoint | `47ccaec792281bf9e7ebc82a71b3b1262f578b37` (Run #305, all four jobs passed); M2-B1 evidence remains Run #293; M1 acceptance evidence remains Run #285 |
 | M1-D calendar | Migration 0007, authenticated calendar API, DST-aware evaluator, and bilingual calendar editor implemented and CI-verified |
 | M1-ORG factory profile | Migration 0008, factory language (`ar/en`) and display units (`metric/imperial`), Admin-only scoped settings API and bilingual UI, CI-verified |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
@@ -402,4 +402,4 @@ The M1 requirements-to-implementation breakdown is recorded in `docs/roadmap/M1-
 - Factory defaults are separate from the user's active Arabic/English UI switch. The profile is metadata only: it does not convert stored quantities. Quantity-specific conversion is a future M2/M3 consumer responsibility.
 - ADR-0022 records the implementation detail as Proposed pending explicit owner confirmation. Currency remains deferred until a monetary KPI/report consumes it.
 - Grype is report-only: five image reports validated 229 unique vulnerability identifiers (5 critical, 44 high, 102 medium, 18 low, 60 negligible; 1,351 package/advisory matches). These are scanner findings for triage, not proof of exploitability; no severity gate or ignore rule was added.
-- FR-ORG-01, FR-MOD-03, and FR-MOD-06 are implemented and CI-verified (latest overall checkpoint: Run #283). M1 remains In Progress only in the governance sense: owner acceptance review is pending. The future simulation-run-to-model-version reference belongs to M4; KPI/calendar and simulation consumers remain downstream.
+- At the time of this FR-ORG-01 increment, FR-ORG-01, FR-MOD-03, and FR-MOD-06 were implemented and CI-verified through Run #283. M1 was later explicitly accepted by the owner on 2026-12-22; see the M1 acceptance record and the later Run #285 checkpoint. The future simulation-run-to-model-version reference belongs to M4; KPI/calendar and simulation consumers remain downstream.
