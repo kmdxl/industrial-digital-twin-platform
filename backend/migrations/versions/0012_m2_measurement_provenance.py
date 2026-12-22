@@ -219,12 +219,12 @@ def _install_postgresql_guards() -> None:
                 NEW.id, NEW.organization_id, NEW.factory_id, NEW.batch_type, NEW.source_kind,
                 NEW.request_key, NEW.request_digest, NEW.profile, NEW.seed, NEW.period_start,
                 NEW.period_end, NEW.slot_minutes, NEW.model_version_number, NEW.model_snapshot_digest,
-                NEW.generator_name, NEW.generator_version, NEW.created_by_user_id, NEW.created_at
+                NEW.catalog_digest, NEW.generator_name, NEW.generator_version, NEW.created_by_user_id, NEW.created_at
             ) IS DISTINCT FROM ROW(
                 OLD.id, OLD.organization_id, OLD.factory_id, OLD.batch_type, OLD.source_kind,
                 OLD.request_key, OLD.request_digest, OLD.profile, OLD.seed, OLD.period_start,
                 OLD.period_end, OLD.slot_minutes, OLD.model_version_number, OLD.model_snapshot_digest,
-                OLD.generator_name, OLD.generator_version, OLD.created_by_user_id, OLD.created_at
+                OLD.catalog_digest, OLD.generator_name, OLD.generator_version, OLD.created_by_user_id, OLD.created_at
             ) THEN
                 RAISE EXCEPTION 'IMPORT_BATCH_PROVENANCE_IMMUTABLE'
                     USING ERRCODE = '23514', CONSTRAINT = 'ck_import_batches_provenance_immutable';
@@ -406,6 +406,7 @@ def _install_sqlite_guards() -> None:
           OR NEW.slot_minutes IS NOT OLD.slot_minutes
           OR NEW.model_version_number IS NOT OLD.model_version_number
           OR NEW.model_snapshot_digest IS NOT OLD.model_snapshot_digest
+          OR NEW.catalog_digest IS NOT OLD.catalog_digest
           OR NEW.generator_name IS NOT OLD.generator_name
           OR NEW.generator_version IS NOT OLD.generator_version
           OR NEW.created_by_user_id IS NOT OLD.created_by_user_id
