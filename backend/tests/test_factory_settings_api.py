@@ -32,6 +32,17 @@ def test_admin_must_supply_factory_language_and_unit_system_on_creation(system):
     assert created.status_code == 201, created.text
     assert created.json()["language"] == "en"
     assert created.json()["unit_system"] == "imperial"
+    with system.session_factory() as db:
+        event = db.scalar(
+            select(AuditEvent).where(
+                AuditEvent.organization_id == system.organization_id,
+                AuditEvent.factory_id == created.json()["id"],
+                AuditEvent.event_type == "organization.factory_created",
+            )
+        )
+        assert event is not None
+        assert event.metadata_json["language"] == "en"
+        assert event.metadata_json["unit_system"] == "imperial"
 
 
 def test_admin_can_list_and_update_only_organization_factory_presentation_settings(system):
@@ -83,6 +94,28 @@ def test_admin_can_list_and_update_only_organization_factory_presentation_settin
             "unit_system_from": "metric",
             "unit_system_to": "imperial",
         }
+        before_count = db.scalar(
+            select(AuditEvent.id).where(
+                AuditEvent.organization_id == system.organization_id,
+                AuditEvent.factory_id == factory_id,
+                AuditEvent.event_type == "organization.factory_settings_updated",
+            )
+        )
+    no_op = system.client.put(
+        f"/api/v1/admin/factories/{factory_id}/settings",
+        headers=csrf_headers(csrf),
+        json={"language": "en", "unit_system": "imperial"},
+    )
+    assert no_op.status_code == 200
+    with system.session_factory() as db:
+        after_count = db.scalar(
+            select(AuditEvent.id).where(
+                AuditEvent.organization_id == system.organization_id,
+                AuditEvent.factory_id == factory_id,
+                AuditEvent.event_type == "organization.factory_settings_updated",
+            )
+        )
+        assert after_count == before_count
 
 
 def test_factory_member_can_read_profile_but_cannot_manage_organization_settings(system):
