@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import JOB_TASK_TYPES, Job, utc_now
@@ -163,9 +164,33 @@ def enqueue_job(
         created_at=scheduled_at,
         updated_at=scheduled_at,
     )
-    db.add(job)
-    db.flush()
-    return job
+    try:
+        if unique_key is None:
+            db.add(job)
+            db.flush()
+            return job
+        # The savepoint lets a concurrent duplicate lose the unique-key race
+        # without invalidating the caller's surrounding transaction.
+        with db.begin_nested():
+            db.add(job)
+            db.flush()
+        return job
+    except IntegrityError:
+        if unique_key is None:
+            raise
+        existing = db.scalar(
+            select(Job).where(
+                Job.organization_id == organization_id,
+                Job.factory_id == factory_id,
+                Job.task_type == task_type,
+                Job.unique_key == unique_key,
+            )
+        )
+        if existing is None:
+            raise
+        if existing.payload != safe_payload or existing.max_attempts != max_attempts:
+            raise JobQueueError("unique_key already exists with a different job definition.")
+        return existing
 
 
 def claim_next_job(
