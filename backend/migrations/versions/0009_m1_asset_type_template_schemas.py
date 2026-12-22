@@ -1,6 +1,6 @@
 """Create immutable, versioned system schemas for factory-model template attributes.
 
-Revision ID: 0009_m1_asset_type_template_schemas
+Revision ID: 0009_m1_asset_attrs
 Revises: 0008_m1_factory_locale_units
 Create Date: 2026-12-22
 """
@@ -20,7 +20,7 @@ from app.templates.packaging_schema_v1_1_0 import (
     schema_record_id,
 )
 
-revision = "0009_m1_asset_type_template_schemas"
+revision = "0009_m1_asset_attrs"
 down_revision = "0008_m1_factory_locale_units"
 branch_labels = None
 depends_on = None
