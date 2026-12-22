@@ -13,7 +13,7 @@ This document is the durable continuity checkpoint for the MVP delivery track. I
 
 Build a credible, runnable first product slice that can be demonstrated to a university instructor. Prioritize a working user journey over additional rounds of low-value security investigation, while retaining necessary security controls and documenting unresolved risk honestly.
 
-**Original university delivery window:** the recorded one-week target was 13–19 December 2026. The current date is 21 December 2026, so that original window has elapsed. The same seven-day MVP scope remains our delivery baseline, but it must be placed against a renewed university deadline rather than treated as an active countdown.
+**Original university delivery window:** the recorded one-week target was 13–19 December 2026. The current date is 22 December 2026, so that original window has elapsed. The same seven-day MVP scope remains our delivery baseline, but it must be placed against a renewed university deadline rather than treated as an active countdown.
 
 The first demonstrable product must be described accurately: it is a **digital production-line model with analysis and simulation foundations**, not yet a fully validated industrial digital twin. It does not integrate with or issue commands to industrial controllers.
 
@@ -48,15 +48,16 @@ As of 2026-12-22 (live GitHub checkpoint):
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Latest verified code/test checkpoint | `e810469f860f6f6a4ddaf4a7fa57970c5f428b4f` (Run #272, all four jobs passed) |
+| Latest verified code/test checkpoint | `bb1c063cf3c355ed12ebaea358d119ac75ab7116` (Run #275, all four jobs passed) |
 | M1-D calendar | Migration 0007, authenticated calendar API, DST-aware evaluator, and bilingual calendar editor implemented and CI-verified |
+| M1-ORG factory profile | Migration 0008, factory language (`ar/en`) and display units (`metric/imperial`), Admin-only scoped settings API and bilingual UI, CI-verified |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
 | Trixie evaluation branch | `eval/debian-trixie-base-images` (kept separate) |
 | M0a acceptance | Pending owner acceptance |
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | In Progress. M1-A1/A2/A3, M1-B, M1-C, and the M1-D calendar core are implemented and CI-verified. Remaining M1 closure work includes factory language/units under FR-ORG-01; downstream KPI/simulation calendar enforcement remains in M3/M4 |
+| M1 | In Progress. M1-A1/A2/A3, M1-B, M1-C, M1-D and the FR-ORG-01 factory profile are implemented and CI-verified. Remaining M1 contract gaps include FR-MOD-03 typed extension schemas and FR-MOD-06 snapshot upcasters; calendar KPI/simulation enforcement remains in M3/M4 |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -171,7 +172,7 @@ Only after the M1 model workflow is stable:
 
 ## 6. Immediate status and next action
 
-**Current state (verified 2026-12-22):** M0a backend image hardening is CI-validated by Run #159, but owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/A2/A3, M1-B publication/versioning and entry/reachability, M1-C bilingual SVG board, and M1-D production-line calendar are implemented. The latest code/test checkpoint is `e810469f860f6f6a4ddaf4a7fa57970c5f428b4f`, verified by Run #272 with all four jobs successful. M1 remains In Progress for remaining requirements such as FR-ORG-01 factory language/units and later M3/M4 integration of calendar results into KPIs and simulation.
+**Current state (verified 2026-12-22):** M0a backend image hardening is CI-validated by Run #159, but owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/A2/A3, M1-B publication/versioning and entry/reachability, M1-C bilingual SVG board, M1-D production-line calendar, and the FR-ORG-01 language/unit profile are implemented. Latest code/test checkpoint: `bb1c063cf3c355ed12ebaea358d119ac75ab7116`, verified by Run #275 with all four jobs successful. M1 remains In Progress because FR-MOD-03 template-specific typed extensions and FR-MOD-06 snapshot-upcaster acceptance still need a bounded design/implementation decision. Calendar use in KPIs and simulation remains in M3/M4.
 
 **Run #220 completed successfully on the current checkpoint (`67f171b`):**
 - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.
@@ -191,7 +192,7 @@ Only after the M1 model workflow is stable:
 
 **Run #226 completed successfully:**
 
-**Next work:** M1-D factory calendar with IANA time-zone/DST semantics. M2 ingestion and synthetic data, M3 versioned KPIs/dashboards, M4 deterministic simulation (after golden cases G1–G7), and M5 analysis/reporting follow in that order. Runtime capability refusal remains M4. M1 remains In Progress; this increment does not claim full M1 acceptance or industrial validation.
+**Next work:** close the remaining M1 data-contract gaps, beginning with FR-MOD-03 and the system-owned template extension schema (ADR-0004 is still Proposed). Then proceed to M2 synthetic data and ingestion, M3 versioned KPIs/dashboards, M4 deterministic simulation (after golden cases G1–G7), and M5 analysis/reporting. Calendar KPI consumption remains M3; runtime capability refusal and simulation calendar gating remain M4. M1 is not yet fully accepted, and the product is not an industrially validated Digital Twin.
 
 When resuming,
 
@@ -379,3 +380,20 @@ The M1 requirements-to-implementation breakdown is recorded in `docs/roadmap/M1-
 - Thirty-one calendar-focused Python tests cover interval arithmetic, DST resolution, explicit-offset semantics, conflict rules, precision, permissions, API preconditions, and persistence. The full Python suite count is 131; the PostgreSQL integration count is 8.
 - Run #272's Grype scans are report-only. Successful scanning and dependency audits do not establish that all container vulnerabilities are absent.
 - **Verification boundary:** M1-D's calendar module is complete at its own domain/API/UI/DB boundary. M3 still must use calendar availability in KPI computation; M4 still must gate simulation periods that intersect unresolved boundaries. Full M1 is not yet closed because FR-ORG-01 language/units remain outstanding.
+
+
+## 20. FR-ORG-01 factory language and unit profile implemented and CI-verified (2026-12-22)
+
+- Verified code/test commit: `bb1c063cf3c355ed12ebaea358d119ac75ab7116`.
+- GitHub Actions Run #275 completed successfully on all four jobs: [Run #275](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51050689075).
+- Python Quality/Security: 137 tests passed; Ruff passed; FastAPI patched-version floor passed; all four PyPA/OSV runtime/development audits completed without known dependency vulnerabilities.
+- PostgreSQL Integration: 9 tests passed, including Migration 0008, persisted factory CHECK constraints, and rejection of unsupported locale/unit values.
+- Web Quality: 14 Node tests passed, including Arabic/English dictionary completeness for the new factory settings fields; ES-module syntax passed.
+- Compose Smoke: HTTPS/readiness, browser MIME, offline image install, SPDX/Syft SBOM creation/upload, five Grype reports, report upload, and cleanup all passed.
+- Migration 0008 adds `factories.language` (`ar`/`en`) and `factories.unit_system` (`metric`/`imperial`), with CHECK constraints. Existing factories receive compatibility values `ar` and `metric`; new API-created factories must provide both explicitly.
+- Organization Admin can list factory metadata and change only language/unit display profiles, with each query constrained to the Admin's `organization_id`. Factory members can read these values through their membership; they cannot use organization settings endpoints. Admin still receives no implicit access to model or calendar data.
+- Actual changes are audited; no-op updates do not create redundant events. Tests verify that timezone and `is_demo` are unchanged by profile updates.
+- Factory defaults are separate from the user's active Arabic/English UI switch. The profile is metadata only: it does not convert stored quantities. Quantity-specific conversion is a future M2/M3 consumer responsibility.
+- ADR-0022 records the implementation detail as Proposed pending explicit owner confirmation. Currency remains deferred until a monetary KPI/report consumes it.
+- Grype is report-only: five image reports validated 229 unique vulnerability identifiers (5 critical, 44 high, 102 medium, 18 low, 60 negligible; 1,351 package/advisory matches). These are scanner findings for triage, not proof of exploitability; no severity gate or ignore rule was added.
+- FR-ORG-01 profile work is implemented and verified. M1 remains In Progress because FR-MOD-03 and FR-MOD-06 still have documented acceptance gaps; M3/M4 calendar consumers remain downstream.
