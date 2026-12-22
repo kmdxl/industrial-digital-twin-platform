@@ -130,10 +130,11 @@ def run_once(
                         lease_timeout_seconds=lease_timeout_seconds,
                     )
         log.error(
-            "Job handler failed; job_id=%s task_type=%s exception_type=%s",
+            "Job handler failed; job_id=%s task_type=%s exception_type=%s error_code=%s",
             lease.id,
             lease.task_type,
             type(exc).__name__,
+            getattr(exc, "code", None),
         )
         return True
 
