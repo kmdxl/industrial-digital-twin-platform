@@ -215,6 +215,7 @@ class AuditEvent(Base):
 ASSET_KINDS = ("department", "production_line", "station", "machine", "buffer")
 ASSET_STATUSES = ("active", "archived")
 FLOW_LINK_KINDS = ("material_flow",)
+_JSON_DOCUMENT = JSON().with_variant(JSONB(), "postgresql")
 _JOB_JSON = JSON().with_variant(JSONB(), "postgresql")
 JOB_TASK_TYPES = ("synthetic.generate", "ingestion.validate", "ingestion.commit")
 JOB_STATUSES = ("queued", "running", "succeeded", "failed", "cancelled")
