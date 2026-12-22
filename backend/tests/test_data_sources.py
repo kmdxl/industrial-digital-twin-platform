@@ -148,16 +148,19 @@ def test_data_source_metadata_is_append_only(system) -> None:
         factory_id=factory_id,
         uploaded_by_user_id=system.admin_id,
     )
+    source_id = source.id
     with system.session_factory() as db:
         db.add(source)
         db.commit()
         with pytest.raises(IntegrityError):
-            db.execute(update(DataSource).where(DataSource.id == source.id).values(size_bytes=256))
+            db.execute(update(DataSource).where(DataSource.id == source_id).values(size_bytes=256))
             db.commit()
         db.rollback()
 
     with system.session_factory() as db:
+        stored_source = db.get(DataSource, source_id)
+        assert stored_source is not None
         with pytest.raises(IntegrityError):
-            db.delete(db.get(DataSource, source.id))
+            db.delete(stored_source)
             db.commit()
         db.rollback()
