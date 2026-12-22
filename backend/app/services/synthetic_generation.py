@@ -6,7 +6,6 @@ import json
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
-from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -170,19 +169,27 @@ def enqueue_synthetic_generation(
     """Create a demo-only batch and its queue job in the caller's single transaction."""
     request_key = request_key.strip() if isinstance(request_key, str) else ""
     if not request_key or len(request_key) > 128:
-        raise SyntheticGenerationServiceError("INVALID_IDEMPOTENCY_KEY", "Idempotency-Key must contain 1-128 characters.")
+        raise SyntheticGenerationServiceError(
+            "INVALID_IDEMPOTENCY_KEY", "Idempotency-Key must contain 1-128 characters."
+        )
     if profile not in {"steady", "frequent_downtime", "high_waste", "bottleneck_station"}:
         raise SyntheticGenerationServiceError("UNKNOWN_PROFILE", "The requested synthetic profile is not supported.")
     if type(seed) is not int or not 0 <= seed <= MAX_SEED:
-        raise SyntheticGenerationServiceError("INVALID_SEED", "Seed must be an integer between 0 and 2^64-1.")
+        raise SyntheticGenerationServiceError(
+            "INVALID_SEED", "Seed must be an integer between 0 and 2^64-1."
+        )
     if type(slot_minutes) is not int or not 5 <= slot_minutes <= 1440:
-        raise SyntheticGenerationServiceError("INVALID_SLOT_SIZE", "slot_minutes must be an integer between 5 and 1440.")
+        raise SyntheticGenerationServiceError(
+            "INVALID_SLOT_SIZE", "slot_minutes must be an integer between 5 and 1440."
+        )
     if period_start.tzinfo is None or period_start.utcoffset() is None:
         raise SyntheticGenerationServiceError("NAIVE_TIMESTAMP", "period_start must include an explicit UTC offset.")
     if period_end.tzinfo is None or period_end.utcoffset() is None:
         raise SyntheticGenerationServiceError("NAIVE_TIMESTAMP", "period_end must include an explicit UTC offset.")
     if period_start.microsecond % 1000 or period_end.microsecond % 1000:
-        raise SyntheticGenerationServiceError("PRECISION_EXCEEDED", "Period timestamps support millisecond precision only.")
+        raise SyntheticGenerationServiceError(
+            "PRECISION_EXCEEDED", "Period timestamps support millisecond precision only."
+        )
     period_start = period_start.astimezone(timezone.utc)
     period_end = period_end.astimezone(timezone.utc)
     if period_end <= period_start:
@@ -440,7 +447,9 @@ def process_synthetic_generation_batch(
                 .with_for_update()
             )
             if batch is None:
-                raise SyntheticGenerationServiceError("BATCH_NOT_FOUND", "The queued synthetic batch no longer exists.", 404)
+                raise SyntheticGenerationServiceError(
+                    "BATCH_NOT_FOUND", "The queued synthetic batch no longer exists.", 404
+                )
             if batch.status == "succeeded":
                 return {
                     "batch_id": batch.id,
