@@ -57,7 +57,12 @@ def create_factory(
         event_type="organization.factory_created",
         outcome="success",
         source_ip=source_ip,
-        metadata={"factory_id": factory.id, "timezone": timezone_name},
+        metadata={
+            "factory_id": factory.id,
+            "timezone": timezone_name,
+            "language": language,
+            "unit_system": unit_system,
+        },
     )
     db.commit()
     return factory
