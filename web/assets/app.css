@@ -94,3 +94,11 @@
 .calendar-result-warning{color:#e7c780;font-weight:700}
 .calendar-panel .board-state{margin-top:12px}
 @media(max-width:600px){.calendar-row{align-items:flex-start;flex-direction:column}.calendar-form-actions button{flex:1 1 100%}}
+
+
+/* M1-ORG factory language and unit-profile controls */
+.admin-factory-settings{border-top:1px solid var(--line);margin-top:18px;padding-top:4px}
+.admin-factory-settings .subpanel{border-top:0;margin-top:8px;padding-top:8px}
+.admin-factory-settings form{margin-top:12px}
+.admin-factory-settings button{margin:0;justify-self:start}
+#factory-config-summary{font-size:12px;margin:6px 0 2px}
