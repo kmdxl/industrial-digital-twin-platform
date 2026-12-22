@@ -48,7 +48,7 @@ As of 2026-12-22 (live GitHub checkpoint):
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Latest verified code/test checkpoint | `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1` (Run #285, all four jobs passed) |
+| Latest M2 code/test checkpoint | `6e1dfa353e8ea38a136dfd2f1d3e51a35ad765ce` (Run #292, all four jobs passed); M1 acceptance evidence remains Run #285 |
 | M1-D calendar | Migration 0007, authenticated calendar API, DST-aware evaluator, and bilingual calendar editor implemented and CI-verified |
 | M1-ORG factory profile | Migration 0008, factory language (`ar/en`) and display units (`metric/imperial`), Admin-only scoped settings API and bilingual UI, CI-verified |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
@@ -57,7 +57,7 @@ As of 2026-12-22 (live GitHub checkpoint):
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | **Accepted by Project Owner (2026-12-22)** on the verified evidence in Run #285 and the linked M1 implementation checkpoints. M2 detailed plan is documented in `docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`; implementation remains Not Started pending owner review of the decisions. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4 |
+| M1 | **Accepted by Project Owner (2026-12-22)** on Run #285 and the linked M1 checkpoints. M2 plan is owner-approved; **M2-B1 queue foundation implemented and CI-verified in Run #292**. M2-C onward not started. KPI/calendar consumption remains M3; simulation gating/run-to-model-version remains M4 |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -131,15 +131,15 @@ Implement a complete, demonstrable first workflow rather than a collection of di
 
 ### Step 3: M2 ingestion and synthetic data
 
-**Detailed plan documented:** [`docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`](M2-IMPLEMENTATION-BREAKDOWN.md). **Status: owner review pending; implementation Not Started.**
+**Detailed plan:** [`docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`](M2-IMPLEMENTATION-BREAKDOWN.md). **Owner approved (2026-12-22); M2 is In Progress.**
 
-The plan splits M2 into six increments: M2-A decisions/contracts; M2-B PostgreSQL-backed job queue and Worker with lease/heartbeat/Fencing; M2-C products, machine parameters and deterministic synthetic generator; M2-D secure CSV/XLSX staging, parsing and validation; M2-E transactional import, provenance, coverage, Void and audit; M2-F bilingual UI and acceptance.
+**M2-B1 is implemented and CI-verified** in [Run #292](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51086156326) on `6e1dfa353e8ea38a136dfd2f1d3e51a35ad765ce`: Migration 0010 adds the PostgreSQL `jobs` table; service/Worker implement explicit task allowlisting, claim/lease/heartbeat/Fencing, idempotent enqueue, backoff/orphan recovery, and safe queued cancellation. CI passed 168 Python, 21 PostgreSQL and 15 Node tests; Ruff/PyPA/OSV; Compose/HTTPS/offline image install/SBOM/Grype.
 
-Before code, review ADR-0002, the implementation details of ADR-0006, ADR-0018, private file storage/retention, and the XLSX parser spike. The current Worker remains intentionally idle until the queue increment is approved and implemented.
+**Important limit:** `JOB_HANDLERS` is intentionally empty. The queue foundation is working, but no synthetic generation or import task handler/API is active yet. M2-C is next (products, parameters, deterministic synthetic generator). M2-D/E/F remain not started.
 
-**Real customer data remains blocked** by the separate M0b gate (including key confirmation, tested restore, audit readiness and explicit owner acceptance). Synthetic data is confined to demo factories and clearly marked. M2 does not implement KPIs or simulation; those remain M3/M4.
+ADR-0002 is Accepted after the Run #292 reliability tests. Implementation details of ADR-0006 and ADR-0018, private file storage/retention, and the XLSX parser spike remain open before import migrations. No CSV/XLSX import routes have been opened.
 
-Do not start implementation merely to make the UI look populated.
+**Real customer data remains blocked** by the separate M0b gate (key confirmation, tested restore, audit readiness and explicit owner acceptance). Synthetic data is confined to demo factories and clearly marked. M2 does not implement KPIs or simulation; those remain M3/M4.
 
 ### Step 4: M3 KPIs and dashboards
 
@@ -166,7 +166,7 @@ Do not start implementation merely to make the UI look populated.
 - Frontend currently: static HTML/CSS/Vanilla JS; React/TypeScript/Vite remains a possible future decision, not current implementation.
 - Architectural style: Modular Monolith.
 - PostgreSQL is the production database. SQLite is for development/testing only.
-- Worker exists but is deliberately idle until M2; do not add an unnecessary queue in M1.
+- Worker now has a PostgreSQL queue consumer loop from M2-B1; the explicit handler registry remains empty until M2-C/M2-D register business handlers. No Redis was added.
 - No cloud AI dependency, telemetry, or mandatory external service.
 - No industrial controller integration or actuation.
 - RLS remains deferred under the accepted ADR; do not introduce it casually.
@@ -176,7 +176,7 @@ Do not start implementation merely to make the UI look populated.
 
 ## 6. Immediate status and next action
 
-**Current state (owner-reviewed 2026-12-22):** M1 was explicitly accepted by the Project Owner; see `docs/reviews/M1-owner-acceptance-2026-12-22.md`. The accepted evidence includes Run #285 on `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1` (all four jobs: 153 Python, 10 PostgreSQL, 15 Node; Ruff and PyPA/OSV audits; Compose/offline image installation; SBOM and Grype report uploads), plus the feature-specific Runs #272, #275, #281, and #283 recorded in the M1 breakdown. M2 plan is now documented in `docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`; owner review of design decisions is pending and no M2 implementation has started. M0a acceptance remains separate and pending. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
+**Current state (owner-reviewed 2026-12-22):** M1 was explicitly accepted by the Project Owner; see `docs/reviews/M1-owner-acceptance-2026-12-22.md`. M2 plan was approved and M2-B1 is implemented/verified by Run #292 on `6e1dfa353e8ea38a136dfd2f1d3e51a35ad765ce`: 168 Python, 21 PostgreSQL, 15 Node; Ruff and PyPA/OSV; Compose/offline image install; SBOM/Grype artifacts. M2-C is next; M2-D/E/F remain not started. M0a acceptance remains separate and pending; real customer data is blocked by M0b. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
 
 **Run #220 completed successfully on the current checkpoint (`67f171b`):**
 - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.
@@ -196,7 +196,7 @@ Do not start implementation merely to make the UI look populated.
 
 **Run #226 completed successfully:**
 
-**Next work:** M1 is closed by explicit owner acceptance. Review the bounded M2 plan and the outstanding owner decisions in `docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`. After approval, start with M2-B1 (PostgreSQL job schema, claim/lease/Fencing and PostgreSQL integration tests), and do not open import routes before the queue passes its reliability gate. Do not add KPI or simulation behavior to M2. M3 versioned KPIs/dashboards must consume production-line calendar availability; M4 must persist a foreign-keyed reference from every simulation run to one immutable factory-model version and gate unresolved calendar periods/unsupported topology. M5 analysis/reporting follows those stages. M0a acceptance remains pending, real customer data remains subject to M0b, and the product is not an industrially validated Digital Twin.
+**Next work:** Start M2-C (products, machine parameters and deterministic synthetic data) inside demo factories. Keep import routes closed until ADR-0006 implementation details, ADR-0018 coverage, file-storage/retention and XLSX parser decisions are resolved. Do not add KPI or simulation behavior to M2. M3 versioned KPIs/dashboards must consume production-line calendar availability; M4 must persist a foreign-keyed reference from every simulation run to one immutable factory-model version and gate unresolved calendar periods/unsupported topology. M5 follows. M0a acceptance remains pending, real customer data remains subject to M0b, and the product is not an industrially validated Digital Twin.
 
 When resuming,
 
