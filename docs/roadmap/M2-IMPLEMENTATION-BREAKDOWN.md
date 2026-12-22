@@ -106,7 +106,7 @@
 
 ### M2-B: أساس الطابور والعامل
 
-<badge color="success">M2-B1 implemented + verified</badge>
+**الحالة: M2-B1 منفذة ومتحققة في Run #292**
 
 **الحالة:** نُفذ أساس الطابور في Migration `0010_m2_job_queue` و`backend/app/services/job_queue.py` وWorker. لا يوجد Redis أو اعتماد إنتاجي جديد.
 
@@ -297,9 +297,9 @@
 7. بقاء KPI/محاكاة خارج M2، وعدم الادعاء بأن البيانات الاصطناعية أو الموديل تم التحقق منهما صناعياً.
 8. سجل قبول M2 صريح من المالك.
 
-## 9. القرارات المطلوبة من المالك قبل أول migration
+## 9. القرارات المفتوحة قبل أول هجرة خاصة بالاستيراد
 
-الحالة أدناه توصية هندسية وليست اعتماداً:
+يعرض الجدول الحالة الحالية لكل قرار؛ اعتماد ADR-0002 لا يعتمد القرارات الأخرى ولا يفتح مسارات استيراد البيانات:
 
 | القرار | التوصية | وضعه الحالي |
 |---|---|---|
@@ -325,4 +325,4 @@
 
 ---
 
-**Prepared for Project Owner review — M2 implementation remains Not Started.**
+**M2 implementation status: In Progress. M2-B1 is implemented and CI-verified; M2-C through M2-F remain Not Started.**
