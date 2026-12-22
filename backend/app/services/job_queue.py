@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-import json
-import re
-import secrets
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
+
+import json
+import re
+import secrets
 
 from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
