@@ -21,6 +21,7 @@ def create_factory(
     language: str,
     unit_system: str,
     source_ip: str | None,
+    is_demo: bool = False,
 ) -> Factory:
     require_org_admin(db, context, "create_factory")
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -40,6 +41,7 @@ def create_factory(
         timezone=timezone_name,
         language=language,
         unit_system=unit_system,
+        is_demo=is_demo,
     )
     db.add(factory)
     db.flush()
@@ -62,6 +64,7 @@ def create_factory(
             "timezone": timezone_name,
             "language": language,
             "unit_system": unit_system,
+            "is_demo": is_demo,
         },
     )
     db.commit()
