@@ -16,6 +16,7 @@ import {
     currentUser: null,
     organization: null,
     factories: [],
+    adminFactories: [],
     factory: null,
     mode: "draft",
     draft: null,
@@ -80,6 +81,20 @@ import {
       adminFactoryHint: "لا يملك المسؤول وصولاً تلقائياً إلى بيانات المصنع. إنشاء المصنع يتبعه تعيين صريح لدور مدير مصنع لحسابك، وسيُطلب منك تسجيل الدخول مجدداً.",
       factoryName: "اسم المصنع",
       factoryTimezone: "منطقة المصنع الزمنية (IANA)",
+      factoryLanguage: "لغة المصنع الافتراضية",
+      factoryUnitSystem: "نظام الوحدات",
+      languageArabic: "العربية",
+      languageEnglish: "الإنجليزية",
+      unitMetric: "النظام المتري",
+      unitImperial: "النظام الإمبراطوري",
+      factorySettingsTitle: "إعدادات عرض المصنع",
+      factorySettingsHelp: "تفضيلات المصنع الافتراضية للغة والعرض بوحدات القياس. تغييرها لا يحوّل القيم المخزنة.",
+      chooseFactorySettings: "المصنع",
+      saveFactorySettings: "حفظ إعدادات المصنع",
+      factorySettingsUpdated: "تم حفظ إعدادات المصنع.",
+      factorySettingsError: "تعذر حفظ إعدادات المصنع.",
+      factoryConfigSummary: "لغة المصنع",
+      factoryUnitSummary: "نظام الوحدات",
       timezoneExample: "مثال: Asia/Damascus",
       createFactoryAssign: "إنشاء المصنع وتعيين نفسي مديراً",
       noFactoryAccess: "لا يوجد مصنع متاح لهذا الحساب",
@@ -658,6 +673,20 @@ import {
       return membership.role === "Admin" && membership.scope === "organization";
     });
     show("#admin-factory-panel", isOrgAdmin);
+    if (isOrgAdmin) {
+      try {
+        const adminFactoryData = await api("/api/v1/admin/factories");
+        state.adminFactories = adminFactoryData.items || [];
+        renderAdminFactorySettings();
+      } catch (error) {
+        state.adminFactories = [];
+        renderAdminFactorySettings();
+        setMessage(error.message || t("factorySettingsError"), "error");
+      }
+    } else {
+      state.adminFactories = [];
+      renderAdminFactorySettings();
+    }
 
     const eligible = me.user.memberships.filter(function (membership) {
       return membership.factory_id && BOARD_ROLES.has(membership.role);
@@ -691,6 +720,70 @@ import {
 
     show("#workspace-empty", false);
     await loadFactory(state.factories[0].id);
+  }
+
+  function renderAdminFactorySettings() {
+    const select = $("#admin-factory-select");
+    if (!select) return;
+    const previous = select.value;
+    select.replaceChildren();
+    state.adminFactories.forEach(function (factory) {
+      const option = document.createElement("option");
+      option.value = factory.id;
+      option.textContent = factory.name;
+      select.appendChild(option);
+    });
+    const selected = state.adminFactories.find(function (factory) {
+      return factory.id === previous;
+    }) || state.adminFactories[0] || null;
+    if (selected) {
+      select.value = selected.id;
+      $("#factory-settings-form").elements.language.value = selected.language;
+      $("#factory-settings-form").elements.unit_system.value = selected.unit_system;
+    }
+    select.disabled = state.adminFactories.length < 2;
+    $("#factory-settings-form").querySelector('button[type="submit"]').disabled = !selected;
+  }
+
+  function updateFactorySettingsSelection() {
+    const factory = state.adminFactories.find(function (item) {
+      return item.id === $("#admin-factory-select").value;
+    });
+    if (!factory) return;
+    $("#factory-settings-form").elements.language.value = factory.language;
+    $("#factory-settings-form").elements.unit_system.value = factory.unit_system;
+  }
+
+  async function saveFactorySettings(event) {
+    event.preventDefault();
+    const form = payload(event.currentTarget);
+    if (!form.factory_id) return;
+    try {
+      const updated = await api(
+        "/api/v1/admin/factories/" + encodeURIComponent(form.factory_id) + "/settings",
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            language: form.language,
+            unit_system: form.unit_system
+          })
+        }
+      );
+      state.adminFactories = state.adminFactories.map(function (factory) {
+        return factory.id === updated.id ? Object.assign({}, factory, updated) : factory;
+      });
+      state.factories = state.factories.map(function (factory) {
+        return factory.id === updated.id ? Object.assign({}, factory, updated) : factory;
+      });
+      if (state.factory && state.factory.id === updated.id) {
+        state.factory = Object.assign({}, state.factory, updated);
+        renderWorkspace();
+      }
+      renderAdminFactorySettings();
+      setMessage(t("factorySettingsUpdated"), "success");
+    } catch (error) {
+      setMessage(error.message || t("factorySettingsError"), "error");
+    }
   }
 
   function renderFactorySelect() {
@@ -784,6 +877,11 @@ import {
   function renderWorkspace() {
     if (!state.factory) return;
     $("#board-factory-name").textContent = state.factory.name;
+    const languageLabel = state.factory.language === "ar" ? t("languageArabic") : t("languageEnglish");
+    const unitsLabel = state.factory.unit_system === "metric" ? t("unitMetric") : t("unitImperial");
+    $("#factory-config-summary").textContent =
+      t("factoryConfigSummary") + ": " + languageLabel + " · " +
+      t("factoryUnitSummary") + ": " + unitsLabel;
     show("#factory-demo-notice", state.factory.is_demo === true);
     renderViewSelect();
     renderBoard();
@@ -1964,7 +2062,12 @@ import {
     try {
       const factory = await api("/api/v1/admin/factories", {
         method: "POST",
-        body: JSON.stringify({ name: form.name, timezone: form.timezone })
+        body: JSON.stringify({
+          name: form.name,
+          timezone: form.timezone,
+          language: form.language,
+          unit_system: form.unit_system
+        })
       });
       await api(
         "/api/v1/admin/users/" + encodeURIComponent(state.currentUser.id) + "/factory-memberships",
@@ -2047,6 +2150,8 @@ import {
       setMessage(t("loggedOut"), "success");
     });
     $("#create-factory-form").addEventListener("submit", createFactoryAndAssignSelf);
+    $("#factory-settings-form").addEventListener("submit", saveFactorySettings);
+    $("#admin-factory-select").addEventListener("change", updateFactorySettingsSelection);
     $("#factory-select").addEventListener("change", function (event) {
       if (state.dirty || state.calendarDirty) {
         event.currentTarget.value = state.factory ? state.factory.id : "";
