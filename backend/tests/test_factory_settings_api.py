@@ -189,3 +189,35 @@ def test_admin_cannot_change_another_organizations_factory_settings(system):
         json={"language": "ar", "unit_system": "metric"},
     )
     assert response.status_code == 404
+
+
+def test_only_explicit_admin_factory_creation_marks_a_factory_as_demo(system):
+    bootstrap_admin(system)
+    csrf = sign_in(system)
+    response = system.client.post(
+        "/api/v1/admin/factories",
+        headers=csrf_headers(csrf),
+        json={
+            "name": "Synthetic Demo Factory",
+            "timezone": "Europe/Istanbul",
+            "language": "ar",
+            "unit_system": "metric",
+            "is_demo": True,
+        },
+    )
+    assert response.status_code == 201, response.text
+    payload = response.json()
+    assert payload["is_demo"] is True
+
+    with system.session_factory() as db:
+        factory = db.get(Factory, payload["id"])
+        assert factory is not None and factory.is_demo is True
+        event = db.scalar(
+            select(AuditEvent).where(
+                AuditEvent.organization_id == system.organization_id,
+                AuditEvent.factory_id == factory.id,
+                AuditEvent.event_type == "organization.factory_created",
+            )
+        )
+        assert event is not None
+        assert event.metadata_json["is_demo"] is True
