@@ -1,7 +1,7 @@
 # MVP Delivery Plan and Continuity Record
 
 **Project:** Industrial Digital Twin Platform  
-**Last updated:** 2026-12-22  
+**Last updated:** 2026-12-23  
 **Document status:** Active working plan; owner approval is recorded in the project conversation.  
 **Primary working branch:** `feature/mvp-demo-slice`
 
@@ -42,13 +42,13 @@ Before each code increment, verify the live branch HEAD and exact source files. 
 
 ## 3. Current repository checkpoint
 
-As of 2026-12-22 (live GitHub checkpoint):
+As of 2026-12-23 (live GitHub checkpoint):
 
 | Item | Verified state |
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Latest M2 code/test checkpoint | `03071cf276d4cb26cc00939731ccf1add4246f86` (Run #307, all four jobs passed); M2-C1 evidence remains Run #305, M2-B1 evidence remains Run #293, and M1 acceptance evidence remains Run #285 |
+| Latest M2 code/test checkpoint | `2e1269362191cb6ad7cf6f67badb1d287895dd5f` ([Run #368](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51177787598), all four jobs passed); Python 187, PostgreSQL 18 integration 30, Node 15; M2-C1 evidence remains Run #305, M2-B1 evidence remains Run #293, and M1 acceptance evidence remains Run #285 |
 | M1-D calendar | Migration 0007, authenticated calendar API, DST-aware evaluator, and bilingual calendar editor implemented and CI-verified |
 | M1-ORG factory profile | Migration 0008, factory language (`ar/en`) and display units (`metric/imperial`), Admin-only scoped settings API and bilingual UI, CI-verified |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
@@ -57,7 +57,7 @@ As of 2026-12-22 (live GitHub checkpoint):
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | **Accepted by Project Owner (2026-12-22)** on Run #285 and the linked M1 checkpoints. M2 plan is owner-approved; **M2-B1 and M2-C1 implemented and CI-verified** in Runs #293/#305. M2-C2 generator is next; M2-D onward not started. KPI/calendar consumption remains M3; simulation gating/run-to-model-version remains M4 |
+| M1 | **Accepted by Project Owner (2026-12-22)** on Run #285 and the linked M1 checkpoints. M2 plan is owner-approved; **M2-B1 through M2-C3 implemented and CI-verified** (latest Run #368). M2-D through M2-F not started; remaining M2-A gates are ADR-0018, private file-storage policy, and XLSX parser spike. KPI/calendar consumption remains M3; simulation gating/run-to-model-version remains M4 |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -139,11 +139,13 @@ Implement a complete, demonstrable first workflow rather than a collection of di
 
 **M2-C2 preview generator core is implemented and CI-verified** in [Run #307](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51104859544) on `03071cf276d4cb26cc00939731ccf1add4246f86`: `backend/app/domain/synthetic_data.py` creates deterministic in-memory previews for four profiles, uses SHA-256 keyed draws, requires current schema-v2 demo-factory input and same-factory products/parameters, and records generator/version/seed/config/model digests in provenance. Run #307 passed 182 Python, 24 PostgreSQL 18 and 15 Node tests; Ruff/PyPA/OSV/FastAPI checks; Compose/HTTPS/isolation/offline image installation and SBOM/Grype.
 
-**Important limits:** C2 is preview-only. It does not persist measurement rows, create source-kind or import-batch records, register a Worker handler, or expose an API/UI. It is not a KPI, simulation engine, calibrated industrial model, or real measurement feed. `JOB_HANDLERS` remains empty. Details of ADR-0006 and demo/non-demo database/service barriers must be owner-approved before adding persistence. M2-D/E/F remain not started.
+**M2-C2 and M2-C3 boundary:** The pure deterministic generator in C2 remains independently testable and does not depend on the simulation engine. M2-C3 now wraps the generator in the synthetic-generation API and `synthetic.generate` Worker handler, persists provenance batches and synthetic measurement rows under the accepted ADR-0006 source-isolation contract, and was fully CI-verified in [Run #368](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51177787598) on `2e1269362191cb6ad7cf6f67badb1d287895dd5f`.
 
-ADR-0002 is Accepted after the Run #292 reliability tests and re-verified with the additional shutdown and transaction-bound fencing tests in Run #293. Implementation details of ADR-0006 and ADR-0018, private file storage/retention, and the XLSX parser spike remain open before import migrations. No CSV/XLSX import routes have been opened.
+**Run #368 verification:** 187 Python tests, 30 PostgreSQL 18 integration tests, and 15 Node tests passed. Ruff, FastAPI security floor, and all four PyPA/OSV dependency audits passed. Compose Smoke validated build/startup, backend image boundaries, HTTPS/readiness, network isolation, offline image export/reload/install, SPDX/Syft SBOMs, Grype reports, artifact uploads, and cleanup. Artifacts: SBOM `17597227181`; vulnerability reports `17597362116`.
 
-**Real customer data remains blocked** by the separate M0b gate (key confirmation, tested restore, audit readiness and explicit owner acceptance). The current synthetic generator produces a clearly labelled in-memory preview only; no synthetic measurement rows are persisted. Any future persistence must remain demo-factory-only with source-kind isolation. M2 does not implement KPIs or simulation; those remain M3/M4.
+**Remaining M2 gates:** ADR-0018 coverage semantics, private local file storage and retention/cleanup/backup policy, and an XLSX parser security/compatibility spike remain unresolved. These must be closed before M2-D file-ingestion implementation. No CSV/XLSX import routes have been opened.
+
+**Real customer data remains blocked** by the separate M0b gate (key confirmation, tested restore, audit readiness and explicit owner acceptance). Synthetic data remains demo-factory-only and is not a real measurement feed, KPI, calibrated industrial model, or simulation result. M2 does not implement KPIs or simulation; those remain M3/M4.
 
 ### Step 4: M3 KPIs and dashboards
 
@@ -170,7 +172,7 @@ ADR-0002 is Accepted after the Run #292 reliability tests and re-verified with t
 - Frontend currently: static HTML/CSS/Vanilla JS; React/TypeScript/Vite remains a possible future decision, not current implementation.
 - Architectural style: Modular Monolith.
 - PostgreSQL is the production database. SQLite is for development/testing only.
-- Worker now has a PostgreSQL queue consumer loop from M2-B1; the explicit handler registry remains empty until M2-C/M2-D register business handlers. No Redis was added.
+- Worker has a PostgreSQL queue consumer loop and the explicit `synthetic.generate` handler from M2-C3; no import handler, Redis, or additional service has been added.
 - No cloud AI dependency, telemetry, or mandatory external service.
 - No industrial controller integration or actuation.
 - RLS remains deferred under the accepted ADR; do not introduce it casually.
@@ -180,7 +182,7 @@ ADR-0002 is Accepted after the Run #292 reliability tests and re-verified with t
 
 ## 6. Immediate status and next action
 
-**Current state (owner-reviewed 2026-12-22):** M1 is accepted; see `docs/reviews/M1-owner-acceptance-2026-12-22.md`. M2-B1 was verified in Run #293, M2-C1 in Run #305, and the M2-C2 preview-only generator core in [Run #307](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51104859544) on `03071cf276d4cb26cc00939731ccf1add4246f86`: 182 Python, 24 PostgreSQL 18, 15 Node; Ruff and PyPA/OSV; Compose/offline image install; SBOM/Grype artifacts. The next gate is owner review/acceptance of ADR-0006 details before synthetic persistence or Worker handlers; M2-D/E/F remain not started. M0a acceptance remains separate and pending; real customer data is blocked by M0b. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
+**Current state (verified 2026-12-23):** M1 remains accepted. M2-B1 through M2-C3 are implemented and CI-verified; the latest full run is [Run #368](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51177787598) on `2e1269362191cb6ad7cf6f67badb1d287895dd5f` with all four jobs successful (187 Python, 30 PostgreSQL 18, 15 Node). ADR-0006 is accepted and implemented. The next work is to close the M2-A prerequisites for M2-D: ADR-0018 coverage semantics, private file-storage/retention policy, and the XLSX parser security/compatibility spike. M2-D/E/F remain not started. M0a acceptance remains separate and pending; real customer data is blocked by M0b. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
 
 **Run #220 completed successfully on the current checkpoint (`67f171b`):**
 - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.
