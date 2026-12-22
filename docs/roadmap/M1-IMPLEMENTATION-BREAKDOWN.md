@@ -2,8 +2,8 @@
 
 **Project:** Industrial Digital Twin Platform  
 **Updated:** 2026-12-22  
-**Status:** M1-A1/A2/A3, M1-B, M1-C, M1-D, FR-ORG-01 factory language/unit profile, and FR-MOD-03 template-scoped typed attributes are implemented and CI-verified. Latest code/test checkpoint: `4d066b18d335e5fe47ce1f2616f3d20b5bf861b1` (Run #281, all four jobs passed). M1 remains In Progress for FR-MOD-06 historical snapshot-upcaster acceptance; KPI and simulation calendar consumers remain in M3/M4.
-**Working branch:** `feature/mvp-demo-slice`; latest verified code/test checkpoint is `4d066b18d335e5fe47ce1f2616f3d20b5bf861b1`.
+**Status:** M1-A1/A2/A3, M1-B, M1-C, M1-D, FR-ORG-01 factory language/unit profile, FR-MOD-03 template-scoped typed attributes, and the FR-MOD-06 historical snapshot reader/upcaster are implemented and CI-verified. Latest code/test checkpoint: `c2ff6c740cc1116ddcb5dd61b4db7a098f5f64ea` (Run #283, all four jobs passed). M1 is ready for owner acceptance review; do not start M2 until that review is approved. The association from future simulation-run records to a published model version remains in M4, when the run aggregate is introduced. KPI and simulation calendar consumers remain in M3/M4.
+**Working branch:** `feature/mvp-demo-slice`; latest verified code/test checkpoint is `c2ff6c740cc1116ddcb5dd61b4db7a098f5f64ea`.
 **Continuity parent:** `a35d468212341e61cbc17eb3464a36d337dd6a8a`
 
 This document translates the existing requirements and architecture into reviewable M1 implementation increments. It does not replace the approved requirements, permission matrix, ADRs, or simulation semantics. An implementation is not considered complete until its acceptance tests and CI checks pass.
@@ -238,7 +238,7 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
 
 ---
 
-## 7. Current state (verified 2026-12-22; CI Run #281)
+## 7. Current state (verified 2026-12-22; CI Run #283)
 
 - M0a backend image hardening remains CI-validated by Run #159; final M0a owner acceptance is still pending.
 - M1-A1 core schema/Migration 0002 is implemented: generic asset catalogue, tenant/factory-scoped assets, material-flow links, dual fresh/upgrade path, SQLite constraints, PostgreSQL role/FK/index checks.
@@ -258,9 +258,12 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
 - Grype is report-only, not a blocking vulnerability gate. Run #220's five image reports contained 230 unique vulnerability identifiers (5 critical, 45 high, 93 medium, 18 low, 60 negligible, 9 unknown; 1,352 package/advisory matches). These are scanner matches requiring triage, not proof that each issue is exploitable; reports and SBOMs are available as run artifacts.
 - Migration 0004 and the Packaging sample remain unchanged. M2 must still enforce source-kind/data-boundary rules so real historical data cannot be mixed into a demo factory.
 - M1-D calendar core is implemented and CI-verified in Run #272. FR-ORG-01 factory language/unit profile is implemented and CI-verified in Run #275. FR-MOD-03 template-scoped typed attributes are implemented and CI-verified in Run #281; details and constraints are recorded in ADR-0023.
-- **Remaining M1 acceptance gate:** FR-MOD-06 historical snapshot-upcaster acceptance. The existing v1/v2 immutable snapshots remain unchanged; a general versioned read/upcast contract and its compatibility tests still require completion. Runtime refusal for affected simulation periods remains M4; KPI calendar integration remains M3.
+- **FR-MOD-06 snapshot compatibility (implemented and CI-verified in Run #283):** a strict reader validates v1/v2 snapshot shape and types, embedded/database schema-version agreement, factory scope, canonical JSON values, and the stored SHA-256 before returning a snapshot. The versioned chain currently includes v1→v2; the v1 upcaster adds `is_line_entry=false` to every historical asset, matching Migration 0006's legacy-row semantics. Conversion operates on a deep copy and never updates the persisted JSONB, `snapshot_schema_version`, or source digest.
+- **Read API contract:** the version-detail route defaults to `representation=current`; `representation=stored` returns the validated historical representation. Both responses retain the original `snapshot_schema_version` and `snapshot_digest`, and include separate `snapshot_representation_schema_version` and `snapshot_representation_digest`. Unknown versions, schema drift, factory mismatch, non-canonical values, or digest mismatch fail closed.
+- **Compatibility evidence:** the immutable v1 fixture has a golden SHA-256; tests cover v1→v2 non-mutation, current/stored reads, v2 reads, unknown/mismatched versions, unexpected fields, non-canonical floats, and digest mismatch. PostgreSQL 18 verifies the same behavior against JSONB, not only SQLite.
+- **Cross-phase boundary:** the requirement that each future simulation run references one exact published model version will be implemented with the simulation-run aggregate in M4. No placeholder run table or premature coupling is introduced in M1. Runtime capability refusal for affected simulation periods remains M4; KPI calendar integration remains M3.
 - FR-SYN-02 screen-level labels and ingestion-time no-mixing guards remain required in M2/M3. M2 does not start until M1 closure and owner approval.
-- M1 overall remains In Progress; M0a owner acceptance remains pending. ADR-0003 and ADR-0008 remain Proposed. This implementation does not represent full M1 acceptance or an industrially validated Digital Twin.
+- M1's snapshot compatibility implementation gates are now CI-verified. M1 remains In Progress pending owner acceptance review and confirmation of the M1/M4 run-reference boundary. M0a owner acceptance remains pending. ADR-0003 and ADR-0008 remain Proposed. This implementation does not represent an industrially validated Digital Twin.
 
 ## 8. M1-A2 implementation contract (Implemented and CI-verified at backend level)
 
@@ -346,3 +349,14 @@ This section records the implemented M1-A3 contract and acceptance boundary. The
 - The registry is immutable: SQLite triggers reject UPDATE/DELETE; PostgreSQL trigger and role grants give `app_runtime` and `app_backup` SELECT only. Migration 0009 is forward-only.
 - Run #281 verified the increment on commit `4d066b18d335e5fe47ce1f2616f3d20b5bf861b1`: 146 Python tests, 9 PostgreSQL integration tests, 14 Node tests, Ruff, four dependency audits, Compose/offline install, Syft SBOM, Grype report upload, and cleanup. All four CI jobs passed.
 - Verification boundary: the Packaging schema is a first-release template contract, not an industrially certified data dictionary. A future incompatible schema requires a new template version and new immutable schema records.
+
+## 13. FR-MOD-06 historical snapshot readers and upcasters (implemented and CI-verified 2026-12-22)
+
+- Added `backend/app/services/snapshot_upcasting.py` as a dependency-free, read-time compatibility layer. It defines strict source-schema validators and an explicit version-to-version upcaster registry; it does not infer unknown versions or silently coerce malformed values.
+- The initial compatibility chain is v1→v2. Snapshot v1 predates the production-line entry marker; Migration 0006 established `false` for legacy assets. The upcaster adds that exact value to each asset in a deep copy and advances the representation's embedded schema version to 2.
+- Before returning a stored version, the service validates its declared schema version, embedded schema version, root/asset/link shapes, canonical JSON value types, and factory scope. It recomputes SHA-256 and compares it with the stored digest using constant-time comparison before any upcast.
+- The detail API supports `representation=current` (default) and `representation=stored`. Response fields distinguish the immutable source (`snapshot_schema_version`, `snapshot_digest`) from the returned representation (`snapshot_representation_schema_version`, `snapshot_representation_digest`).
+- A golden v1 JSON fixture locks the source digest. Regression tests cover non-mutation, current/stored representations, v2 reads, unknown/mismatched schema versions, unexpected fields, non-canonical floats, source digest mismatch, and PostgreSQL JSONB behavior.
+- Run #283 on commit `c2ff6c740cc1116ddcb5dd61b4db7a098f5f64ea` passed all four CI jobs: 153 Python tests, 10 PostgreSQL integration tests, 14 Node tests, four PyPA/OSV audits, Ruff, Compose/offline image installation, Syft SBOM, Grype report upload, and cleanup.
+- Grype remains report-only: five image reports contained 1,351 package/advisory matches, 229 unique CVE identifiers, and 587 unique package/version findings (5 Critical, 44 High, 102 Medium, 18 Low, 60 Negligible; 30 CPE fallback matches). These are scanner matches for triage, not proof of exploitability.
+- Owner review remains required for ADR-0003's detailed canonicalization/upcasting policy. The future run-to-model-version reference is reserved for M4, when simulation runs are introduced.
