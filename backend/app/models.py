@@ -586,7 +586,7 @@ class ImportBatch(Base):
         CheckConstraint("length(model_snapshot_digest) = 64", name="ck_import_batches_snapshot_digest"),
         CheckConstraint("length(catalog_digest) = 64", name="ck_import_batches_catalog_digest"),
         CheckConstraint("model_version_number >= 1", name="ck_import_batches_model_version"),
-        CheckConstraint("seed >= 0", name="ck_import_batches_seed"),
+        CheckConstraint("seed BETWEEN 0 AND 18446744073709551615", name="ck_import_batches_seed_range"),
         CheckConstraint("slot_minutes BETWEEN 5 AND 1440", name="ck_import_batches_slot_minutes"),
         CheckConstraint("period_end > period_start", name="ck_import_batches_period"),
         CheckConstraint(
@@ -733,10 +733,16 @@ class DowntimeEvent(Base):
         CheckConstraint(_sql_in("source_kind", SOURCE_KINDS), name="ck_downtime_events_source_kind"),
         CheckConstraint("end_time > start_time", name="ck_downtime_events_period"),
         CheckConstraint("category IN ('planned', 'unplanned')", name="ck_downtime_events_category"),
-        CheckConstraint("length(trim(reason_code)) BETWEEN 1 AND 64", name="ck_downtime_events_reason_code"),
-        CheckConstraint("length(trim(reason_text)) BETWEEN 1 AND 500", name="ck_downtime_events_reason_text"),
+        CheckConstraint(
+            "reason_code IS NULL OR length(trim(reason_code)) BETWEEN 1 AND 64",
+            name="ck_downtime_events_reason_code",
+        ),
+        CheckConstraint(
+            "reason_text IS NULL OR length(trim(reason_text)) BETWEEN 1 AND 500",
+            name="ck_downtime_events_reason_text",
+        ),
         UniqueConstraint(
-            "factory_id", "machine_asset_id", "start_time", "end_time",
+            "factory_id", "machine_asset_id", "start_time", "end_time", "category",
             name="uq_downtime_events_natural_period",
         ),
         Index("ix_downtime_events_factory_period", "organization_id", "factory_id", "start_time", "end_time"),
@@ -753,8 +759,8 @@ class DowntimeEvent(Base):
     start_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     end_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     category: Mapped[str] = mapped_column(String(16), nullable=False)
-    reason_code: Mapped[str] = mapped_column(String(64), nullable=False)
-    reason_text: Mapped[str] = mapped_column(String(500), nullable=False)
+    reason_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reason_text: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
 class FlowLink(Base):
