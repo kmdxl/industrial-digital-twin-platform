@@ -186,6 +186,27 @@ def system() -> TestSystem:
             "BEFORE DELETE ON asset_type_template_schemas BEGIN "
             "SELECT RAISE(ABORT, 'asset type template schemas are immutable'); END"
         )
+        connection.exec_driver_sql(
+            """
+            CREATE TRIGGER data_sources_validate_insert
+            BEFORE INSERT ON data_sources
+            WHEN NEW.storage_key GLOB '*[^0-9a-f]*'
+              OR NEW.sha256 GLOB '*[^0-9a-f]*'
+            BEGIN
+                SELECT RAISE(ABORT, 'DATA_SOURCE_KEY_OR_DIGEST_INVALID');
+            END
+            """
+        )
+        connection.exec_driver_sql(
+            "CREATE TRIGGER data_sources_no_update "
+            "BEFORE UPDATE ON data_sources BEGIN "
+            "SELECT RAISE(ABORT, 'data_sources are immutable'); END"
+        )
+        connection.exec_driver_sql(
+            "CREATE TRIGGER data_sources_no_delete "
+            "BEFORE DELETE ON data_sources BEGIN "
+            "SELECT RAISE(ABORT, 'data_sources are immutable'); END"
+        )
     factory = build_session_factory(engine)
     settings = Settings(
         environment="test",

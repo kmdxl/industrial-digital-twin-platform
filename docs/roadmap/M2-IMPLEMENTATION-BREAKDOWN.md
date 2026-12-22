@@ -20,7 +20,7 @@
 ## 2. بوابات وحالة المشروع
 
 - **M1:** Accepted بموافقة المالك بتاريخ 2026-12-22. سجل القبول: `docs/reviews/M1-owner-acceptance-2026-12-22.md`.
-- **M2:** قيد التنفيذ؛ M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. ADR-0018/DEC-ING-01 وADR-0024/DEC-OPS-04/05 معتمدان؛ مدة الاحتفاظ 12 شهراً تقويمياً من terminal state. شريحة M2-D0 (volume خاص وstorage primitives) منفذة وتنتظر CI؛ upload API/parser وM2-E/M2-F لم تبدأ. تبقى metadata وcleanup وفحوص ZIP/XML وحدود الموارد.
+- **M2:** قيد التنفيذ؛ M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. ADR-0018/DEC-ING-01 وADR-0024/DEC-OPS-04/05 معتمدان؛ مدة الاحتفاظ 12 شهراً تقويمياً من terminal state. شريحة M2-D0 (volume خاص وstorage primitives) وM2-D1 (`data_sources` metadata schema بصلاحيات append-only) منفذتان وتنتظران CI؛ ingestion-batch linkage وupload API/parser وM2-E/M2-F لم تبدأ. تبقى cleanup وفحوص ZIP/XML وحدود الموارد.
 - **M0a:** ما زالت In Progress وقبولها النهائي مستقل. لا تسجل هذه الخطة قبولاً لها.
 - **M0b:** لم تبدأ/لم تُقبل. يجب أن تبقى بيانات العملاء الحقيقية مغلقة خلف بوابة خادمية حتى تُستوفى متطلبات M0b وتُقبل مرحلتها.
 - **M3:** استهلاك التغطية والتقويم في KPIs واللوحات، وحساب OEE، وجودة البيانات على مستوى المؤشرات.
@@ -67,7 +67,7 @@
 |---|---|---|
 | Worker | `backend/app/worker.py` يستهلك الطابور مع heartbeat وlease fencing؛ `JOB_HANDLERS` يسمح حالياً بـ `synthetic.generate` فقط | مسار التوليد الاصطناعي يعمل عبر العامل؛ لا يوجد handler للاستيراد، ولا Redis أو خدمة إضافية |
 | Compose | Worker يستخدم صورة Backend وحساب `app_runtime`، مع polling/lease/heartbeat؛ لا Redis ولا خدمة إضافية | لا نضيف خدمة تشغيل دائمة جديدة |
-| ORM | Migrations 0010–0012 تضيف `jobs` و`products` و`machine_product_parameters` و`import_batches` و`production_records` و`downtime_events`؛ لا توجد بعد جداول `data_sources` أو `coverage` | البنية الدائمة للتوليد الاصطناعي موجودة؛ مخطط الاستيراد والتغطية ينتظر قرارات M2-A ثم شرائح M2-D/E |
+| ORM | Migrations 0010–0013 تضيف `jobs` و`products` و`machine_product_parameters` و`import_batches` و`production_records` و`downtime_events` و`data_sources` metadata؛ لا توجد بعد `ingestion_batches` أو `coverage` | قياسات التوليد الاصطناعي موجودة؛ metadata الملف مستقلة عن دفعة القياسات؛ دورة الاستيراد/التغطية ما زالت قيد شرائح M2-D/E |
 | الاستيراد | العقود التفصيلية موجودة في `docs/import-templates.md` فقط | ننفذ parser/domain/persistence على مراحل، لا endpoint يكتب مباشرة |
 | التغطية | دلالات ADR-0018 معتمدة (DEC-ING-01)، ولا توجد بعد جداول تغطية | يلزم تنفيذ schema والخدمات والقيود واختبارات التزامن ضمن M2-D |
 | المصدر | قيود `source_kind` ودفعات القياس وحواجز PostgreSQL/SQLite منفذة في Migration 0012؛ `imported_historical` مرفوض خادمياً بسبب M0b | فصل synthetic/demo محقق؛ مسار البيانات التاريخية يبقى مغلقاً حتى قبول M0b |
@@ -187,7 +187,7 @@
 - **نتائج التشغيل الفعلية:** [Run #368](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51177787598) على commit `2e1269362191cb6ad7cf6f67badb1d287895dd5f` نجح في الوظائف الأربع: `python-quality-security` و`postgres-integration` و`web-quality` و`compose-smoke`. اجتاز 187 اختبار Python، و30 اختبار PostgreSQL 18، و15 اختبار Node؛ كما نجح Ruff وفحص FastAPI security floor وتدقيقات PyPA/OSV الأربعة. اجتازت Compose جميع فحوص البناء والتشغيل والعزل وHTTPS والحزمة غير المتصلة وSBOM/Grype والرفع والتنظيف. Artifacts: SBOM `17597227181` وتقارير Grype `17597362116`. Grype report-only: 1,351 matches، و229 CVE IDs، و587 package findings، و30 CPE fallback؛ ليست هذه الأرقام إثباتاً لقابلية الاستغلال.
 - **الحدود:** لا UI لتشغيل التوليد أو عرض القياسات بعد، ولا data coverage، ولا CSV/XLSX intake، ولا imported historical handler. القياسات الاصطناعية توضيحية وليست KPI أو محاكاة أو قياسات صناعية حقيقية.
 
-**الخطوة التالية:** M2-C3 أصبحت CI-Verified في Run #368، ودلالات ADR-0018 ومدة ADR-0024 معتمدتان؛ لا يُسجل قبول M2 كاملاً بعد. شريحة M2-D0 أضافت volume خاص وopaque storage primitives مع SHA-256؛ لم تضف upload API أو metadata في DB. قبل فتح ingestion، يلزم: تنفيذ metadata وupload API وحدودها؛ إكمال ZIP/XML وحدود الذاكرة/الصفوف/الأعمدة/الوقت؛ وتنفيذ cleanup المنسق مع backup وWorker leases وفق ADR-0024. تبقى بوابة M0b مغلقة.
+**الخطوة التالية:** M2-C3 أصبحت CI-Verified في Run #368، ودلالات ADR-0018 ومدة ADR-0024 معتمدتان؛ لا يُسجل قبول M2 كاملاً بعد. شريحة M2-D0 أضافت volume خاص وopaque storage primitives مع SHA-256، وشريحة M2-D1 أضافت `data_sources` metadata append-only scoped مع قيود الصيغة/الحجم والبصمة والصلاحيات. لم تضف أي منهما upload API أو ingestion-batch lifecycle أو parser. قبل فتح ingestion، يلزم: تنفيذ batch linkage وupload API وحدودها؛ إكمال ZIP/XML وحدود الذاكرة/الصفوف/الأعمدة/الوقت؛ وتنفيذ cleanup المنسق مع backup وWorker leases وفق ADR-0024. تبقى بوابة M0b مغلقة.
 
 ### M2-D: استقبال الملف والتحليل والتحقق
 
@@ -370,4 +370,4 @@
 
 ---
 
-**M2 implementation status: In Progress. M2-B1 through M2-C3 are implemented and CI-verified. The M2-D0 private-storage foundation adds a named volume (one-shot restricted initializer, API read/write, Worker read-only, proxy unmounted) and streaming opaque-key/SHA-256 storage primitives; no upload API, DB metadata, parser, or historical-data write path is enabled. ADR-0018 / DEC-ING-01 coverage semantics and ADR-0024 / DEC-OPS-04/05 source retention lifecycle are owner-accepted; the approved retention duration is 12 calendar months from batch terminal state, with explicit per-installation override. Metadata, retention cleanup and backup verification, ZIP/XML/resource hardening, and coverage schema/services/concurrency tests remain prerequisites for production M2-D. M0b remains closed.
+**M2 implementation status: In Progress. M2-B1 through M2-C3 are implemented and CI-verified. The M2-D0/D1 foundation adds a named private volume (one-shot restricted initializer, API read/write, Worker read-only, proxy unmounted), streaming opaque-key/SHA-256 storage primitives, and immutable scoped `data_sources` metadata (Migration 0013). The metadata table is not yet linked to an ingestion batch. No upload API, parser, coverage schema, or historical-data write path is enabled. ADR-0018 / DEC-ING-01 coverage semantics and ADR-0024 / DEC-OPS-04/05 source retention lifecycle are owner-accepted; the approved retention duration is 12 calendar months from batch terminal state, with explicit per-installation override. Ingestion-batch lifecycle, upload API, retention cleanup/backup verification, ZIP/XML/resource hardening, and coverage services/concurrency tests remain prerequisites for production M2-D. M0b remains closed.

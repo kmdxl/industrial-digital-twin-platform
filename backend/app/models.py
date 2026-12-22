@@ -629,6 +629,71 @@ class ImportBatch(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+DATA_SOURCE_FORMATS = ("csv", "xlsx")
+
+
+class DataSource(Base):
+    """Immutable metadata for one privately stored original source file."""
+
+    __tablename__ = "data_sources"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_data_sources_factory_org",
+        ),
+        ForeignKeyConstraint(
+            ["uploaded_by_user_id", "organization_id"],
+            ["users.id", "users.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_data_sources_uploader_org",
+        ),
+        UniqueConstraint("storage_key", name="uq_data_sources_storage_key"),
+        UniqueConstraint(
+            "id",
+            "factory_id",
+            "organization_id",
+            name="uq_data_sources_scope",
+        ),
+        CheckConstraint(
+            "length(storage_key) = 32 AND storage_key = lower(storage_key)",
+            name="ck_data_sources_storage_key_shape",
+        ),
+        CheckConstraint(
+            "length(sha256) = 64 AND sha256 = lower(sha256)",
+            name="ck_data_sources_sha256_shape",
+        ),
+        CheckConstraint("size_bytes > 0", name="ck_data_sources_size_positive"),
+        CheckConstraint(
+            _sql_in("file_format", DATA_SOURCE_FORMATS),
+            name="ck_data_sources_file_format",
+        ),
+        Index(
+            "ix_data_sources_scope_uploaded",
+            "organization_id",
+            "factory_id",
+            "uploaded_at",
+        ),
+        Index(
+            "ix_data_sources_scope_digest",
+            "organization_id",
+            "factory_id",
+            "sha256",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    uploaded_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    storage_key: Mapped[str] = mapped_column(String(32), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    file_format: Mapped[str] = mapped_column(String(8), nullable=False)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
 class ProductionRecord(Base):
     """Append-only production measurement with factory-scoped source provenance."""
 

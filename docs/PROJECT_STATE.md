@@ -3,8 +3,8 @@
 **المشروع:** Industrial Digital Twin Platform  
 **آخر تحديث:** 2026-12-23  
 **المصدر المرجعي:** حزمة الوثائق v0.5 بعد مراجعة الاستلام بتاريخ 2026-11-23، مع تحديثات M1 اللاحقة.    
-**حالة المشروع:** M1 Accepted؛ M2 In Progress. M2-B1 وM2-C1 وM2-C2 وM2-C3 CI-Verified؛ شريحة أساس التخزين الخاص M2-D0 منفذة وتنتظر تحقق CI على commit الحالي. ADR-0018 وADR-0024 معتمدان؛ مدة الاحتفاظ 12 شهراً تقويمياً في DEC-OPS-05. لم يبدأ بعد upload API أو parser أو جداول metadata/coverage أو إدخال البيانات. M0a acceptance remains pending.
-**المرحلة الحالية:** M2-D0 أساس التخزين الخاص: volume محلي، صلاحيات API/Worker مفصولة، ومكوّن حفظ streaming opaque+SHA-256. المتبقي: metadata في DB، upload API، حدود الرفع، فحوص ZIP/XML، خدمة cleanup متصلة بـ backup/leases، وتنفيذ coverage.
+**حالة المشروع:** M1 Accepted؛ M2 In Progress. M2-B1 وM2-C1 وM2-C2 وM2-C3 CI-Verified؛ M2-D0 وM2-D1 (private volume/storage primitives + immutable data_sources metadata) منفذتان وتنتظران تحقق CI على commit الحالي. ADR-0018 وADR-0024 معتمدان؛ مدة الاحتفاظ 12 شهراً تقويمياً في DEC-OPS-05. لم يبدأ بعد upload API أو ingestion batches أو parser أو جداول coverage أو إدخال القياسات. M0a acceptance remains pending.
+**المرحلة الحالية:** أساس M2-D للتخزين والmetadata: volume خاص، صلاحيات API/Worker مفصولة، حفظ streaming opaque+SHA-256، وجدول `data_sources` append-only scoped. المتبقي: ingestion-batch lifecycle، upload API، فحوص format/ZIP/XML وحدود الموارد، خدمة cleanup متصلة بـ backup/leases، وتنفيذ coverage.
 **حالة M0a:** In Progress؛ قبول M0a النهائي ما زال بيد المالك.
 
 ## 0. سجل تحقق M1 واللقطات التنفيذية اللاحقة (2026-12-22)
@@ -20,7 +20,7 @@
 - **Artifacts:** Run #285: SBOM `17552265134` وتقارير الثغرات `17550838459`. ويظل دليل FR-MOD-06 التفصيلي في Run #283.
 - **آخر تحقق شامل حالي:** [Run #375](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51184447439) على commit `9bba13962e014020a95464d19e988c678740ecf2`؛ نجحت الوظائف الأربع: 190 اختبار Python، و30 اختبار PostgreSQL 18، و15 اختبار Node. نجحت فحوص FastAPI security floor، وتدقيقات PyPA/OSV الأربعة، وRuff، وCompose/HTTPS والعزل والحزمة غير المتصلة وSBOM وGrype والتنظيف.
 - **قرار المالك:** قُبلت M1 صراحةً في 2026-12-22؛ سجل القرار `docs/reviews/M1-owner-acceptance-2026-12-22.md`. القبول يغلق بوابة M1 على الأدلة والحدود المسجلة ولا يغيّر حالة ADRs المقترحة تلقائياً.
-- **M2:** الخطة التفصيلية معتمدة. M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. M2-D0 (volume خاص وstorage primitives) منفذة؛ تبقى metadata وupload API وcleanup وفحوص ZIP/XML وحدود الموارد. ADR-0018 (DEC-ING-01) وADR-0024 (DEC-OPS-04/05) Accepted؛ مدة الاحتفاظ 12 شهراً تقويمياً من terminal state مع override صريح لكل تثبيت. بيانات `imported_historical` تبقى محجوبة ببوابة M0b.
+- **M2:** الخطة التفصيلية معتمدة. M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. M2-D0 وM2-D1 (volume/storage primitives + `data_sources` metadata schema) منفذتان وتنتظران CI؛ تبقى ingestion-batch linkage وupload API وcleanup وفحوص ZIP/XML وحدود الموارد. ADR-0018 (DEC-ING-01) وADR-0024 (DEC-OPS-04/05) Accepted؛ مدة الاحتفاظ 12 شهراً تقويمياً من terminal state مع override صريح لكل تثبيت. بيانات `imported_historical` تبقى محجوبة ببوابة M0b.
 - **الحدود المرحّلة:** ربط كل simulation run بنسخة نموذج ثابتة وبوابة المحاكاة للطوبولوجيا/الفترات تبقيان M4؛ استهلاك تقويم المصنع في KPIs يبقى M3. لا يُنشأ جدول تشغيل مؤقت ضمن M1.
 - **حالات مستقلة:** قبول M0a النهائي ما زال بيد المالك. ADR-0002 وADR-0006 وADR-0018 وADR-0024 Accepted؛ ADR-0003/0004/0008/0022/0023 تبقى على الحالات المسجلة إلى أن تُراجع كل على حدة.
 

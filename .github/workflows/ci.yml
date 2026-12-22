@@ -47,6 +47,7 @@ jobs:
           tests/test_worker.py
           tests/test_xlsx_reader_spike.py
           tests/test_private_file_storage.py
+          tests/test_data_sources.py
       - name: Enforce minimum patched FastAPI security version
         run: python scripts/check_fastapi_security_floor.py
       - name: Audit runtime dependencies against the PyPA advisory database
@@ -163,7 +164,7 @@ jobs:
           IDTP_POSTGRES_TEST_URL: postgresql+psycopg://app_runtime:ci-runtime-password-not-for-production@127.0.0.1:5432/idtp
           IDTP_MIGRATION_DATABASE_URL: postgresql+psycopg://app_migrator:ci-migrator-password-not-for-production@127.0.0.1:5432/idtp
         working-directory: backend
-        run: python -m pytest -q tests/test_postgres_integration.py tests/test_factory_calendar_postgres.py tests/test_product_catalog_postgres.py tests/test_synthetic_generation_postgres.py
+        run: python -m pytest -q tests/test_postgres_integration.py tests/test_factory_calendar_postgres.py tests/test_product_catalog_postgres.py tests/test_synthetic_generation_postgres.py tests/test_data_sources_postgres.py
       - name: Remove PostgreSQL service container
         if: always()
         run: docker rm --force idtp-postgres 2>/dev/null || true
