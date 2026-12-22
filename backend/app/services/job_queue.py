@@ -266,14 +266,20 @@ def claim_next_job(
     expired_before = current - timedelta(seconds=lease_timeout_seconds)
 
     # Do not leave exhausted leases stuck in 'running' forever.
-    db.execute(
-        update(Job)
-        .where(
-            Job.status == "running",
-            Job.heartbeat_at < expired_before,
-            Job.attempts >= Job.max_attempts,
+    exhausted_leases = update(Job).where(
+        Job.status == "running",
+        Job.heartbeat_at < expired_before,
+        Job.attempts >= Job.max_attempts,
+    )
+    if organization_id is not None and factory_id is not None:
+        exhausted_leases = exhausted_leases.where(
+            Job.organization_id == organization_id,
+            Job.factory_id == factory_id,
         )
-        .values(
+    if allowed_task_types is not None:
+        exhausted_leases = exhausted_leases.where(Job.task_type.in_(allowed_task_types))
+    db.execute(
+        exhausted_leases.values(
             status="failed",
             locked_by=None,
             locked_at=None,
