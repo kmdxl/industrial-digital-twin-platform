@@ -356,6 +356,7 @@ def test_postgres_rejects_synthetic_sources_in_real_factories_and_keeps_m0b_gate
             slot_minutes=60,
             model_version_number=1,
             model_snapshot_digest="2" * 64,
+            catalog_digest="3" * 64,
             generator_name="future.import",
             generator_version="0.0.0",
             created_by_user_id=scope["user_id"],
