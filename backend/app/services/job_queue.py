@@ -151,7 +151,7 @@ def enqueue_job(
             if (
                 existing.payload != safe_payload
                 or existing.max_attempts != max_attempts
-                or existing.run_after != scheduled_at
+                or (run_after is not None and existing.run_after != scheduled_at)
             ):
                 raise JobQueueError("unique_key already exists with a different job definition.")
             return existing
@@ -196,7 +196,7 @@ def enqueue_job(
         if (
             existing.payload != safe_payload
             or existing.max_attempts != max_attempts
-            or existing.run_after != scheduled_at
+            or (run_after is not None and existing.run_after != scheduled_at)
         ):
             raise JobQueueError("unique_key already exists with a different job definition.")
         return existing
