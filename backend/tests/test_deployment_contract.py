@@ -218,6 +218,7 @@ def test_worker_uses_the_postgresql_queue_and_explicit_handler_registry():
 def test_job_queue_migration_grants_runtime_crud_and_backup_read_only():
     migration = (ROOT / "backend/migrations/versions/0010_m2_job_queue.py").read_text(encoding="utf-8")
     assert 'REVOKE ALL ON TABLE jobs FROM PUBLIC' in migration
-    assert 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE jobs TO app_runtime' in migration
+    assert 'GRANT SELECT, INSERT, UPDATE ON TABLE jobs TO app_runtime' in migration
+    assert 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE jobs TO app_runtime' not in migration
     assert 'GRANT SELECT ON TABLE jobs TO app_backup' in migration
     assert 'REVOKE ALL ON TABLE jobs FROM app_maintenance' in migration
