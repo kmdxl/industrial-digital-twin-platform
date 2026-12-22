@@ -71,22 +71,24 @@ def _validate_json_object(value: Any, *, label: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise JobQueueError(f"{label} must be a JSON object.")
 
-    def inspect(item: Any) -> None:
+    def inspect(item: Any, depth: int = 0) -> None:
+        if depth > 24:
+            raise JobQueueError(f"{label} exceeds the maximum nesting depth.")
         if isinstance(item, dict):
             for key, child in item.items():
                 if not isinstance(key, str):
                     raise JobQueueError(f"{label} object keys must be strings.")
                 if key.casefold() in _FORBIDDEN_PAYLOAD_KEYS:
                     raise JobQueueError(f"{label} cannot contain file paths, file contents, or secrets.")
-                inspect(child)
+                inspect(child, depth + 1)
         elif isinstance(item, list):
             for child in item:
-                inspect(child)
+                inspect(child, depth + 1)
 
     inspect(value)
     try:
         encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, RecursionError) as exc:
         raise JobQueueError(f"{label} must contain JSON-compatible values.") from exc
     if len(encoded.encode("utf-8")) > MAX_JOB_PAYLOAD_BYTES:
         raise JobQueueError(f"{label} exceeds the {MAX_JOB_PAYLOAD_BYTES}-byte limit.")
@@ -258,7 +260,6 @@ def lock_current_job_lease(
     lease_timeout_seconds: int = 60,
     now: datetime | None = None,
 ) -> Job:
-    _require_postgresql(db)
     """Lock and verify the current lease inside the caller's business-write transaction.
 
     A handler must call this before writing domain rows and keep the transaction open
