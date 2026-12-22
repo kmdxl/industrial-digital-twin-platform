@@ -371,6 +371,8 @@ def test_postgres_worker_refuses_to_generate_when_catalog_inputs_change_after_en
             handlers=JOB_HANDLERS,
             lease_timeout_seconds=60,
             heartbeat_seconds=15,
+            organization_id=scope["organization_id"],
+            factory_id=scope["factory_id"],
         )
         assert claimed is True
 
