@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from uuid import uuid4
 
 import pytest
@@ -161,6 +162,43 @@ def test_database_rejects_unregistered_tasks_and_inconsistent_lease_state(system
                         )
                     )
                     db.flush()
+
+
+def test_enqueue_rejects_naive_scheduled_timestamp(system):
+    organization_id, factory_id = _create_factory(system)
+
+    with system.session_factory() as db:
+        with db.begin():
+            with pytest.raises(JobQueueError, match="timezone-aware"):
+                enqueue_job(
+                    db,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
+                    task_type="ingestion.validate",
+                    payload={"source_id": "source-1"},
+                    run_after=datetime(2026, 12, 22, 12, 0, 0),
+                )
+
+
+def test_enqueue_rejects_excessive_payload_nesting(system):
+    organization_id, factory_id = _create_factory(system)
+    nested = {}
+    current = nested
+    for _ in range(25):
+        child = {}
+        current["child"] = child
+        current = child
+
+    with system.session_factory() as db:
+        with db.begin():
+            with pytest.raises(JobQueueError, match="nesting depth"):
+                enqueue_job(
+                    db,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
+                    task_type="ingestion.validate",
+                    payload=nested,
+                )
 
 
 def test_claim_requires_postgresql(system):
