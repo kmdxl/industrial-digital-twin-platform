@@ -232,13 +232,15 @@ def test_postgres_machine_product_parameter_rejects_non_machine_asset():
                 )
             )
             assert station is not None
+            station_id = station.id
+            db.commit()
             with pytest.raises(IntegrityError):
                 with db.begin():
                     db.add(
                         _parameter(
                             org_id,
                             factory_id,
-                            station.id,
+                            station_id,
                             product_id,
                             datetime(2026, 12, 22, tzinfo=timezone.utc),
                             None,
