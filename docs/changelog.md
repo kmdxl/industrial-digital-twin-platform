@@ -6,6 +6,9 @@
 - المولد يقبل فقط model snapshot schema v2 مع `is_demo=true`، ويتحقق من نطاق المصنع للمنتجات والمعاملات، والفترات نصف المفتوحة، وتغطية slot كاملة بمعامل دورة سارٍ. يحد الفترة إلى 31 يوماً والمعاينة إلى 100,000 candidate rows.
 - المخرجات موسومة `preview_only=true` و`data_label=synthetic_preview`. لا تُحفظ في جداول القياسات، ولا تكتب `source_kind`، ولا توجد API/UI أو Worker handler بعد.
 - **Run #307** على commit `03071cf276d4cb26cc00939731ccf1add4246f86` نجح 4/4: 182 Python tests، و24 PostgreSQL 18 integration tests، و15 Node tests؛ Ruff وFastAPI security floor وPyPA/OSV نجحت. Compose/HTTPS/isolation/offline install/Syft SBOM/Grype report/cleanup نجحت.
+- **Hardening بعد Run #307:** أُصلح اختيار محطة `bottleneck_station` ليُحصر بالمحطات التي تملك أزواج آلة/منتج مؤهلة ضمن فترة المعاينة. أضيف اختبار انحدار يثبت أن محطة غير مؤهلة لا تُختار عندما توجد محطة مؤهلة واحدة فقط.
+- **Run #308** على code commit `3e5d4167bddc3169dd70e5d8e3079bce913f10ae` نجح 4/4: 183 Python tests، و24 PostgreSQL 18 integration tests، و15 Node tests؛ Ruff وFastAPI security floor وPyPA/OSV audits نجحت، وكذلك Compose/HTTPS/isolation/offline install/Syft SBOM/Grype report/cleanup.
+- Artifacts Run #308: SBOM `17571516737`؛ Grype reports `17571027780`. Grype report-only: 1,351 matches across five images، و229 vulnerability IDs، و587 package findings؛ 5 Critical و44 High و102 Medium و18 Low و60 Negligible. لا تعني النتائج بمفردها قابلية الاستغلال.
 - Artifacts: SBOM `17567087131`؛ تقارير Grype `17568175132`. Grype report-only: 1,351 package/advisory matches عبر خمس صور، ولا تعني المطابقات قابلية استغلال.
 - **الحدود:** هذه نواة معاينة وليست تدفق توليد دائم أو محاكاة أو KPI أو قياسات صناعية معايرة. يبقى اعتماد التفاصيل التنفيذية لـ ADR-0006 وحواجز عدم الخلط قبل persistence؛ M2-D/E/F لم تبدأ.
 
