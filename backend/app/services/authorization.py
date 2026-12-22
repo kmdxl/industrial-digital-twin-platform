@@ -11,7 +11,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "Admin": frozenset(
         {
             "manage_users", "manage_factory_memberships", "create_factory",
-            "archive_factory", "view_audit_all", "manage_installation", "run_backup",
+            "archive_factory", "manage_factory_settings", "view_audit_all", "manage_installation", "run_backup",
         }
     ),
     "Factory Manager": frozenset(
