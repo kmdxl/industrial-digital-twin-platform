@@ -1016,6 +1016,75 @@ def test_postgres_job_queue_competing_workers_claim_one_job_once():
         runtime_engine.dispose()
 
 
+def test_postgres_job_queue_distributes_many_jobs_across_concurrent_workers():
+    assert RUNTIME_URL and MIGRATOR_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        organization_id, factory_id = _create_job_queue_factory(runtime_engine)
+        expected_ids = set()
+        with Session(runtime_engine) as db:
+            with db.begin():
+                for index in range(24):
+                    job = enqueue_job(
+                        db,
+                        organization_id=organization_id,
+                        factory_id=factory_id,
+                        task_type="synthetic.generate",
+                        payload={"profile": "steady", "seed": index},
+                    )
+                    expected_ids.add(job.id)
+
+        worker_start = utc_now() + timedelta(seconds=10)
+        barrier = Barrier(6)
+
+        def consume(worker_number: int):
+            worker_id = f"parallel-worker-{worker_number}"
+            barrier.wait(timeout=10)
+            processed = []
+            while True:
+                with Session(runtime_engine) as db:
+                    with db.begin():
+                        lease = claim_next_job(
+                            db,
+                            worker_id=worker_id,
+                            lease_timeout_seconds=60,
+                            allowed_task_types=("synthetic.generate",),
+                            now=worker_start,
+                        )
+                if lease is None:
+                    return processed
+                with Session(runtime_engine) as db:
+                    with db.begin():
+                        completed = complete_job(
+                            db,
+                            lease=lease,
+                            result_json={"worker": worker_id},
+                            lease_timeout_seconds=60,
+                            now=worker_start + timedelta(seconds=1),
+                        )
+                        assert completed
+                processed.append(lease.id)
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(consume, range(6)))
+
+        processed_ids = [job_id for worker_results in results for job_id in worker_results]
+        assert len(processed_ids) == 24
+        assert len(set(processed_ids)) == 24
+        assert set(processed_ids) == expected_ids
+
+        with Session(runtime_engine) as db:
+            assert db.scalar(
+                select(func.count(Job.id)).where(
+                    Job.organization_id == organization_id,
+                    Job.factory_id == factory_id,
+                    Job.status == "succeeded",
+                )
+            ) == 24
+    finally:
+        runtime_engine.dispose()
+
+
 def test_postgres_job_queue_unique_key_is_atomic_across_concurrent_enqueues():
     assert RUNTIME_URL and MIGRATOR_URL
     runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
