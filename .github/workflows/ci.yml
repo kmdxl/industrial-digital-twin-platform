@@ -53,11 +53,6 @@ jobs:
         run: pip-audit --strict --vulnerability-service pypi --requirement backend/requirements-dev.txt
       - name: Audit development dependencies against OSV
         run: pip-audit --strict --vulnerability-service osv --requirement backend/requirements-dev.txt
-      - name: Diagnose product catalog test import formatting
-        working-directory: backend
-        run: |
-          ruff check --fix tests/test_product_catalog.py
-          git diff -- tests/test_product_catalog.py
       - name: Lint Python source and queue implementation
         working-directory: backend
         run: ruff check app migrations tests ../scripts/check_fastapi_security_floor.py
