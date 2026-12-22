@@ -215,7 +215,87 @@ class AuditEvent(Base):
 ASSET_KINDS = ("department", "production_line", "station", "machine", "buffer")
 ASSET_STATUSES = ("active", "archived")
 FLOW_LINK_KINDS = ("material_flow",)
-_JSON_DOCUMENT = JSON().with_variant(JSONB(), "postgresql")
+_JOB_JSON = JSON().with_variant(JSONB(), "postgresql")
+JOB_TASK_TYPES = ("synthetic.generate", "ingestion.validate", "ingestion.commit")
+JOB_STATUSES = ("queued", "running", "succeeded", "failed", "cancelled")
+
+
+class Job(Base):
+    """Tenant- and factory-scoped background work with database-enforced lease state."""
+
+    __tablename__ = "jobs"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_jobs_factory_org",
+        ),
+        UniqueConstraint(
+            "organization_id",
+            "factory_id",
+            "task_type",
+            "unique_key",
+            name="uq_jobs_scope_task_unique_key",
+        ),
+        CheckConstraint(
+            f"task_type IN ({', '.join(repr(value) for value in JOB_TASK_TYPES)})",
+            name="ck_jobs_task_type",
+        ),
+        CheckConstraint(
+            f"status IN ({', '.join(repr(value) for value in JOB_STATUSES)})",
+            name="ck_jobs_status",
+        ),
+        CheckConstraint(
+            "attempts >= 0 AND max_attempts >= 1 AND attempts <= max_attempts",
+            name="ck_jobs_attempts",
+        ),
+        CheckConstraint(
+            "unique_key IS NULL OR length(unique_key) BETWEEN 1 AND 128",
+            name="ck_jobs_unique_key",
+        ),
+        CheckConstraint(
+            "last_error_code IS NULL OR length(last_error_code) BETWEEN 1 AND 80",
+            name="ck_jobs_error_code",
+        ),
+        CheckConstraint(
+            "(status = 'running' AND locked_by IS NOT NULL AND locked_at IS NOT NULL "
+            "AND heartbeat_at IS NOT NULL AND lease_token IS NOT NULL) OR "
+            "(status <> 'running' AND locked_by IS NULL AND locked_at IS NULL "
+            "AND heartbeat_at IS NULL AND lease_token IS NULL)",
+            name="ck_jobs_lease_state",
+        ),
+        Index("ix_jobs_queue_ready", "status", "run_after", "created_at"),
+        Index("ix_jobs_lease_expiry", "status", "heartbeat_at"),
+        Index("ix_jobs_scope_created", "organization_id", "factory_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    task_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    payload: Mapped[dict] = mapped_column(_JOB_JSON, nullable=False, default=dict)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="queued", server_default=text("'queued'")
+    )
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=5, server_default=text("5"))
+    run_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    locked_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    unique_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    result_json: Mapped[dict | None] = mapped_column(_JOB_JSON, nullable=True)
+    last_error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 _ACTIVE_MACHINE_PREDICATE = text("kind = 'machine' AND status <> 'archived'")
 
 def _sql_in(column: str, values: tuple[str, ...]) -> str:
