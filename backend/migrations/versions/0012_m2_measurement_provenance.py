@@ -536,7 +536,12 @@ def upgrade() -> None:
             op.execute(sa.text(f"REVOKE ALL ON TABLE public.{table_name} FROM app_backup"))
             op.execute(sa.text(f"REVOKE ALL ON TABLE public.{table_name} FROM app_maintenance"))
         op.execute(sa.text(
-            "GRANT SELECT, INSERT, UPDATE ON TABLE public.import_batches TO app_runtime"
+            "GRANT SELECT, INSERT ON TABLE public.import_batches TO app_runtime"
+        ))
+        op.execute(sa.text(
+            "GRANT UPDATE (status, configuration_digest, production_record_count, "
+            "measurement_gap_count, downtime_event_count, last_error_code, completed_at) "
+            "ON TABLE public.import_batches TO app_runtime"
         ))
         op.execute(sa.text(
             "GRANT SELECT, INSERT ON TABLE public.production_records, public.downtime_events TO app_runtime"
