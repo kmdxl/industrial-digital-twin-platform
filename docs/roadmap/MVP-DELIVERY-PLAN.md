@@ -176,7 +176,7 @@ ADR-0002 is Accepted after the Run #292 reliability tests and re-verified with t
 
 ## 6. Immediate status and next action
 
-**Current state (owner-reviewed 2026-12-22):** M1 was explicitly accepted by the Project Owner; see `docs/reviews/M1-owner-acceptance-2026-12-22.md`. M2 plan was approved and M2-B1 is implemented/verified by Run #292 on `6e1dfa353e8ea38a136dfd2f1d3e51a35ad765ce`: 168 Python, 21 PostgreSQL, 15 Node; Ruff and PyPA/OSV; Compose/offline image install; SBOM/Grype artifacts. M2-C is next; M2-D/E/F remain not started. M0a acceptance remains separate and pending; real customer data is blocked by M0b. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
+**Current state (owner-reviewed 2026-12-22):** M1 was explicitly accepted by the Project Owner; see `docs/reviews/M1-owner-acceptance-2026-12-22.md`. M2 plan was approved and M2-B1 is implemented/verified by Run #293 on `1ae77d1035a611050b99eed9cea0a5e9135bb8b3`: 170 Python, 21 PostgreSQL, 15 Node; Ruff and PyPA/OSV; SIGTERM/SIGINT shutdown and transaction-bound Fencing tests; Compose/offline image install; SBOM/Grype artifacts. M2-C is next; M2-D/E/F remain not started. M0a acceptance remains separate and pending; real customer data is blocked by M0b. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
 
 **Run #220 completed successfully on the current checkpoint (`67f171b`):**
 - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.
