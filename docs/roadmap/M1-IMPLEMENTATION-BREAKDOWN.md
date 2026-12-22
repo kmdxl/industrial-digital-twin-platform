@@ -2,8 +2,8 @@
 
 **Project:** Industrial Digital Twin Platform  
 **Updated:** 2026-12-22  
-**Status:** M1-A1/A2/A3, M1-B, M1-C, and the M1-D calendar core are implemented and CI-verified. Latest code/test checkpoint: `e810469f860f6f6a4ddaf4a7fa57970c5f428b4f` (Run #272, all four jobs passed). M1 remains In Progress for remaining FR-ORG-01 factory language/units; KPI and simulation calendar enforcement remain in M3/M4.
-**Working branch:** `feature/mvp-demo-slice`; latest verified code/test checkpoint is `e810469f860f6f6a4ddaf4a7fa57970c5f428b4f`.
+**Status:** M1-A1/A2/A3, M1-B, M1-C, M1-D, and FR-ORG-01 factory language/unit profile are implemented and CI-verified. Latest code/test checkpoint: `bb1c063cf3c355ed12ebaea358d119ac75ab7116` (Run #275, all four jobs passed). M1 remains In Progress for FR-MOD-03 template-specific typed extension schemas and FR-MOD-06 snapshot-upcaster acceptance; KPI and simulation calendar consumers remain in M3/M4.
+**Working branch:** `feature/mvp-demo-slice`; latest verified code/test checkpoint is `bb1c063cf3c355ed12ebaea358d119ac75ab7116`.
 **Continuity parent:** `a35d468212341e61cbc17eb3464a36d337dd6a8a`
 
 This document translates the existing requirements and architecture into reviewable M1 implementation increments. It does not replace the approved requirements, permission matrix, ADRs, or simulation semantics. An implementation is not considered complete until its acceptance tests and CI checks pass.
@@ -257,7 +257,7 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
 - Run #220: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50889558596
 - Grype is report-only, not a blocking vulnerability gate. Run #220's five image reports contained 230 unique vulnerability identifiers (5 critical, 45 high, 93 medium, 18 low, 60 negligible, 9 unknown; 1,352 package/advisory matches). These are scanner matches requiring triage, not proof that each issue is exploitable; reports and SBOMs are available as run artifacts.
 - Migration 0004 and the Packaging sample remain unchanged. M2 must still enforce source-kind/data-boundary rules so real historical data cannot be mixed into a demo factory.
-- M1-D calendar core is implemented and CI-verified in Run #272. Remaining M1 closure work is FR-ORG-01 factory language/units. Runtime refusal for affected simulation periods remains M4; KPI calendar integration remains M3.
+- M1-D calendar core is implemented and CI-verified in Run #272. FR-ORG-01 factory language/unit profile is implemented and CI-verified in Run #275. Remaining M1 acceptance gaps are FR-MOD-03 typed template extensions and FR-MOD-06 historical snapshot upcasters. Runtime refusal for affected simulation periods remains M4; KPI calendar integration remains M3.
 - FR-ORG-01 language/units and visible demo badges in the full UI remain outstanding. FR-SYN-02 screen-level labels and ingestion-time no-mixing guards remain required in M2/M3.
 - M1 overall remains In Progress; M0a owner acceptance remains pending. ADR-0003 and ADR-0008 remain Proposed. This backend increment is not full M1 acceptance and is not an industrially validated Digital Twin.
 
@@ -322,3 +322,15 @@ This section records the implemented M1-A3 contract and acceptance boundary. The
 - Compose Smoke: container hardening, HTTPS/readiness, frontend MIME, offline image install, SPDX/Syft SBOMs, five Grype reports, uploads and cleanup passed.
 - Thirty-one tests in `test_factory_calendar.py` specifically cover the M1-D domain and API contract.
 - The calendar module is implemented; M3 KPI integration and M4 simulation gating are not claimed complete. M1 overall remains In Progress because FR-ORG-01 language/units remain open.
+
+
+## 11. M1-ORG: factory language and display-unit profile (2026-12-22)
+
+- Migration `0008_m1_factory_locale_units` adds non-null `factories.language` (`ar`, `en`) and `factories.unit_system` (`metric`, `imperial`) with physical CHECK constraints and a dual-path strategy for metadata-precreated fresh installs and databases upgraded from 0007.
+- Factory creation requires explicit language and unit-system values. Existing factories are backfilled with compatibility values `ar` and `metric`; no market/user preference is inferred.
+- New organization-admin permission `manage_factory_settings` allows scoped `GET /api/v1/admin/factories` and `PUT /api/v1/admin/factories/{factory_id}/settings`. Both list and mutation are organization-scoped; the operation does not grant implicit model access. Factory members read the two fields through the existing `GET /api/v1/factories/{factory_id}` membership-protected route.
+- Settings changes are audited with from/to values. No-op writes do not create duplicate audit events. Timezone and `is_demo` remain unchanged.
+- The HTML form exposes the two options in Arabic and English. Factory language is displayed as a profile setting while the user's current UI-language toggle remains independent. Unit conversion is not performed by this metadata slice; M2/M3 import/KPI/report consumers must define quantity-specific conversions before using the profile.
+- Tests: 2 migration/schema tests; 4 API authorization/scoping/audit tests; 1 additional PostgreSQL constraint test; browser translation contract coverage. Run #275 totals: 137 Python tests, 9 PostgreSQL tests, 14 Node tests; all four CI jobs passed.
+- Run #275: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51050689075. Verified code/test commit: `bb1c063cf3c355ed12ebaea358d119ac75ab7116`.
+- ADR-0022 records the implementation detail as Proposed pending owner confirmation. Currency remains deferred until the first monetary KPI/report. FR-ORG-01 is implemented at the configuration boundary; M1 overall is not declared complete because FR-MOD-03 and FR-MOD-06 acceptance gaps remain.
