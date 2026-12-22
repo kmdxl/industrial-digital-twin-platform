@@ -272,6 +272,7 @@ def test_postgres_worker_persists_synthetic_measurements_under_fenced_lease_and_
             assert batch.source_kind == "synthetic"
             assert len(batch.request_digest) == 64
             assert len(batch.configuration_digest or "") == 64
+            assert len(batch.catalog_digest) == 64
             assert batch.model_snapshot_digest
 
             production = db.scalars(
@@ -325,6 +326,55 @@ def test_postgres_worker_persists_synthetic_measurements_under_fenced_lease_and_
                         .where(ProductionRecord.import_batch_id == batch_id)
                         .values(source_kind="imported_historical")
                     )
+    finally:
+        engine.dispose()
+
+
+def test_postgres_worker_refuses_to_generate_when_catalog_inputs_change_after_enqueue():
+    assert RUNTIME_URL
+    engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        scope = _create_scope(engine, is_demo=True)
+        batch_response = _enqueue(engine, scope)
+        batch_id = batch_response["id"]
+
+        # New catalog data after enqueue changes the immutable execution inputs.
+        with Session(engine) as db:
+            with db.begin():
+                db.add(
+                    Product(
+                        organization_id=scope["organization_id"],
+                        factory_id=scope["factory_id"],
+                        code="SKU-ADDED-AFTER-QUEUE",
+                        name="Late catalog addition",
+                        unit="pcs",
+                    )
+                )
+
+        claimed = run_once(
+            lambda: Session(engine),
+            worker_id=f"synthetic-drift-test:{uuid4().hex[:12]}",
+            handlers=JOB_HANDLERS,
+            lease_timeout_seconds=60,
+            heartbeat_seconds=15,
+        )
+        assert claimed is True
+
+        with Session(engine) as db:
+            batch = db.get(ImportBatch, batch_id)
+            assert batch is not None
+            assert batch.status == "failed"
+            assert batch.last_error_code == "GENERATOR_INPUTS_CHANGED"
+            assert db.scalar(
+                select(ProductionRecord.id).where(
+                    ProductionRecord.import_batch_id == batch_id
+                )
+            ) is None
+            assert db.scalar(
+                select(DowntimeEvent.id).where(
+                    DowntimeEvent.import_batch_id == batch_id
+                )
+            ) is None
     finally:
         engine.dispose()
 
