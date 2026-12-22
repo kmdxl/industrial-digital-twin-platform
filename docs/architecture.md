@@ -2,7 +2,7 @@
 
 **الإصدار:** 0.9 · **التاريخ:** 2026-12-22 · **آخر تحديث:** 2026-12-22
 **المرجع:** `requirements.md`، `simulation-semantics.md`، `import-templates.md`، `industrial-constraints-and-assumptions.md`، `security-and-permissions.md`، `runbooks/backup-and-restore.md`، وقرارات `docs/decisions/`.
-**الحالة:** قبول M0a النهائي ما زال بيد المالك بصورة مستقلة. قبل المالك M1 صراحةً في 2026-12-22 على أدلة CI حتى Run #285 (153 Python و10 PostgreSQL و15 Node tests، والوظائف الأربع ناجحة). خطة M2 التفصيلية موثقة في `roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`؛ مراجعة قرارات المالك مطلوبة قبل التنفيذ، وM2 ما زالت Not Started. جداول الطابور والاستيراد والمنتجات والقياسات والتغطية الواردة في هذا المستند تمثل النموذج المستهدف وليست ادعاءً بأنها نُفذت. تكامل التقويم مع KPIs يبقى M3، وبوابة المحاكاة وربط التشغيل بنسخة النموذج يبقيان M4. تفاصيل الإصدارات والتراخيص في `dependencies.md`؛ وفحص Grype تقرير فقط ويتطلب فرز النتائج.
+**الحالة:** قبول M0a النهائي ما زال بيد المالك بصورة مستقلة. قُبلت M1 صراحةً في 2026-12-22 على أدلة Run #285. دخل M2 التنفيذ؛ M2-B1 (طابور PostgreSQL والعامل) منفذ ومتحقق في Run #292 على commit `6e1dfa353e8ea38a136dfd2f1d3e51a35ad765ce` (168 Python، 21 PostgreSQL، 15 Node؛ الوظائف الأربع ناجحة). جدول `jobs` منفذ، بينما جداول الاستيراد والقياسات والتغطية والمنتجات/المعاملات ما زالت مستقبلية. M2-C هي التالية؛ M2-D/E/F لم تبدأ. تكامل التقويم مع KPIs يبقى M3، وبوابة المحاكاة وربط التشغيل بنسخة النموذج يبقيان M4. تفاصيل الإصدارات والتراخيص في `dependencies.md`؛ Grype تقرير فقط ويتطلب فرز النتائج.
 
 ---
 
@@ -183,11 +183,21 @@ validate(snapshot, profile) -> list[Violation(node_ids, path, code, message_key)
 
 ---
 
-## 9. المهام الخلفية (ADR-0002)
+## 9. المهام الخلفية (ADR-0002؛ M2-B1 implemented)
 
-جدول `job`: النوع، الحمولة ونطاقها، الحالة، المحاولات، `lease_token`، `locked_by` و`locked_at` و`heartbeat_at`، `run_after`، مفتاح التفرّد. الالتقاط بـ `SELECT ... FOR UPDATE SKIP LOCKED` مع مهلة تأجير ونبض، ويُولَّد `lease_token` جديد عند كل التقاط. مهمة يتيمة (انتهى تأجيرها بلا نبض) تُعاد حتى حد محاولات.
+Migration `0010_m2_job_queue` تضيف جدول `jobs` على PostgreSQL. النموذج يفرض نطاق المنظمة والمصنع، task allowlist، حالات `queued/running/succeeded/failed/cancelled`، حدود المحاولات والـ payload والـ result، واتساق lease fields. الفهارس تغطي الالتقاط حسب الحالة/الوقت، انتهاء lease، ونطاق المصنع. هجرة الترقية تتحقق من البنية إذا كان الجدول موجوداً مسبقاً في التثبيت الجديد.
 
-**الحماية من العامل القديم (Fencing):** كل كتابة تغيّر حالة المهمة أو تحفظ نتيجتها تُشرَط بـ `lease_token` الحالي في المعاملة نفسها (`WHERE id = ? AND lease_token = ?`). عامل فقد ملكية مهمته ثم عاد تؤثر كتابته في صفر صفوف فيتوقف دون أثر. الـ Idempotency وحدها لا تكفي لمنع الكتابة المتأخرة. المعالجات Idempotent أيضاً، وكفاية الطابور مشروطة باختبارات حمل وموثوقية تشمل سيناريو العامل القديم.
+خدمة `app.services.job_queue` تنفذ:
+- enqueue idempotent بمفتاح فريد scoped؛ يعاد السجل عند تطابق التعريف ويرفض إذا اختلف payload أو إعدادات المحاولة.
+- claim ذري عبر PostgreSQL `SELECT ... FOR UPDATE SKIP LOCKED`، مع تقييد اختياري بالمنظمة/المصنع وأنواع المهام المسجلة.
+- lease وheartbeat وorphan recovery، max attempts وbackoff، وحالات فشل/نجاح/cancelled.
+- إلغاء queued فقط؛ لا يُعرض running كأنه أُوقف قبل دعم إلغاء تعاوني آمن.
+
+**Fencing:** يُصدر رمز عشوائي جديد عند كل claim. heartbeat/complete/fail تتطلب الرمز الحالي وlease غير منتهية. وقبل كتابة handler لبيانات مجال الأعمال، يجب أن يستدعي `lock_current_job_lease()` في معاملة الكتابة نفسها ويحتفظ بقفل صف المهمة حتى commit/rollback. هذا يمنع العامل القديم من حفظ نتائج أو تغييرات أعمال بعد takeover.
+
+**Worker:** حلقة تشغيل graceful shutdown مع heartbeat thread، وregistry صريح في `app.job_handlers.JOB_HANDLERS`. Registry فارغ حالياً؛ لا handlers أعمال للاستيراد أو التوليد مفعلة بعد. لا تُستقرأ callable أو import path من payload. كل من API وWorker يستخدمان `app_runtime`; امتيازات جدول `jobs` تمنح التطبيق SELECT/INSERT/UPDATE فقط، و`app_backup` SELECT فقط، ولا صلاحيات لـ PUBLIC أو `app_maintenance`.
+
+**التحقق:** Run #292 على PostgreSQL 18 اختبر عاملين على مهمة واحدة، 24 مهمة و6 عمال دون تكرار، تفرّد enqueue المتزامن، انتهاء lease وFencing، إعادة المحاولة/final failure، scope بين المصانع، handler مسجل، وامتيازات DB. لم يُنفذ بعد اختبار حمل مستدام أو قياس throughput/SLO؛ تبقى تلك الأعمال ضمن قياس الأداء اللاحق.
 
 ---
 
