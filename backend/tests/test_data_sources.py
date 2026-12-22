@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from conftest import bootstrap_admin, create_factory, sign_in
 import pytest
+from conftest import bootstrap_admin, create_factory, sign_in
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
