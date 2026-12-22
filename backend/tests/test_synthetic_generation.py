@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 
-from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
+from sqlalchemy import func, select
 
 from app.models import Asset, DowntimeEvent, ImportBatch, Job, ProductionRecord
-from sqlalchemy import func, select
+from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
 
 
 def _factory_manager(system, *, is_demo: bool) -> tuple[str, str]:
