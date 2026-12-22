@@ -12,7 +12,6 @@ from app.api.dependencies import get_context, get_db
 from app.services.auth import AuthContext, source_ip
 from app.services.authorization import require_factory_access
 from app.services.factory_model import DraftStateMissing
-from app.services.snapshot_upcasting import SnapshotReadError
 from app.services.factory_model_publication import (
     ModelPublicationConflict,
     ModelPublicationValidationError,
@@ -21,6 +20,7 @@ from app.services.factory_model_publication import (
     publish_factory_model_version,
     read_factory_model_version,
 )
+from app.services.snapshot_upcasting import SnapshotReadError
 
 router = APIRouter(prefix="/api/v1")
 

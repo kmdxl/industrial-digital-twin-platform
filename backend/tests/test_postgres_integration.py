@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from threading import Barrier
 from uuid import uuid4
 
@@ -33,7 +33,11 @@ from app.models import (
 from app.security import hash_password
 from app.services.auth import issue_initial_setup_token
 from app.services.factory_model import read_factory_model_draft
-from app.services.factory_model_publication import publish_factory_model_version, read_factory_model_version, snapshot_sha256
+from app.services.factory_model_publication import (
+    publish_factory_model_version,
+    read_factory_model_version,
+    snapshot_sha256,
+)
 from app.services.factory_template import apply_packaging_template
 
 RUNTIME_URL = os.getenv("IDTP_POSTGRES_TEST_URL")

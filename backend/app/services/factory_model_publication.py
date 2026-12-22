@@ -22,18 +22,18 @@ from app.models import (
 )
 from app.services.asset_attributes import AssetAttributesValidationError, validate_asset_attributes
 from app.services.audit import record_event
+from app.services.factory_model import (
+    DraftStateMissing,
+    DraftValidationError,
+    _asset_dict,
+    _validate_graph,
+)
 from app.services.snapshot_upcasting import (
     SNAPSHOT_SCHEMA_VERSION,
     SnapshotReadError,
     copy_stored_snapshot,
     upcast_snapshot,
     validate_snapshot_payload,
-)
-from app.services.factory_model import (
-    DraftStateMissing,
-    DraftValidationError,
-    _asset_dict,
-    _validate_graph,
 )
 
 CAPABILITY_PROFILE_VERSION = "production-line.v2"
