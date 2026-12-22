@@ -18,6 +18,8 @@ def create_factory(
     *,
     name: str,
     timezone_name: str,
+    language: str,
+    unit_system: str,
     source_ip: str | None,
 ) -> Factory:
     require_org_admin(db, context, "create_factory")
@@ -32,7 +34,13 @@ def create_factory(
                 "message": "A valid IANA timezone name is required.",
             },
         ) from exc
-    factory = Factory(organization_id=context.organization.id, name=name.strip(), timezone=timezone_name)
+    factory = Factory(
+        organization_id=context.organization.id,
+        name=name.strip(),
+        timezone=timezone_name,
+        language=language,
+        unit_system=unit_system,
+    )
     db.add(factory)
     db.flush()
     db.add(
@@ -52,6 +60,70 @@ def create_factory(
         metadata={"factory_id": factory.id, "timezone": timezone_name},
     )
     db.commit()
+    return factory
+
+
+def list_factory_settings(db: Session, context: AuthContext) -> list[Factory]:
+    require_org_admin(db, context, "manage_factory_settings")
+    return db.scalars(
+        select(Factory)
+        .where(
+            Factory.organization_id == context.organization.id,
+            Factory.status == "active",
+        )
+        .order_by(Factory.name, Factory.id)
+    ).all()
+
+
+def update_factory_settings(
+    db: Session,
+    context: AuthContext,
+    *,
+    factory_id: str,
+    language: str,
+    unit_system: str,
+    source_ip: str | None,
+) -> Factory:
+    require_org_admin(db, context, "manage_factory_settings")
+    factory = db.scalar(
+        select(Factory)
+        .where(
+            Factory.id == factory_id,
+            Factory.organization_id == context.organization.id,
+            Factory.status == "active",
+        )
+        .with_for_update()
+    )
+    if factory is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "FACTORY_NOT_FOUND", "message": "Factory not found."},
+        )
+
+    old_language = factory.language
+    old_unit_system = factory.unit_system
+    if old_language == language and old_unit_system == unit_system:
+        return factory
+
+    factory.language = language
+    factory.unit_system = unit_system
+    record_event(
+        db,
+        organization_id=context.organization.id,
+        actor_user_id=context.user.id,
+        factory_id=factory.id,
+        event_type="organization.factory_settings_updated",
+        outcome="success",
+        source_ip=source_ip,
+        metadata={
+            "language_from": old_language,
+            "language_to": language,
+            "unit_system_from": old_unit_system,
+            "unit_system_to": unit_system,
+        },
+    )
+    db.commit()
+    db.refresh(factory)
     return factory
 
 
