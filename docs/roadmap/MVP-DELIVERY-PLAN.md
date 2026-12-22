@@ -172,7 +172,7 @@ Only after the M1 model workflow is stable:
 
 ## 6. Immediate status and next action
 
-**Current state (verified 2026-12-22):** M0a backend image hardening is CI-validated by Run #159, but owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/A2/A3, M1-B publication/versioning and entry/reachability, M1-C bilingual SVG board, M1-D production-line calendar, and the FR-ORG-01 language/unit profile are implemented. Latest code/test checkpoint: `bb1c063cf3c355ed12ebaea358d119ac75ab7116`, verified by Run #275 with all four jobs successful. M1 remains In Progress because FR-MOD-03 template-specific typed extensions and FR-MOD-06 snapshot-upcaster acceptance still need a bounded design/implementation decision. Calendar use in KPIs and simulation remains in M3/M4.
+**Current state (verified 2026-12-22):** M0a backend image hardening is CI-validated by Run #159, but owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/A2/A3, M1-B, M1-C, M1-D, FR-ORG-01 factory profile, and FR-MOD-03 template-scoped typed asset attributes are implemented. Latest code/test checkpoint: `4d066b18d335e5fe47ce1f2616f3d20b5bf861b1`, verified by [Run #281](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51060961014) with all four jobs successful. Run #281: 146 Python tests, 9 PostgreSQL tests, 14 Node tests; Ruff and PyPA/OSV audits passed; Compose built and smoke-tested services, verified offline image install, generated/uploaded SBOM and Grype reports, and cleaned up. M1 remains In Progress for FR-MOD-06 historical snapshot upcasters. Calendar use in KPIs and simulation remains in M3/M4.
 
 **Run #220 completed successfully on the current checkpoint (`67f171b`):**
 - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.
@@ -192,7 +192,7 @@ Only after the M1 model workflow is stable:
 
 **Run #226 completed successfully:**
 
-**Next work:** close the remaining M1 data-contract gaps, beginning with FR-MOD-03 and the system-owned template extension schema (ADR-0004 is still Proposed). Then proceed to M2 synthetic data and ingestion, M3 versioned KPIs/dashboards, M4 deterministic simulation (after golden cases G1–G7), and M5 analysis/reporting. Calendar KPI consumption remains M3; runtime capability refusal and simulation calendar gating remain M4. M1 is not yet fully accepted, and the product is not an industrially validated Digital Twin.
+**Next work:** complete the FR-MOD-06 snapshot compatibility gate: define and test versioned readers/upcasters for historical immutable snapshot schemas without rewriting stored snapshot bytes or digests. Then review the M1 acceptance evidence with the owner before starting M2 synthetic data and ingestion. M3 versioned KPIs/dashboards must consume production-line calendar availability; M4 deterministic simulation must gate periods requiring unresolved calendar boundaries and enforce unsupported topology at runtime. M5 analysis/reporting follows these stages. M1 is not yet fully accepted, M0a acceptance remains pending, and the product is not an industrially validated Digital Twin.
 
 When resuming,
 

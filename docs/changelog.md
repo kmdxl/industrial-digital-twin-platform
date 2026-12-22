@@ -1,3 +1,16 @@
+## تحديث 2026-12-22: مخططات خصائص الأصول المرتبطة بإصدار القالب (FR-MOD-03)
+
+- أضيفت Migration `0009_m1_asset_attrs` وجدول `asset_type_template_schemas` لتسجيل مخططات JSON Schema المملوكة للنظام والمربوطة بـ`template_key` و`template_version` و`kind`. هُيئت مخططات Packaging `1.1.0` للأنواع الخمسة.
+- اختير المخطط من سجل تطبيق القالب الثابت للمصنع، لا من قيمة يرسلها العميل. المصنع بلا قالب يستخدم مخطط النوع الأساسي المغلق؛ نقص السجل أو تضاربه يفشل مغلقاً.
+- أصبح Draft PUT يتحقق من كل `attributes` قبل الحفظ، ويعيد مسار النشر التحقق من البيانات المخزنة قبل تكوين النسخة المنشورة. تُرفض الحقول غير المعروفة وأنواع/وحدات القيم غير المطابقة.
+- تُحفظ الكسور العشرية في الخصائص بصيغة نصية معيارية (مثال `"3.5"`) بدلاً من JSON float، اتساقاً مع canonical snapshot rules في ADR-0003. أضيف محرر JSON ثنائي اللغة إلى asset inspector، مع بقاء التحقق الحاسم على الخادم.
+- سجل المخططات غير قابل للتعديل: SQLite triggers تمنع UPDATE/DELETE؛ PostgreSQL trigger يمنعها وصلاحيات `app_runtime` و`app_backup` هي SELECT فقط. Migration 0009 forward-only وتتحقق من مساري fresh install والترقية من 0008.
+- **Run #281** على commit `4d066b18d335e5fe47ce1f2616f3d20b5bf861b1` نجح في الوظائف الأربع: 146 Python tests، 9 PostgreSQL integration tests، 14 Node tests، Ruff، تدقيقات PyPA/OSV، Compose/offline image install، Syft SBOM، Grype report upload والتنظيف.
+- تقرير Grype report-only: 1,351 package/advisory matches؛ 229 CVE IDs فريدة؛ 587 findings فريدة على مستوى الحزمة والإصدار؛ 5 Critical و44 High و102 Medium و18 Low و60 Negligible، مع 30 CPE fallback. لا تمثل المطابقات وحدها إثباتاً لقابلية الاستغلال.
+- أضيف ADR-0023 بصفته Proposed بانتظار مراجعة واعتماد المالك. FR-MOD-03 أصبح منفذاً ومتحققاً؛ FR-MOD-06 upcaster acceptance ما زال مفتوحاً، لذا M1 لم يُغلق.
+
+---
+
 ## تحديث 2026-12-22: إعدادات لغة المصنع ونظام وحدات العرض (FR-ORG-01)
 
 - أضيفت الحقول `factories.language` (`ar/en`) و`factories.unit_system` (`metric/imperial`) في Migration 0008، مع قيود CHECK وقيم ترحيل توافقية للسجلات الحالية.
