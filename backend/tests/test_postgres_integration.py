@@ -1442,7 +1442,11 @@ def test_postgres_worker_executes_only_registered_task_handlers():
         runtime_engine.dispose()
 
 
-def test_postgres_worker_marks_invalid_handler_result_non_retryable():
+@pytest.mark.parametrize(
+    "invalid_result",
+    [[], {"file_path": "/private/customer-data.csv"}],
+)
+def test_postgres_worker_marks_invalid_handler_result_non_retryable(invalid_result):
     assert RUNTIME_URL and MIGRATOR_URL
     runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
     try:
@@ -1460,7 +1464,7 @@ def test_postgres_worker_marks_invalid_handler_result_non_retryable():
                 job_id = job.id
 
         def invalid_handler(_context):
-            return {"file_path": "/private/customer-data.csv"}
+            return invalid_result
 
         assert run_once(
             lambda: Session(runtime_engine),
