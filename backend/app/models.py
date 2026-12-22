@@ -71,6 +71,8 @@ class Factory(Base):
         UniqueConstraint("id", "organization_id", name="uq_factories_id_org"),
         UniqueConstraint("organization_id", "name", name="uq_factories_org_name"),
         CheckConstraint("status IN ('active', 'archived')", name="ck_factories_status"),
+        CheckConstraint("language IN ('ar', 'en')", name="ck_factories_language"),
+        CheckConstraint("unit_system IN ('metric', 'imperial')", name="ck_factories_unit_system"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -79,6 +81,12 @@ class Factory(Base):
     )
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     timezone: Mapped[str] = mapped_column(String(80), nullable=False)
+    language: Mapped[str] = mapped_column(
+        String(2), nullable=False, default="ar", server_default=text("'ar'")
+    )
+    unit_system: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="metric", server_default=text("'metric'")
+    )
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
