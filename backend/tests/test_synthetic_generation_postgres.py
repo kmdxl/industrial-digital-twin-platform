@@ -340,6 +340,32 @@ def test_postgres_worker_persists_synthetic_measurements_under_fenced_lease_and_
                         .where(ProductionRecord.import_batch_id == batch_id)
                         .values(source_kind="imported_historical")
                     )
+
+        # A completed batch is closed to further measurement inserts even though
+        # app_runtime retains INSERT for the worker's queued-batch transaction.
+        with Session(engine) as db:
+            with pytest.raises(IntegrityError) as error:
+                with db.begin():
+                    db.add(
+                        ProductionRecord(
+                            organization_id=scope["organization_id"],
+                            factory_id=scope["factory_id"],
+                            import_batch_id=batch_id,
+                            source_kind="synthetic",
+                            received_at=utc_now(),
+                            line_asset_id=scope["line_id"],
+                            machine_asset_id=scope["machine_id"],
+                            product_id=scope["product_id"],
+                            period_start=PERIOD_END + timedelta(hours=1),
+                            period_end=PERIOD_END + timedelta(hours=2),
+                            total_count=10,
+                            good_count=9,
+                            reject_count=1,
+                            unit="pcs",
+                        )
+                    )
+                    db.flush()
+            assert "MEASUREMENT_BATCH_NOT_QUEUED" in str(error.value.orig)
     finally:
         engine.dispose()
 
