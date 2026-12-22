@@ -199,7 +199,25 @@ def test_audit_privilege_boundary_is_declared_in_init_sql_and_migration():
     assert "trg_audit_log_no_update_delete" in migration
 
 
-def test_worker_is_deliberately_idle_until_m2():
+def test_worker_uses_the_postgresql_queue_and_explicit_handler_registry():
     worker = (ROOT / "backend/app/worker.py").read_text(encoding="utf-8")
-    assert "job queue execution is scheduled for M2" in worker
-    assert "app_runtime" in (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    queue = (ROOT / "backend/app/services/job_queue.py").read_text(encoding="utf-8")
+    handlers = (ROOT / "backend/app/job_handlers.py").read_text(encoding="utf-8")
+    compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+
+    assert "claim_next_job(" in worker
+    assert "JOB_HANDLERS" in worker and "allowed_task_types=tuple(handlers)" in worker
+    assert "with_for_update(skip_locked=True)" in queue
+    assert "lease_token" in queue and "heartbeat_job(" in queue
+    assert "JOB_HANDLERS: dict[str, JobHandler] = {}" in handlers
+    assert "app_runtime" in compose
+    assert 'IDTP_JOB_LEASE_SECONDS: "60"' in compose
+    assert 'IDTP_JOB_HEARTBEAT_SECONDS: "15"' in compose
+
+
+def test_job_queue_migration_grants_runtime_crud_and_backup_read_only():
+    migration = (ROOT / "backend/migrations/versions/0010_m2_job_queue.py").read_text(encoding="utf-8")
+    assert 'REVOKE ALL ON TABLE jobs FROM PUBLIC' in migration
+    assert 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE jobs TO app_runtime' in migration
+    assert 'GRANT SELECT ON TABLE jobs TO app_backup' in migration
+    assert 'REVOKE ALL ON TABLE jobs FROM app_maintenance' in migration
