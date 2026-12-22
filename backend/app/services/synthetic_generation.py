@@ -9,6 +9,7 @@ from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.synthetic_data import (
@@ -591,9 +592,13 @@ def process_synthetic_generation_batch(
                     )
                 )
 
-            db.add_all(production_rows)
-            db.add_all(downtime_rows)
-            db.flush()
+            try:
+                with db.begin_nested():
+                    db.add_all(production_rows)
+                    db.add_all(downtime_rows)
+                    db.flush()
+            except IntegrityError:
+                return _fail_batch(db, batch, code="MEASUREMENT_CONSTRAINT_CONFLICT")
 
             batch.status = "succeeded"
             batch.configuration_digest = preview["provenance"]["configuration_digest"]
