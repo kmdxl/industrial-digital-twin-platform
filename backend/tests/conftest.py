@@ -79,7 +79,7 @@ def system() -> TestSystem:
             "production_line": "df227e97-3b04-5c3b-b023-72b70e84d9f9",
             "station": "cbc8517f-87e5-540e-ab65-4c8399ae2261",
             "machine": "dbb1bb5d-c0a9-5a87-86a8-b9d21a33de0c",
-            "buffer": "8415fbf1-21b9-51ab-b588-aa8a5ce0ada",
+            "buffer": "8415fbf1-21b9-51ab-b588-aa8aa5ce0ada",
         }
         seed_db.add_all(
             [
