@@ -123,6 +123,65 @@ def system() -> TestSystem:
             "SELECT RAISE(ABORT, 'asset type template schemas are immutable'); END"
         )
         connection.exec_driver_sql(
+            """
+            CREATE TRIGGER machine_product_parameters_guard_insert
+            BEFORE INSERT ON machine_product_parameters
+            BEGIN
+                SELECT CASE WHEN NOT EXISTS (
+                    SELECT 1 FROM assets
+                    WHERE id = NEW.machine_asset_id
+                      AND factory_id = NEW.factory_id
+                      AND organization_id = NEW.organization_id
+                      AND kind = 'machine'
+                      AND status = 'active'
+                ) THEN RAISE(ABORT, 'MACHINE_NOT_FOUND') END;
+                SELECT CASE WHEN NOT EXISTS (
+                    SELECT 1 FROM products
+                    WHERE id = NEW.product_id
+                      AND factory_id = NEW.factory_id
+                      AND organization_id = NEW.organization_id
+                ) THEN RAISE(ABORT, 'PRODUCT_NOT_FOUND') END;
+                SELECT CASE WHEN EXISTS (
+                    SELECT 1 FROM machine_product_parameters existing
+                    WHERE existing.machine_asset_id = NEW.machine_asset_id
+                      AND existing.product_id = NEW.product_id
+                      AND existing.effective_from < COALESCE(NEW.effective_to, '9999-12-31 23:59:59.999999')
+                      AND (existing.effective_to IS NULL OR existing.effective_to > NEW.effective_from)
+                ) THEN RAISE(ABORT, 'PARAMETER_PERIOD_OVERLAP') END;
+            END
+            """
+        )
+        connection.exec_driver_sql(
+            """
+            CREATE TRIGGER machine_product_parameters_guard_update
+            BEFORE UPDATE ON machine_product_parameters
+            BEGIN
+                SELECT CASE WHEN NOT EXISTS (
+                    SELECT 1 FROM assets
+                    WHERE id = NEW.machine_asset_id
+                      AND factory_id = NEW.factory_id
+                      AND organization_id = NEW.organization_id
+                      AND kind = 'machine'
+                      AND status = 'active'
+                ) THEN RAISE(ABORT, 'MACHINE_NOT_FOUND') END;
+                SELECT CASE WHEN NOT EXISTS (
+                    SELECT 1 FROM products
+                    WHERE id = NEW.product_id
+                      AND factory_id = NEW.factory_id
+                      AND organization_id = NEW.organization_id
+                ) THEN RAISE(ABORT, 'PRODUCT_NOT_FOUND') END;
+                SELECT CASE WHEN EXISTS (
+                    SELECT 1 FROM machine_product_parameters existing
+                    WHERE existing.id <> NEW.id
+                      AND existing.machine_asset_id = NEW.machine_asset_id
+                      AND existing.product_id = NEW.product_id
+                      AND existing.effective_from < COALESCE(NEW.effective_to, '9999-12-31 23:59:59.999999')
+                      AND (existing.effective_to IS NULL OR existing.effective_to > NEW.effective_from)
+                ) THEN RAISE(ABORT, 'PARAMETER_PERIOD_OVERLAP') END;
+            END
+            """
+        )
+        connection.exec_driver_sql(
             "CREATE TRIGGER asset_type_template_schemas_no_delete "
             "BEFORE DELETE ON asset_type_template_schemas BEGIN "
             "SELECT RAISE(ABORT, 'asset type template schemas are immutable'); END"

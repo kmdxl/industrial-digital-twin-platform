@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -430,6 +431,92 @@ class Asset(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
     )
+
+
+class Product(Base):
+    """Factory-scoped product catalogue entry used by production measurements."""
+
+    __tablename__ = "products"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_products_factory_org",
+        ),
+        UniqueConstraint("factory_id", "code", name="uq_products_factory_code"),
+        UniqueConstraint("id", "factory_id", "organization_id", name="uq_products_id_factory_org"),
+        CheckConstraint("length(trim(code)) BETWEEN 1 AND 64", name="ck_products_code_nonempty"),
+        CheckConstraint("length(trim(name)) BETWEEN 1 AND 160", name="ck_products_name_nonempty"),
+        CheckConstraint("length(trim(unit)) BETWEEN 1 AND 32", name="ck_products_unit_nonempty"),
+        Index("ix_products_factory_name", "factory_id", "name", "id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    code: Mapped[str] = mapped_column(String(64), nullable=False)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    unit: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
+class MachineProductParameter(Base):
+    """Typed, time-effective ideal cycle-time parameter for one machine/product pair."""
+
+    __tablename__ = "machine_product_parameters"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_machine_product_parameters_factory_org",
+        ),
+        ForeignKeyConstraint(
+            ["machine_asset_id", "factory_id", "organization_id"],
+            ["assets.id", "assets.factory_id", "assets.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_machine_product_parameters_machine_scope",
+        ),
+        ForeignKeyConstraint(
+            ["product_id", "factory_id", "organization_id"],
+            ["products.id", "products.factory_id", "products.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_machine_product_parameters_product_scope",
+        ),
+        UniqueConstraint(
+            "machine_asset_id",
+            "product_id",
+            "effective_from",
+            name="uq_machine_product_parameters_natural_start",
+        ),
+        CheckConstraint("ideal_cycle_time_ms >= 1", name="ck_machine_product_parameters_cycle_positive"),
+        CheckConstraint(
+            "effective_to IS NULL OR effective_to > effective_from",
+            name="ck_machine_product_parameters_period_order",
+        ),
+        Index(
+            "ix_machine_product_parameters_lookup",
+            "factory_id",
+            "machine_asset_id",
+            "product_id",
+            "effective_from",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    machine_asset_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    product_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    ideal_cycle_time_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    effective_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    effective_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
 
 class FlowLink(Base):
     __tablename__ = "flow_links"
