@@ -87,6 +87,7 @@ class FactoryPayload(BaseModel):
     timezone: str = Field(min_length=1, max_length=80)
     language: Literal["ar", "en"]
     unit_system: Literal["metric", "imperial"]
+    is_demo: bool = Field(default=False, strict=True)
 
     @field_validator("name", "timezone")
     @classmethod
@@ -503,6 +504,7 @@ def admin_create_factory(
             language=payload.language,
             unit_system=payload.unit_system,
             source_ip=source_ip(request, _settings(request)),
+            is_demo=payload.is_demo,
         )
     except IntegrityError as exc:
         db.rollback()
