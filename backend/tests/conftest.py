@@ -11,14 +11,14 @@ from app.config import Settings
 from app.database import Base, build_engine, build_session_factory
 from app.main import create_app
 from app.models import AssetType, AssetTypeTemplateSchema, User, utc_now
+from app.security import hash_password
+from app.services.auth import issue_initial_setup_token
 from app.templates.packaging_schema_v1_1_0 import (
     SCHEMAS_BY_KIND,
     TEMPLATE_KEY,
     TEMPLATE_VERSION,
     schema_record_id,
 )
-from app.security import hash_password
-from app.services.auth import issue_initial_setup_token
 
 
 @dataclass

@@ -12,9 +12,18 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import build_engine
-from app.models import AssetTypeTemplateSchema, Factory, FactoryModelTemplateApplication, Organization, User
-
-from app.templates.packaging_schema_v1_1_0 import SCHEMAS_BY_KIND, TEMPLATE_KEY, TEMPLATE_VERSION
+from app.models import (
+    AssetTypeTemplateSchema,
+    Factory,
+    FactoryModelTemplateApplication,
+    Organization,
+    User,
+)
+from app.templates.packaging_schema_v1_1_0 import (
+    SCHEMAS_BY_KIND,
+    TEMPLATE_KEY,
+    TEMPLATE_VERSION,
+)
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 

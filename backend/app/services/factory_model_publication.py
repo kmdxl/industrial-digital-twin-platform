@@ -19,8 +19,8 @@ from app.models import (
     FlowLink,
     utc_now,
 )
-from app.services.audit import record_event
 from app.services.asset_attributes import AssetAttributesValidationError, validate_asset_attributes
+from app.services.audit import record_event
 from app.services.factory_model import (
     DraftStateMissing,
     DraftValidationError,

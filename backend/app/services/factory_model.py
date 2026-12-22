@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.api.factory_model_schemas import FactoryModelDraftPut
 from app.models import Asset, AssetType, FactoryModelDraft, FlowLink, utc_now
-from app.services.audit import record_event
 from app.services.asset_attributes import AssetAttributesValidationError, validate_asset_attributes
+from app.services.audit import record_event
 
 
 class DraftValidationError(Exception):
