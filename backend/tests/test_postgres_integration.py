@@ -1295,6 +1295,16 @@ def test_postgres_job_queue_reclaims_expired_lease_and_fences_old_worker():
                     lease_timeout_seconds=60,
                     now=takeover_time + timedelta(seconds=1),
                 )
+                current_job = lock_current_job_lease(
+                    db,
+                    lease=second_lease,
+                    lease_timeout_seconds=60,
+                    now=takeover_time + timedelta(seconds=1),
+                )
+                assert current_job.id == job_id
+                factory = db.get(Factory, factory_id)
+                assert factory is not None
+                factory.name = "Fenced Business Write"
                 assert complete_job(
                     db,
                     lease=second_lease,
@@ -1310,6 +1320,9 @@ def test_postgres_job_queue_reclaims_expired_lease_and_fences_old_worker():
             assert stored.result_json == {"validated": True}
             assert stored.attempts == 2
             assert stored.lease_token is None
+            factory = db.get(Factory, factory_id)
+            assert factory is not None
+            assert factory.name == "Fenced Business Write"
     finally:
         runtime_engine.dispose()
 
