@@ -1,20 +1,18 @@
 from __future__ import annotations
 
+import json
+import re
+import secrets
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
-
-import json
-import re
-import secrets
 
 from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import JOB_TASK_TYPES, Job, utc_now
-
 
 MAX_JOB_PAYLOAD_BYTES = 64 * 1024
 MAX_JOB_ATTEMPTS = 10
