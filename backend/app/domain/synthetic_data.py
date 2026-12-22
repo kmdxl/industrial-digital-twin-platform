@@ -325,7 +325,7 @@ def _normalise_parameters(
 
     for pair, rows in by_pair.items():
         ordered = sorted(rows, key=lambda item: item["effective_from"])
-        for previous, current in zip(ordered, ordered[1:]):
+        for previous, current in zip(ordered, ordered[1:], strict=False):
             if previous["effective_to"] is None or current["effective_from"] < previous["effective_to"]:
                 _fail(
                     "PARAMETER_PERIOD_OVERLAP",
@@ -409,7 +409,6 @@ def generate_synthetic_preview(
         product_ids={item["id"] for item in normalized_products},
     )
 
-    product_by_id = {item["id"]: item for item in normalized_products}
     machine_product_rows: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for item in normalized_parameters:
         machine_product_rows.setdefault((item["machine_asset_id"], item["product_id"]), []).append(item)
