@@ -43,6 +43,7 @@ from app.services.factory_model_publication import (
 from app.services.factory_template import apply_packaging_template
 from app.services.job_queue import (
     JobLeaseLostError,
+    JobQueueError,
     claim_next_job,
     complete_job,
     enqueue_job,
@@ -964,6 +965,22 @@ def _create_job_queue_factory(runtime_engine):
         db.add(factory)
         db.commit()
         return organization.id, factory.id
+
+
+def test_postgres_queue_requires_both_factory_scope_identifiers():
+    assert RUNTIME_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        with Session(runtime_engine) as db:
+            with db.begin():
+                with pytest.raises(JobQueueError, match="provided together"):
+                    claim_next_job(
+                        db,
+                        worker_id="partial-scope-worker",
+                        organization_id="organization-without-factory",
+                    )
+    finally:
+        runtime_engine.dispose()
 
 
 def test_postgres_job_queue_competing_workers_claim_one_job_once():
