@@ -4,7 +4,7 @@
 **Working branch:** `feature/mvp-demo-slice`  
 **Plan date:** 2026-12-22  
 **Plan status:** **Owner-approved (2026-12-22)**; implementation breakdown is the active M2 reference  
-**Implementation status:** **In progress** — M2-B1 PostgreSQL queue foundation implemented and CI-verified in Run #292; M2-C through M2-F not started  
+**Implementation status:** **In progress** — M2-B1 PostgreSQL queue foundation implemented and CI-verified in Run #293; M2-C through M2-F not started  
 **Entry condition:** M1 accepted by the Project Owner on 2026-12-22. M0a acceptance remains a separate, pending gate.
 
 > هذه الوثيقة خطة تنفيذ تفصيلية وليست تفويضاً تلقائياً لتغيير حالات ADR أو تجاوز بوابات M0a/M0b. لا تُعد أي مرحلة من M2 منفذة لمجرد وجود خطة أو واجهة.
@@ -106,7 +106,7 @@
 
 ### M2-B: أساس الطابور والعامل
 
-**الحالة: M2-B1 منفذة ومتحققة في Run #292**
+**الحالة: M2-B1 منفذة ومتحققة في Run #293**
 
 **الحالة:** نُفذ أساس الطابور في Migration `0010_m2_job_queue` و`backend/app/services/job_queue.py` وWorker. لا يوجد Redis أو اعتماد إنتاجي جديد.
 
@@ -118,9 +118,9 @@
 - payload/نتيجة لا يقبلان مسارات ملفات أو محتوى ملفات أو مفاتيح أسرار. `app_runtime` يملك SELECT/INSERT/UPDATE فقط؛ `app_backup` SELECT؛ وPUBLIC/maintenance بلا صلاحيات.
 - الإلغاء متاح للمهام queued فقط؛ لا يُدّعى إيقاف handler جارٍ قبل وجود بروتوكول إلغاء تعاوني آمن.
 
-**اختبارات PostgreSQL 18 التي اجتازت Run #292:** عاملان على مهمة واحدة؛ 24 مهمة موزعة دون تكرار على 6 عمال؛ enqueue متزامن بمفتاح واحد؛ takeover بعد انتهاء lease؛ رفض العامل القديم؛ إعادة المحاولة والفشل النهائي بعد exhaustion؛ تحقق النطاق بين المصانع؛ تنفيذ handler مسجل؛ ورفض النتيجة غير الآمنة.
+**اختبارات PostgreSQL 18 التي اجتازت Run #293:** عاملان على مهمة واحدة؛ 24 مهمة موزعة دون تكرار على 6 عمال؛ enqueue متزامن بمفتاح واحد؛ takeover بعد انتهاء lease؛ رفض العامل القديم؛ إعادة المحاولة والفشل النهائي بعد exhaustion؛ تحقق النطاق بين المصانع؛ تنفيذ handler مسجل؛ رفض النتيجة غير الآمنة؛ وقفل lease الحالي داخل معاملة كتابة بيانات الأعمال.
 
-**أدلة Run #292:** 168 Python tests، و21 PostgreSQL integration tests (بما فيها اختبارات التقويم الموجودة)، و15 Node tests؛ Ruff وPyPA/OSV نجحت؛ Compose وHTTPS والعزل وإعادة التثبيت Offline وSBOM/Grype نجحت. الروابط في سجل المشروع وCI run.
+**أدلة Run #293:** 170 Python tests (بما فيها اختبارات إيقاف Worker عند SIGTERM وSIGINT)، و21 PostgreSQL integration tests (بما فيها اختبارات التقويم الموجودة)، و15 Node tests؛ Ruff وPyPA/OSV نجحت؛ Compose وHTTPS والعزل وإعادة التثبيت Offline وSBOM/Grype نجحت. Artifacts: SBOM `17560945402` وتقارير Grype `17560423044`.
 
 **الحد:** هذا اختبار تنافس/موثوقية تكاملي محدود وليس اختبار حمل مستداماً ولا مقياس throughput/SLO. يظل قياس الأداء لاحقاً، كما أن عدم تسجيل handlers يعني أن الطابور لا ينفذ مهام أعمال حالياً.
 
@@ -310,9 +310,9 @@
 | XLSX | عدم قفل dependency قبل تجربة formula detection والأمان وتوافق Python 3.13 وoffline packaging | يلزم تجربة ثم قرار |
 | بوابة بيانات حقيقية | إبقاء `imported_historical` مغلقاً خادمياً حتى شروط M0b وقبول المالك | متطلب مرحّل قائم |
 
-### مواصفة البدء المقترحة
+### الخطوة التالية بعد إغلاق M2-B1
 
-وافق المالك على خطة M2 في 2026-12-22. **M2-B1 مكتملة ومتحققة**؛ الخطوة التالية هي M2-C (كتالوج المنتجات ومعاملات الآلات ثم المولد الاصطناعي) داخل المصانع التجريبية فقط. قبل M2-D/E يجب حسم التفاصيل التنفيذية لـ ADR-0006 وADR-0018، وسياسة تخزين/احتفاظ الملفات، وتجربة قارئ XLSX. لا تُفتح بيانات العملاء الحقيقية قبل قبول M0b.
+وافق المالك على خطة M2 في 2026-12-22. **M2-B1 مكتملة ومتحققة في Run #293**؛ الخطوة التالية هي M2-C (كتالوج المنتجات ومعاملات الآلات ثم المولد الاصطناعي) داخل المصانع التجريبية فقط. قبل M2-D/E يجب حسم التفاصيل التنفيذية لـ ADR-0006 وADR-0018، وسياسة تخزين/احتفاظ الملفات، وتجربة قارئ XLSX. لا تُفتح بيانات العملاء الحقيقية قبل قبول M0b.
 
 ## 10. حدود صريحة
 
