@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 import pytest
+from conftest import bootstrap_admin, create_factory, csrf_headers, insert_user, sign_in
 from sqlalchemy import select
 
 from app.domain.product_parameters import (
@@ -12,7 +13,6 @@ from app.domain.product_parameters import (
     parse_factory_effective_time,
 )
 from app.models import Asset, AuditEvent, Factory, Membership, User
-from conftest import bootstrap_admin, create_factory, csrf_headers, insert_user, sign_in
 
 
 ASSET_TYPE_IDS = {
