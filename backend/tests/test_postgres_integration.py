@@ -1425,6 +1425,48 @@ def test_postgres_worker_executes_only_registered_task_handlers():
         runtime_engine.dispose()
 
 
+def test_postgres_worker_marks_invalid_handler_result_non_retryable():
+    assert RUNTIME_URL and MIGRATOR_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        organization_id, factory_id = _create_job_queue_factory(runtime_engine)
+        with Session(runtime_engine) as db:
+            with db.begin():
+                job = enqueue_job(
+                    db,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
+                    task_type="synthetic.generate",
+                    payload={"profile": "steady", "seed": 56},
+                    max_attempts=5,
+                )
+                job_id = job.id
+
+        def invalid_handler(_context):
+            return {"file_path": "/private/customer-data.csv"}
+
+        assert run_once(
+            lambda: Session(runtime_engine),
+            worker_id="invalid-result-worker",
+            handlers={"synthetic.generate": invalid_handler},
+            lease_timeout_seconds=60,
+            heartbeat_seconds=15,
+            organization_id=organization_id,
+            factory_id=factory_id,
+        )
+
+        with Session(runtime_engine) as db:
+            stored = db.get(Job, job_id)
+            assert stored is not None
+            assert stored.status == "failed"
+            assert stored.attempts == 1
+            assert stored.last_error_code == "INVALID_HANDLER_RESULT"
+            assert stored.result_json is None
+            assert stored.lease_token is None
+    finally:
+        runtime_engine.dispose()
+
+
 def test_postgres_job_queue_role_privileges_are_minimal():
     assert RUNTIME_URL
     runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
