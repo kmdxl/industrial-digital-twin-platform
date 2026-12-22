@@ -41,7 +41,6 @@ from app.services.factory_model_publication import (
     snapshot_sha256,
 )
 from app.services.factory_template import apply_packaging_template
-from app.worker import run_once
 from app.services.job_queue import (
     JobLeaseLostError,
     claim_next_job,
@@ -51,6 +50,7 @@ from app.services.job_queue import (
     heartbeat_job,
     lock_current_job_lease,
 )
+from app.worker import run_once
 
 RUNTIME_URL = os.getenv("IDTP_POSTGRES_TEST_URL")
 MIGRATOR_URL = os.getenv("IDTP_MIGRATION_DATABASE_URL")
