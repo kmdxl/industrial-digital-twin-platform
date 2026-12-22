@@ -48,7 +48,7 @@ As of 2026-12-22 (live GitHub checkpoint):
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Latest verified code/test checkpoint | `bb1c063cf3c355ed12ebaea358d119ac75ab7116` (Run #275, all four jobs passed) |
+| Latest verified code/test checkpoint | `c2ff6c740cc1116ddcb5dd61b4db7a098f5f64ea` (Run #283, all four jobs passed) |
 | M1-D calendar | Migration 0007, authenticated calendar API, DST-aware evaluator, and bilingual calendar editor implemented and CI-verified |
 | M1-ORG factory profile | Migration 0008, factory language (`ar/en`) and display units (`metric/imperial`), Admin-only scoped settings API and bilingual UI, CI-verified |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
@@ -57,7 +57,7 @@ As of 2026-12-22 (live GitHub checkpoint):
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | In Progress. M1-A1/A2/A3, M1-B, M1-C, M1-D and the FR-ORG-01 factory profile are implemented and CI-verified. Remaining M1 contract gaps include FR-MOD-03 typed extension schemas and FR-MOD-06 snapshot upcasters; calendar KPI/simulation enforcement remains in M3/M4 |
+| M1 | Implementation increments M1-A1/A2/A3, M1-B/C/D, FR-ORG-01, FR-MOD-03, and FR-MOD-06 are implemented and CI-verified. Ready for owner acceptance review; not yet accepted. Do not start M2 before explicit owner approval. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4 |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -396,4 +396,4 @@ The M1 requirements-to-implementation breakdown is recorded in `docs/roadmap/M1-
 - Factory defaults are separate from the user's active Arabic/English UI switch. The profile is metadata only: it does not convert stored quantities. Quantity-specific conversion is a future M2/M3 consumer responsibility.
 - ADR-0022 records the implementation detail as Proposed pending explicit owner confirmation. Currency remains deferred until a monetary KPI/report consumes it.
 - Grype is report-only: five image reports validated 229 unique vulnerability identifiers (5 critical, 44 high, 102 medium, 18 low, 60 negligible; 1,351 package/advisory matches). These are scanner findings for triage, not proof of exploitability; no severity gate or ignore rule was added.
-- FR-ORG-01 profile work is implemented and verified. M1 remains In Progress because FR-MOD-03 and FR-MOD-06 still have documented acceptance gaps; M3/M4 calendar consumers remain downstream.
+- FR-ORG-01, FR-MOD-03, and FR-MOD-06 are implemented and CI-verified (latest overall checkpoint: Run #283). M1 remains In Progress only in the governance sense: owner acceptance review is pending. The future simulation-run-to-model-version reference belongs to M4; KPI/calendar and simulation consumers remain downstream.

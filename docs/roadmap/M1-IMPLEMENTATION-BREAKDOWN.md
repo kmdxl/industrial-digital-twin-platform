@@ -325,7 +325,7 @@ This section records the implemented M1-A3 contract and acceptance boundary. The
 - Web Quality: 13 Node tests passed; browser module syntax checks passed.
 - Compose Smoke: container hardening, HTTPS/readiness, frontend MIME, offline image install, SPDX/Syft SBOMs, five Grype reports, uploads and cleanup passed.
 - Thirty-one tests in `test_factory_calendar.py` specifically cover the M1-D domain and API contract.
-- The calendar module is implemented; M3 KPI integration and M4 simulation gating are not claimed complete. M1 overall remains In Progress because FR-ORG-01 language/units remain open.
+- The calendar module is implemented; M3 KPI integration and M4 simulation gating are not claimed complete. FR-ORG-01 language/unit profile is implemented and CI-verified in Run #275. M1 remains In Progress pending owner acceptance review, not because the factory profile is still open.
 
 
 ## 11. M1-ORG: factory language and display-unit profile (2026-12-22)
@@ -337,7 +337,7 @@ This section records the implemented M1-A3 contract and acceptance boundary. The
 - The HTML form exposes the two options in Arabic and English. Factory language is displayed as a profile setting while the user's current UI-language toggle remains independent. Unit conversion is not performed by this metadata slice; M2/M3 import/KPI/report consumers must define quantity-specific conversions before using the profile.
 - Tests: 2 migration/schema tests; 4 API authorization/scoping/audit tests; 1 additional PostgreSQL constraint test; browser translation contract coverage. Run #275 totals: 137 Python tests, 9 PostgreSQL tests, 14 Node tests; all four CI jobs passed.
 - Run #275: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51050689075. Verified code/test commit: `bb1c063cf3c355ed12ebaea358d119ac75ab7116`.
-- ADR-0022 records the implementation detail as Proposed pending owner confirmation. Currency remains deferred until the first monetary KPI/report. FR-ORG-01 is implemented at the configuration boundary; M1 overall is not declared complete because FR-MOD-03 and FR-MOD-06 acceptance gaps remain.
+- ADR-0022 records the implementation detail as Proposed pending owner confirmation. Currency remains deferred until the first monetary KPI/report. FR-MOD-03 is implemented and CI-verified in Run #281; FR-MOD-06 is implemented and CI-verified in Run #283. M1 is ready for owner acceptance review, but must not be marked Accepted before the owner's explicit decision.
 
 ## 12. FR-MOD-03 template-scoped typed asset attributes (implemented and CI-verified 2026-12-22)
 
