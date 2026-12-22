@@ -2,7 +2,7 @@
 
 **الإصدار:** 0.9 · **التاريخ:** 2026-12-22 · **آخر تحديث:** 2026-12-22
 **المرجع:** `requirements.md`، `simulation-semantics.md`، `import-templates.md`، `industrial-constraints-and-assumptions.md`، `security-and-permissions.md`، `runbooks/backup-and-restore.md`، وقرارات `docs/decisions/`.
-**الحالة:** قبول M0a النهائي ما زال بيد المالك بصورة مستقلة. قُبلت M1 صراحةً في 2026-12-22 على أدلة Run #285. دخل M2 التنفيذ؛ M2-B1 (طابور PostgreSQL والعامل) منفذ ومتحقق في Run #292 على commit `6e1dfa353e8ea38a136dfd2f1d3e51a35ad765ce` (168 Python، 21 PostgreSQL، 15 Node؛ الوظائف الأربع ناجحة). جدول `jobs` منفذ، بينما جداول الاستيراد والقياسات والتغطية والمنتجات/المعاملات ما زالت مستقبلية. M2-C هي التالية؛ M2-D/E/F لم تبدأ. تكامل التقويم مع KPIs يبقى M3، وبوابة المحاكاة وربط التشغيل بنسخة النموذج يبقيان M4. تفاصيل الإصدارات والتراخيص في `dependencies.md`؛ Grype تقرير فقط ويتطلب فرز النتائج.
+**الحالة:** قبول M0a النهائي ما زال بيد المالك بصورة مستقلة. قُبلت M1 صراحةً في 2026-12-22 على أدلة Run #285. دخل M2 التنفيذ؛ M2-B1 (طابور PostgreSQL والعامل) منفذ ومتحقق في Run #293 على commit `1ae77d1035a611050b99eed9cea0a5e9135bb8b3` (170 Python، 21 PostgreSQL، 15 Node؛ الوظائف الأربع ناجحة). جدول `jobs` منفذ، بينما جداول الاستيراد والقياسات والتغطية والمنتجات/المعاملات ما زالت مستقبلية. M2-C هي التالية؛ M2-D/E/F لم تبدأ. تكامل التقويم مع KPIs يبقى M3، وبوابة المحاكاة وربط التشغيل بنسخة النموذج يبقيان M4. تفاصيل الإصدارات والتراخيص في `dependencies.md`؛ Grype تقرير فقط ويتطلب فرز النتائج.
 
 ---
 
@@ -197,7 +197,7 @@ Migration `0010_m2_job_queue` تضيف جدول `jobs` على PostgreSQL. الن
 
 **Worker:** حلقة تشغيل graceful shutdown مع heartbeat thread، وregistry صريح في `app.job_handlers.JOB_HANDLERS`. Registry فارغ حالياً؛ لا handlers أعمال للاستيراد أو التوليد مفعلة بعد. لا تُستقرأ callable أو import path من payload. كل من API وWorker يستخدمان `app_runtime`; امتيازات جدول `jobs` تمنح التطبيق SELECT/INSERT/UPDATE فقط، و`app_backup` SELECT فقط، ولا صلاحيات لـ PUBLIC أو `app_maintenance`.
 
-**التحقق:** Run #292 على PostgreSQL 18 اختبر عاملين على مهمة واحدة، 24 مهمة و6 عمال دون تكرار، تفرّد enqueue المتزامن، انتهاء lease وFencing، إعادة المحاولة/final failure، scope بين المصانع، handler مسجل، وامتيازات DB. لم يُنفذ بعد اختبار حمل مستدام أو قياس throughput/SLO؛ تبقى تلك الأعمال ضمن قياس الأداء اللاحق.
+**التحقق:** Run #293 على PostgreSQL 18 اختبر عاملين على مهمة واحدة، 24 مهمة و6 عمال دون تكرار، تفرّد enqueue المتزامن، انتهاء lease وFencing، قفل lease داخل معاملة كتابة المجال، إعادة المحاولة/final failure، scope بين المصانع، handler مسجل، وامتيازات DB. 170 Python tests تشمل اختبار إيقاف Worker عند SIGTERM/SIGINT. لم يُنفذ بعد اختبار حمل مستدام أو قياس throughput/SLO؛ تبقى تلك الأعمال ضمن قياس الأداء اللاحق.
 
 ---
 
