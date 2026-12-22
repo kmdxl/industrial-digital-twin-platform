@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from pathlib import Path
 from threading import Barrier
 from uuid import uuid4
@@ -25,6 +26,7 @@ from app.models import (
     FactoryModelTemplateApplication,
     FactoryModelVersion,
     FlowLink,
+    Job,
     Membership,
     Organization,
     User,
@@ -39,6 +41,15 @@ from app.services.factory_model_publication import (
     snapshot_sha256,
 )
 from app.services.factory_template import apply_packaging_template
+from app.services.job_queue import (
+    JobLeaseLostError,
+    claim_next_job,
+    complete_job,
+    enqueue_job,
+    fail_job,
+    heartbeat_job,
+    lock_current_job_lease,
+)
 
 RUNTIME_URL = os.getenv("IDTP_POSTGRES_TEST_URL")
 MIGRATOR_URL = os.getenv("IDTP_MIGRATION_DATABASE_URL")
@@ -932,5 +943,291 @@ def test_postgres_reads_immutable_v1_snapshot_as_current_without_rewriting_sourc
             assert stored_row.snapshot == source
             assert stored_row.snapshot_schema_version == 1
             assert stored_row.snapshot_digest == source_digest
+    finally:
+        runtime_engine.dispose()
+
+
+def _create_job_queue_factory(runtime_engine):
+    with Session(runtime_engine) as db:
+        organization = Organization(
+            name="Job Queue Integration",
+            slug=f"job-queue-{uuid4().hex[:12]}",
+        )
+        db.add(organization)
+        db.flush()
+        factory = Factory(
+            organization_id=organization.id,
+            name="Job Queue Factory",
+            timezone="UTC",
+        )
+        db.add(factory)
+        db.commit()
+        return organization.id, factory.id
+
+
+def test_postgres_job_queue_competing_workers_claim_one_job_once():
+    assert RUNTIME_URL and MIGRATOR_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        organization_id, factory_id = _create_job_queue_factory(runtime_engine)
+        with Session(runtime_engine) as db:
+            with db.begin():
+                job = enqueue_job(
+                    db,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
+                    task_type="synthetic.generate",
+                    payload={"profile": "steady", "seed": 21},
+                    unique_key=f"claim-race:{uuid4()}",
+                )
+                job_id = job.id
+
+        barrier = Barrier(2)
+        claim_time = utc_now() + timedelta(seconds=1)
+
+        def claim(worker_id: str):
+            barrier.wait(timeout=10)
+            with Session(runtime_engine) as db:
+                with db.begin():
+                    return claim_next_job(
+                        db,
+                        worker_id=worker_id,
+                        lease_timeout_seconds=60,
+                        now=claim_time,
+                    )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            leases = list(pool.map(claim, ("worker-a", "worker-b")))
+
+        claimed = [lease for lease in leases if lease is not None]
+        assert len(claimed) == 1
+        assert claimed[0].id == job_id
+        assert claimed[0].attempts == 1
+        assert claimed[0].lease_token
+
+        with Session(runtime_engine) as db:
+            stored = db.get(Job, job_id)
+            assert stored is not None
+            assert stored.status == "running"
+            assert stored.locked_by == claimed[0].locked_by
+            assert stored.lease_token == claimed[0].lease_token
+    finally:
+        runtime_engine.dispose()
+
+
+def test_postgres_job_queue_reclaims_expired_lease_and_fences_old_worker():
+    assert RUNTIME_URL and MIGRATOR_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        organization_id, factory_id = _create_job_queue_factory(runtime_engine)
+        start = utc_now()
+        with Session(runtime_engine) as db:
+            with db.begin():
+                job = enqueue_job(
+                    db,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
+                    task_type="ingestion.validate",
+                    payload={"source_id": f"source-{uuid4()}"},
+                    max_attempts=3,
+                )
+                job_id = job.id
+
+        first_time = start + timedelta(seconds=1)
+        with Session(runtime_engine) as db:
+            with db.begin():
+                first_lease = claim_next_job(
+                    db,
+                    worker_id="worker-old",
+                    lease_timeout_seconds=60,
+                    now=first_time,
+                )
+        assert first_lease is not None
+
+        heartbeat_time = start + timedelta(seconds=10)
+        with Session(runtime_engine) as db:
+            with db.begin():
+                assert heartbeat_job(
+                    db,
+                    lease=first_lease,
+                    lease_timeout_seconds=60,
+                    now=heartbeat_time,
+                )
+
+        takeover_time = start + timedelta(seconds=71)
+        with Session(runtime_engine) as db:
+            with db.begin():
+                assert not heartbeat_job(
+                    db,
+                    lease=first_lease,
+                    lease_timeout_seconds=60,
+                    now=takeover_time,
+                )
+                second_lease = claim_next_job(
+                    db,
+                    worker_id="worker-new",
+                    lease_timeout_seconds=60,
+                    now=takeover_time,
+                )
+        assert second_lease is not None
+        assert second_lease.id == job_id
+        assert second_lease.attempts == 2
+        assert second_lease.lease_token != first_lease.lease_token
+
+        with Session(runtime_engine) as db:
+            with db.begin():
+                with pytest.raises(JobLeaseLostError):
+                    lock_current_job_lease(
+                        db,
+                        lease=first_lease,
+                        lease_timeout_seconds=60,
+                        now=takeover_time + timedelta(seconds=1),
+                    )
+                assert not complete_job(
+                    db,
+                    lease=first_lease,
+                    result_json={"late": True},
+                    lease_timeout_seconds=60,
+                    now=takeover_time + timedelta(seconds=1),
+                )
+                assert not fail_job(
+                    db,
+                    lease=first_lease,
+                    error_code="STALE_WORKER",
+                    lease_timeout_seconds=60,
+                    now=takeover_time + timedelta(seconds=1),
+                )
+                assert complete_job(
+                    db,
+                    lease=second_lease,
+                    result_json={"validated": True},
+                    lease_timeout_seconds=60,
+                    now=takeover_time + timedelta(seconds=1),
+                )
+
+        with Session(runtime_engine) as db:
+            stored = db.get(Job, job_id)
+            assert stored is not None
+            assert stored.status == "succeeded"
+            assert stored.result_json == {"validated": True}
+            assert stored.attempts == 2
+            assert stored.lease_token is None
+    finally:
+        runtime_engine.dispose()
+
+
+def test_postgres_job_queue_retries_then_marks_an_orphaned_exhausted_job_failed():
+    assert RUNTIME_URL and MIGRATOR_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        organization_id, factory_id = _create_job_queue_factory(runtime_engine)
+        start = utc_now()
+        with Session(runtime_engine) as db:
+            with db.begin():
+                job = enqueue_job(
+                    db,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
+                    task_type="ingestion.commit",
+                    payload={"batch_id": f"batch-{uuid4()}"},
+                    max_attempts=2,
+                )
+                job_id = job.id
+
+        with Session(runtime_engine) as db:
+            with db.begin():
+                first = claim_next_job(
+                    db,
+                    worker_id="worker-first-attempt",
+                    lease_timeout_seconds=60,
+                    now=start + timedelta(seconds=1),
+                )
+        assert first is not None
+
+        with Session(runtime_engine) as db:
+            with db.begin():
+                assert fail_job(
+                    db,
+                    lease=first,
+                    error_code="TEMPORARY_FAILURE",
+                    lease_timeout_seconds=60,
+                    now=start + timedelta(seconds=2),
+                )
+
+        with Session(runtime_engine) as db:
+            queued = db.get(Job, job_id)
+            assert queued is not None
+            assert queued.status == "queued"
+            assert queued.attempts == 1
+            assert queued.last_error_code == "TEMPORARY_FAILURE"
+            retry_time = queued.run_after + timedelta(seconds=1)
+
+        with Session(runtime_engine) as db:
+            with db.begin():
+                second = claim_next_job(
+                    db,
+                    worker_id="worker-second-attempt",
+                    lease_timeout_seconds=60,
+                    now=retry_time,
+                )
+        assert second is not None
+        assert second.attempts == 2
+
+        expiry_time = retry_time + timedelta(seconds=61)
+        with Session(runtime_engine) as db:
+            with db.begin():
+                third = claim_next_job(
+                    db,
+                    worker_id="worker-third-attempt",
+                    lease_timeout_seconds=60,
+                    now=expiry_time,
+                )
+                assert third is None
+
+        with Session(runtime_engine) as db:
+            stored = db.get(Job, job_id)
+            assert stored is not None
+            assert stored.status == "failed"
+            assert stored.attempts == 2
+            assert stored.last_error_code == "LEASE_EXHAUSTED"
+            assert stored.lease_token is None
+    finally:
+        runtime_engine.dispose()
+
+
+def test_postgres_job_queue_role_privileges_are_minimal():
+    assert RUNTIME_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        with runtime_engine.connect() as connection:
+            assert connection.scalar(text("SELECT current_user")) == "app_runtime"
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_runtime', 'jobs', 'SELECT')"
+            )) is True
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_runtime', 'jobs', 'INSERT')"
+            )) is True
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_runtime', 'jobs', 'UPDATE')"
+            )) is True
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_runtime', 'jobs', 'DELETE')"
+            )) is True
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_runtime', 'jobs', 'TRUNCATE')"
+            )) is False
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_backup', 'jobs', 'SELECT')"
+            )) is True
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_backup', 'jobs', 'INSERT')"
+            )) is False
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_maintenance', 'jobs', 'SELECT')"
+            )) is False
+        with runtime_engine.connect() as connection:
+            assert connection.scalar(text(
+                "SELECT version_num FROM alembic_version"
+            )) == "0010_m2_job_queue"
     finally:
         runtime_engine.dispose()
