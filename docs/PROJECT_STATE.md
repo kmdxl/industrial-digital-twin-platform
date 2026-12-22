@@ -1,10 +1,10 @@
 # PROJECT_STATE.md
 
 **المشروع:** Industrial Digital Twin Platform  
-**آخر تحديث:** 2026-12-22  
+**آخر تحديث:** 2026-12-23  
 **المصدر المرجعي:** حزمة الوثائق v0.5 بعد مراجعة الاستلام بتاريخ 2026-11-23، مع تحديثات M1 اللاحقة.    
-**حالة المشروع:** M1 Accepted؛ M2 In Progress. M2-B1 وM2-C1 ونواة M2-C2 موثقة كـ CI-Verified في Runs #293/#305/#307/#308. M2-C3 (synthetic persistence/API/Worker) منفذة في الكود على الفرع النشط، لكن تحقق CI الكامل معلق؛ M2-D/E/F لم تبدأ. M0a acceptance remains pending.  
-**المرحلة الحالية:** M2-C3؛ مراجعة التحقق الكامل من CI على أحدث commit بعد اعتماد ADR-0006  
+**حالة المشروع:** M1 Accepted؛ M2 In Progress. M2-B1 وM2-C1 ونواة M2-C2 وM2-C3 موثقة كـ CI-Verified؛ تحقق M2-C3 في Run #368 على commit `2e126936`. M2-D/E/F لم تبدأ. M0a acceptance remains pending.  
+**المرحلة الحالية:** بوابة M2-D التحضيرية: اعتماد ADR-0018 وحسم تخزين الملفات وتجربة قارئ XLSX قبل تنفيذ الاستيراد.  
 **حالة M0a:** In Progress؛ قبول M0a النهائي ما زال بيد المالك.
 
 ## 0. سجل تحقق M1 واللقطات التنفيذية اللاحقة (2026-12-22)
@@ -18,16 +18,16 @@
 - **واجهة القراءة:** `representation=current` يعيد التمثيل الحالي، و`representation=stored` يعيد الشكل المخزن. يحتفظ الرد بإصدار وبصمة المصدر، ويعرض إصدار وبصمة مستقلين للتمثيل المعاد.
 - **Grype (تفاصيل Run #283 التاريخية):** تقرير فقط لا بوابة فشل. سجّل آنذاك عبر الصور الخمس 1,351 مطابقة حزم/تنبيه، و229 معرّف CVE فريداً، و587 نتيجة فريدة على مستوى الحزمة والإصدار؛ التوزيع 5 Critical و44 High و102 Medium و18 Low و60 Negligible، مع 30 مطابقة CPE fallback. هذه مطابقات للفحص والتقصّي وليست إثباتاً مستقلاً لقابلية الاستغلال. تقارير Run #285 مرفوعة كـartifact مستقل دون نقل هذه الأرقام إليها.
 - **Artifacts:** Run #285: SBOM `17552265134` وتقارير الثغرات `17550838459`. ويظل دليل FR-MOD-06 التفصيلي في Run #283.
-- **آخر تحقق شامل حالي:** [Run #308](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51115980282) على code commit `3e5d4167bddc3169dd70e5d8e3079bce913f10ae`؛ نجحت الوظائف الأربع: 183 Python و24 PostgreSQL 18 و15 Node، مع Ruff وFastAPI security floor وPyPA/OSV، وCompose/offline/SBOM/Grype. Run #307 (`03071cf`) يثبت نواة C2 الأصلية، وRun #308 يثبت إصلاح اختيار محطة الاختناق واختبار الانحدار.
+- **آخر تحقق شامل حالي:** [Run #368](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51177787598) على commit `2e1269362191cb6ad7cf6f67badb1d287895dd5f`؛ نجحت الوظائف الأربع: 187 اختبار Python، و30 اختبار PostgreSQL 18، و15 اختبار Node. نجحت فحوص FastAPI security floor، وتدقيقات PyPA/OSV الأربعة، وRuff؛ كما نجح Compose/HTTPS والعزل والحزمة غير المتصلة وإنشاء SBOM وفحص Grype ورفع التقارير والتنظيف. Artifacts: SBOM `17597227181` وتقارير Grype `17597362116`. سجّل Grype report-only عدد 1,351 مطابقة و229 CVE فريداً و587 package findings و30 CPE fallback؛ هذه نتائج فرز وليست إثباتاً لقابلية الاستغلال.
 - **قرار المالك:** قُبلت M1 صراحةً في 2026-12-22؛ سجل القرار `docs/reviews/M1-owner-acceptance-2026-12-22.md`. القبول يغلق بوابة M1 على الأدلة والحدود المسجلة ولا يغيّر حالة ADRs المقترحة تلقائياً.
-- **M2:** الخطة التفصيلية معتمدة. اكتمل M2-B1 وM2-C1، واجتازت نواة M2-C2 للمعاينة الحتمية Run #307، ثم اجتاز إصلاح اختيار محطة الاختناق واختبار الانحدار Run #308. لا توجد handlers أعمال مسجلة، ولا persistence لقياسات `source_kind` أو دفعات، ولا قياسات اصطناعية/تاريخية محفوظة، ولم تُفتح مسارات الاستيراد أو البيانات الحقيقية. يلزم اعتماد تفاصيل ADR-0006 قبل ربط المعاينة بالحفظ أو Worker.
+- **M2:** الخطة التفصيلية معتمدة. M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. يتضمن M2-C3 دفعات وقياسات اصطناعية دائمة وAPI وWorker handler واحداً مسموحاً به (`synthetic.generate`) مع حواجز مصدر/نطاق وقياسات append-only. لم يبدأ M2-D/E/F؛ ADR-0018 وتخزين الملفات/الاحتفاظ وتجربة XLSX ما زالت بوابات تحضيرية مفتوحة. بيانات `imported_historical` تبقى محجوبة ببوابة M0b.
 - **الحدود المرحّلة:** ربط كل simulation run بنسخة نموذج ثابتة وبوابة المحاكاة للطوبولوجيا/الفترات تبقيان M4؛ استهلاك تقويم المصنع في KPIs يبقى M3. لا يُنشأ جدول تشغيل مؤقت ضمن M1.
 - **حالات مستقلة:** قبول M0a النهائي ما زال بيد المالك. ADR-0002 Accepted بعد Run #292؛ تفاصيل ADR-0006 التنفيذية وADR-0018 تبقيان Proposed، كما تبقى ADR-0003/0004/0008/0022/0023 على حالاتها المسجلة إلى أن تُراجع كل على حدة.
 
 ## M2 Execution Snapshot (2026-12-22)
 
 - **الخطة:** `docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`، اعتمدها المالك في 2026-12-22.
-- **الحالة:** M2 In Progress؛ M2-B1 وM2-C1 ونواة M2-C2 preview-only CI-Verified في Runs #293/#305/#307/#308. أضيف M2-C3 للتوليد الدائم وAPI وWorker، وهو منفذ في الكود لكن CI verification pending. M2-D/M2-E/M2-F لم تبدأ.
+- **الحالة:** M2 In Progress؛ M2-B1 وM2-C1 وM2-C2 وM2-C3 CI-Verified (الأدلة السابقة #293/#305/#307/#308، وآخر تحقق شامل #368). M2-D/M2-E/M2-F لم تبدأ.
 - **Run #293:** [GitHub Actions](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51089644463) على commit `1ae77d1035a611050b99eed9cea0a5e9135bb8b3`; الوظائف الأربع نجحت.
 - **التحقق:** 170 Python tests، و21 PostgreSQL integration tests على PostgreSQL 18، و15 Node tests؛ Ruff وFastAPI security floor وتدقيقات PyPA/OSV نجحت. اختبارات جديدة تثبت إيقاف Worker عند SIGTERM/SIGINT وقفل lease الحالي داخل معاملة كتابة بيانات الأعمال. Compose/HTTPS والعزل وإعادة تثبيت الصور Offline وSyft/Grype والتقارير/التنظيف نجحت.
 - **Migration 0010:** جدول `jobs`، scope مركب للمنظمة/المصنع، task/status/lease constraints، وفهارس الطابور. التطبيق `app_runtime` SELECT/INSERT/UPDATE فقط، النسخ `app_backup` SELECT فقط، وPUBLIC/maintenance بلا صلاحيات.
@@ -49,17 +49,17 @@
 
 ---
 
-## M2-C3 Execution Snapshot (2026-12-22; code implemented, CI verification pending)
+## M2-C3 Execution Snapshot (2026-12-23; implemented and CI-verified in Run #368)
 
-- **Code head at this snapshot:** `d226de3c8d533aa8dd9705ca995766d267550098` on `feature/mvp-demo-slice`; documentation checkpoints are `0f941f79605a23e21a8a312c9f7aa0e58f3a4f2e` and `4f578a2e91f79f9695d8f27691901f52063cf69d`.
+- **Verified code head:** `2e1269362191cb6ad7cf6f67badb1d287895dd5f` on `feature/mvp-demo-slice`; it includes the M2-C3 implementation and the Ruff import-order correction.
 - **Decision:** ADR-0006 details Accepted by explicit owner approval on 2026-12-22 (DEC-DATA-01). The implementation reserves `is_demo` as soon as a source batch is created, including queued batches, to prevent asynchronous generation from being reclassified.
 - **Migration 0012:** creates source-scoped `import_batches`, `production_records`, and `downtime_events`; composite organization/factory/batch/source FKs; source CHECK constraints; digest, period, and count validation.
 - **Database guards:** PostgreSQL and SQLite trigger paths reject synthetic writes in non-demo factories, reject `imported_historical` with `M0B_GATE_CLOSED`, reject mismatched batch/source/scope/state, prevent mixed source kinds, and prevent changing factory demo mode after the first batch or measurement. M0b remains closed.
 - **API/Worker:** POST and GET synthetic-generation endpoints; idempotent enqueue; explicit `synthetic.generate` handler; worker revalidates the published model snapshot and catalog digest before persisting measurements under the current fenced lease. Catalog drift fails the batch without measurement writes.
 - **Append-only boundary:** `app_runtime` has no UPDATE/DELETE on measurement rows; import-batch updates are column-scoped to lifecycle/output fields. Provenance identity fields cannot be changed.
-- **Latest executable CI evidence:** Run #351 executed 28 PostgreSQL 18 integration tests successfully and 187 Python tests successfully, but the Python job failed its Ruff step on one `I001` import-formatting finding in `tests/test_synthetic_generation.py`. Commit `713d716622ee` later removed the extra blank line. Two additional PostgreSQL tests and the model constraint corrections were committed afterward (`df00707e1006`, `d226de3c8d53`).
-- **Runner startup failures:** Runs #352–#356, both attempts of Run #357, and Run #358 completed with all four jobs at `runner_id=0`, `runner_name=""`, and `steps=[]`; no test step ran. [Run #358](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51140033129) is the latest attempt. This is a runner-allocation failure, not evidence that the current code passed or failed its tests. A local shallow-clone attempt was also unavailable because this execution environment could not resolve `github.com` via DNS.
-- **Current verification status:** C3 code is implemented but **not CI-verified** at this branch head. The last fully green workflow remains Run #308 for the earlier C2 baseline. No final C3 acceptance is recorded.
+- **Latest executable CI evidence:** [Run #368](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51177787598) executed against `2e1269362191cb6ad7cf6f67badb1d287895dd5f` and passed all four jobs. Python: 187 tests; PostgreSQL 18: 30 integration tests; Web: 15 Node tests. FastAPI security floor, four PyPA/OSV audits, and Ruff all passed. Compose Smoke passed the service build, security/isolation checks, HTTPS/readiness, offline bundle export/reload/install, SPDX/Syft SBOM generation, Grype scan, artifact upload, and cleanup. Artifacts: SBOM `17597227181`; Grype reports `17597362116`.
+- **Runner startup failures (historical):** Runs #352–#358 experienced runner-allocation failures on earlier commits. This is superseded by successful runner allocation and full execution in Run #368; it is not the current verification state.
+- **Current verification status:** M2-C3 is **CI-Verified** at `2e1269362191cb6ad7cf6f67badb1d287895dd5f` by Run #368 (4/4 jobs successful). This is engineering verification, not M2 stage acceptance; no final M2 acceptance is recorded.
 - **Limits:** no synthetic-generation UI, no data coverage, no CSV/XLSX ingestion, and no imported-historical handler. No KPIs, OEE, simulation results, or real industrial measurements are produced.
 
 ---
