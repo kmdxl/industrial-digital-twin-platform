@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+
 from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -11,7 +12,7 @@ from app.domain.product_parameters import (
     ideal_cycle_time_to_milliseconds,
     parse_factory_effective_time,
 )
-from app.models import Asset, Factory, MachineProductParameter, Product, utc_now
+from app.models import Asset, Factory, MachineProductParameter, Product
 from app.services.audit import record_event
 
 
@@ -93,7 +94,11 @@ def create_product(
         )
     )
     if existing is not None:
-        raise ProductCatalogError("PRODUCT_CODE_CONFLICT", "A product with this code already exists in the factory.", 409)
+        raise ProductCatalogError(
+            "PRODUCT_CODE_CONFLICT",
+            "A product with this code already exists in the factory.",
+            409,
+        )
 
     product = Product(
         organization_id=organization_id,
@@ -189,10 +194,11 @@ def create_machine_product_parameter(
     if product is None:
         raise ProductCatalogError("PRODUCT_NOT_FOUND", "The product was not found in this factory.", 404)
 
+    end_limit = end if end is not None else datetime.max.replace(tzinfo=start.tzinfo)
     overlap = and_(
         MachineProductParameter.machine_asset_id == machine_asset_id,
         MachineProductParameter.product_id == product_id,
-        MachineProductParameter.effective_from < (end if end is not None else datetime.max.replace(tzinfo=start.tzinfo)),
+        MachineProductParameter.effective_from < end_limit,
         or_(
             MachineProductParameter.effective_to.is_(None),
             MachineProductParameter.effective_to > start,

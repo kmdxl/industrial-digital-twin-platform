@@ -98,7 +98,10 @@ def post_product(
         db.rollback()
         raise HTTPException(
             status_code=409,
-            detail={"code": "PRODUCT_CONSTRAINT_CONFLICT", "message": "The product conflicts with a persisted constraint."},
+            detail={
+                "code": "PRODUCT_CONSTRAINT_CONFLICT",
+                "message": "The product conflicts with a persisted constraint.",
+            },
         ) from exc
 
 

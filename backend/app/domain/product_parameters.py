@@ -86,7 +86,10 @@ def parse_factory_effective_time(value: str, timezone_name: str) -> datetime:
     try:
         zone = ZoneInfo(timezone_name)
     except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise ProductParameterError("INVALID_FACTORY_TIMEZONE", "The factory timezone is not a valid IANA zone.") from exc
+        raise ProductParameterError(
+            "INVALID_FACTORY_TIMEZONE",
+            "The factory timezone is not a valid IANA zone.",
+        ) from exc
 
     date_part = match.group("date")
     time_part = match.group("time")
@@ -110,7 +113,10 @@ def parse_factory_effective_time(value: str, timezone_name: str) -> datetime:
     except ProductParameterError:
         raise
     except ValueError as exc:
-        raise ProductParameterError("INVALID_EFFECTIVE_TIME", "Effective time is not a valid calendar date/time.") from exc
+        raise ProductParameterError(
+            "INVALID_EFFECTIVE_TIME",
+            "Effective time is not a valid calendar date/time.",
+        ) from exc
 
     candidates = _local_candidates(local_value, zone)
     if not candidates:

@@ -6,19 +6,13 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
-from conftest import bootstrap_admin, create_factory, csrf_headers, insert_user, sign_in
 from app.domain.product_parameters import (
     ProductParameterError,
     ideal_cycle_time_to_milliseconds,
     parse_factory_effective_time,
 )
-from app.models import (
-    Asset,
-    AuditEvent,
-    Factory,
-    Membership,
-    User,
-)
+from app.models import Asset, AuditEvent, Factory, Membership, User
+from conftest import bootstrap_admin, create_factory, csrf_headers, insert_user, sign_in
 
 
 ASSET_TYPE_IDS = {
