@@ -134,7 +134,8 @@ def enqueue_job(
     if unique_key is not None and (not unique_key or len(unique_key) > 128):
         raise JobQueueError("unique_key must contain between 1 and 128 characters.")
 
-    scheduled_at = _aware_utc(run_after)
+    created_at = utc_now()
+    scheduled_at = _aware_utc(run_after) if run_after is not None else created_at
     safe_payload = _validate_json_object(payload, label="Job payload")
 
     if unique_key is not None:
@@ -147,7 +148,11 @@ def enqueue_job(
             )
         )
         if existing is not None:
-            if existing.payload != safe_payload or existing.max_attempts != max_attempts:
+            if (
+                existing.payload != safe_payload
+                or existing.max_attempts != max_attempts
+                or existing.run_after != scheduled_at
+            ):
                 raise JobQueueError("unique_key already exists with a different job definition.")
             return existing
 
@@ -161,8 +166,8 @@ def enqueue_job(
         max_attempts=max_attempts,
         run_after=scheduled_at,
         unique_key=unique_key,
-        created_at=scheduled_at,
-        updated_at=scheduled_at,
+        created_at=created_at,
+        updated_at=created_at,
     )
     try:
         if unique_key is None:
@@ -188,7 +193,11 @@ def enqueue_job(
         )
         if existing is None:
             raise
-        if existing.payload != safe_payload or existing.max_attempts != max_attempts:
+        if (
+            existing.payload != safe_payload
+            or existing.max_attempts != max_attempts
+            or existing.run_after != scheduled_at
+        ):
             raise JobQueueError("unique_key already exists with a different job definition.")
         return existing
 
