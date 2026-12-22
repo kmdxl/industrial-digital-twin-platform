@@ -16,6 +16,7 @@ from app.database import build_engine, build_session_factory
 from app.job_handlers import JOB_HANDLERS, JobContext, JobHandler
 from app.services.job_queue import (
     JobLease,
+    JobQueueError,
     claim_next_job,
     complete_job,
     fail_job,
@@ -138,14 +139,28 @@ def run_once(
         log.warning("Discarded completed output from a worker with a lost lease; job_id=%s", lease.id)
         return True
 
-    with session_factory() as db:
-        with db.begin():
-            completed = complete_job(
-                db,
-                lease=lease,
-                result_json=result,
-                lease_timeout_seconds=lease_timeout_seconds,
-            )
+    try:
+        with session_factory() as db:
+            with db.begin():
+                completed = complete_job(
+                    db,
+                    lease=lease,
+                    result_json=result,
+                    lease_timeout_seconds=lease_timeout_seconds,
+                )
+    except JobQueueError:
+        with session_factory() as db:
+            with db.begin():
+                fail_job(
+                    db,
+                    lease=lease,
+                    error_code="INVALID_HANDLER_RESULT",
+                    retryable=False,
+                    lease_timeout_seconds=lease_timeout_seconds,
+                )
+        log.error("Job handler returned an invalid result; job_id=%s", lease.id)
+        return True
+
     if not completed:
         log.warning("Discarded output because the job lease was no longer current; job_id=%s", lease.id)
     return True
