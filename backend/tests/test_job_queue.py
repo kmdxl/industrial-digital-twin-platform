@@ -4,9 +4,10 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.config import Settings
-from app.models import Factory, Job, Organization
+from app.models import Factory, Job, Organization, utc_now
 from app.services.job_queue import (
     JobQueueDialectError,
     JobQueueError,
@@ -117,6 +118,49 @@ def test_enqueue_rejects_unsupported_or_unsafe_job_contracts(system, task_type, 
                     payload=payload,
                     max_attempts=max_attempts,
                 )
+
+
+def test_database_rejects_unregistered_tasks_and_inconsistent_lease_state(system):
+    organization_id, factory_id = _create_factory(system)
+    now = utc_now()
+
+    with system.session_factory() as db:
+        with db.begin():
+            with pytest.raises(IntegrityError):
+                with db.begin_nested():
+                    db.add(
+                        Job(
+                            organization_id=organization_id,
+                            factory_id=factory_id,
+                            task_type="arbitrary.python.call",
+                            payload={},
+                            status="queued",
+                            attempts=0,
+                            max_attempts=5,
+                            run_after=now,
+                            created_at=now,
+                            updated_at=now,
+                        )
+                    )
+                    db.flush()
+
+            with pytest.raises(IntegrityError):
+                with db.begin_nested():
+                    db.add(
+                        Job(
+                            organization_id=organization_id,
+                            factory_id=factory_id,
+                            task_type="synthetic.generate",
+                            payload={},
+                            status="running",
+                            attempts=1,
+                            max_attempts=5,
+                            run_after=now,
+                            created_at=now,
+                            updated_at=now,
+                        )
+                    )
+                    db.flush()
 
 
 def test_claim_requires_postgresql(system):
