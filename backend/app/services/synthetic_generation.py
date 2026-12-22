@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 from uuid import uuid4
@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.domain.synthetic_data import (
     GENERATOR_NAME,
     GENERATOR_VERSION,
+    MAX_PERIOD_DAYS,
+    MAX_SEED,
     SyntheticDataError,
     SyntheticGenerationConfig,
     generate_synthetic_preview,
@@ -34,6 +36,47 @@ from app.services.factory_model_publication import read_factory_model_version
 from app.services.job_queue import JobLease, enqueue_job, lock_current_job_lease
 
 
+def _utc_iso(value: datetime) -> str:
+    if value.tzinfo is None or value.utcoffset() is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def _catalog_digest(products: list[Product], parameters: list[MachineProductParameter]) -> str:
+    payload = {
+        "products": [
+            {"id": item.id, "code": item.code, "unit": item.unit}
+            for item in sorted(products, key=lambda row: (row.code, row.id))
+        ],
+        "parameters": [
+            {
+                "machine_asset_id": item.machine_asset_id,
+                "product_id": item.product_id,
+                "ideal_cycle_time_ms": item.ideal_cycle_time_ms,
+                "effective_from": _utc_iso(item.effective_from),
+                "effective_to": _utc_iso(item.effective_to) if item.effective_to is not None else None,
+            }
+            for item in sorted(
+                parameters,
+                key=lambda row: (
+                    row.machine_asset_id,
+                    row.product_id,
+                    row.effective_from,
+                    row.ideal_cycle_time_ms,
+                ),
+            )
+        ],
+    }
+    encoded = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 class SyntheticGenerationServiceError(ValueError):
     def __init__(self, code: str, message: str, status_code: int = 422) -> None:
         self.code = code
@@ -51,6 +94,7 @@ def _request_digest(
     slot_minutes: int,
     model_version_number: int,
     model_snapshot_digest: str,
+    catalog_digest: str,
 ) -> str:
     payload = {
         "generator": GENERATOR_NAME,
@@ -62,6 +106,7 @@ def _request_digest(
         "slot_minutes": slot_minutes,
         "model_version_number": model_version_number,
         "model_snapshot_digest": model_snapshot_digest,
+        "catalog_digest": catalog_digest,
     }
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
@@ -85,6 +130,7 @@ def _batch_output(batch: ImportBatch, job: Job | None) -> dict[str, Any]:
         "slot_minutes": batch.slot_minutes,
         "model_version_number": batch.model_version_number,
         "model_snapshot_digest": batch.model_snapshot_digest,
+        "catalog_digest": batch.catalog_digest,
         "configuration_digest": batch.configuration_digest,
         "production_record_count": batch.production_record_count,
         "measurement_gap_count": batch.measurement_gap_count,
@@ -121,14 +167,30 @@ def enqueue_synthetic_generation(
     source_ip: str | None = None,
 ) -> dict[str, Any]:
     """Create a demo-only batch and its queue job in the caller's single transaction."""
+    request_key = request_key.strip() if isinstance(request_key, str) else ""
     if not request_key or len(request_key) > 128:
         raise SyntheticGenerationServiceError("INVALID_IDEMPOTENCY_KEY", "Idempotency-Key must contain 1-128 characters.")
+    if profile not in {"steady", "frequent_downtime", "high_waste", "bottleneck_station"}:
+        raise SyntheticGenerationServiceError("UNKNOWN_PROFILE", "The requested synthetic profile is not supported.")
+    if type(seed) is not int or not 0 <= seed <= MAX_SEED:
+        raise SyntheticGenerationServiceError("INVALID_SEED", "Seed must be an integer between 0 and 2^64-1.")
+    if type(slot_minutes) is not int or not 5 <= slot_minutes <= 1440:
+        raise SyntheticGenerationServiceError("INVALID_SLOT_SIZE", "slot_minutes must be an integer between 5 and 1440.")
     if period_start.tzinfo is None or period_start.utcoffset() is None:
         raise SyntheticGenerationServiceError("NAIVE_TIMESTAMP", "period_start must include an explicit UTC offset.")
     if period_end.tzinfo is None or period_end.utcoffset() is None:
         raise SyntheticGenerationServiceError("NAIVE_TIMESTAMP", "period_end must include an explicit UTC offset.")
+    if period_start.microsecond % 1000 or period_end.microsecond % 1000:
+        raise SyntheticGenerationServiceError("PRECISION_EXCEEDED", "Period timestamps support millisecond precision only.")
+    period_start = period_start.astimezone(timezone.utc)
+    period_end = period_end.astimezone(timezone.utc)
     if period_end <= period_start:
         raise SyntheticGenerationServiceError("INVALID_PERIOD", "period_end must be later than period_start.")
+    if period_end - period_start > timedelta(days=MAX_PERIOD_DAYS):
+        raise SyntheticGenerationServiceError(
+            "PERIOD_TOO_LARGE",
+            f"Synthetic generation is limited to {MAX_PERIOD_DAYS} days per batch.",
+        )
 
     factory = db.scalar(
         select(Factory)
@@ -185,6 +247,27 @@ def enqueue_synthetic_generation(
             409,
         )
 
+    catalog_products = db.scalars(
+        select(Product)
+        .where(
+            Product.organization_id == organization_id,
+            Product.factory_id == factory_id,
+        )
+        .order_by(Product.code, Product.id)
+    ).all()
+    catalog_parameters = db.scalars(
+        select(MachineProductParameter)
+        .where(
+            MachineProductParameter.organization_id == organization_id,
+            MachineProductParameter.factory_id == factory_id,
+        )
+        .order_by(
+            MachineProductParameter.machine_asset_id,
+            MachineProductParameter.product_id,
+            MachineProductParameter.effective_from,
+        )
+    ).all()
+    catalog_digest = _catalog_digest(catalog_products, catalog_parameters)
     digest = _request_digest(
         profile=profile,
         seed=seed,
@@ -193,6 +276,7 @@ def enqueue_synthetic_generation(
         slot_minutes=slot_minutes,
         model_version_number=model_version.version_number,
         model_snapshot_digest=model_version.snapshot_digest,
+        catalog_digest=catalog_digest,
     )
     prior = db.scalar(
         select(ImportBatch).where(
@@ -233,6 +317,7 @@ def enqueue_synthetic_generation(
         slot_minutes=slot_minutes,
         model_version_number=model_version.version_number,
         model_snapshot_digest=model_version.snapshot_digest,
+        catalog_digest=catalog_digest,
         generator_name=GENERATOR_NAME,
         generator_version=GENERATOR_VERSION,
         created_by_user_id=actor_user_id,
@@ -414,6 +499,8 @@ def process_synthetic_generation_batch(
                     MachineProductParameter.effective_from,
                 )
             ).all()
+            if _catalog_digest(products, parameters) != batch.catalog_digest:
+                return _fail_batch(db, batch, code="GENERATOR_INPUTS_CHANGED")
 
             config = SyntheticGenerationConfig(
                 profile=batch.profile,
