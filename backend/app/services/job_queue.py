@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-import json
-import re
-import secrets
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+import json
+import re
+import secrets
 from typing import Any
 
 from sqlalchemy import or_, select, update
@@ -180,7 +180,7 @@ def enqueue_job(
             db.add(job)
             db.flush()
         return job
-    except IntegrityError:
+    except IntegrityError as exc:
         if unique_key is None:
             raise
         existing = db.scalar(
@@ -198,7 +198,7 @@ def enqueue_job(
             or existing.max_attempts != max_attempts
             or (run_after is not None and existing.run_after != scheduled_at)
         ):
-            raise JobQueueError("unique_key already exists with a different job definition.")
+            raise JobQueueError("unique_key already exists with a different job definition.") from exc
         return existing
 
 
