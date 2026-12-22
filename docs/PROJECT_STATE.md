@@ -3,8 +3,8 @@
 **المشروع:** Industrial Digital Twin Platform  
 **آخر تحديث:** 2026-12-22  
 **المصدر المرجعي:** حزمة الوثائق v0.5 بعد مراجعة الاستلام بتاريخ 2026-11-23، مع تحديثات M1 اللاحقة.    
-**حالة المشروع:** M1 Accepted؛ M2 In Progress (M2-B1 queue, M2-C1 product catalogue and M2-C2 preview-only synthetic generator core implemented and CI-verified in Runs #293, #305, #307 and #308). Run #308 verified bottleneck-station eligibility hardening. Synthetic persistence and M2-D/E/F remain pending. M0a acceptance remains pending.  
-**المرحلة الحالية:** M2؛ مراجعة واعتماد تفاصيل ADR-0006 قبل ربط معاينة المولد بالحفظ أو Worker  
+**حالة المشروع:** M1 Accepted؛ M2 In Progress. M2-B1 وM2-C1 ونواة M2-C2 موثقة كـ CI-Verified في Runs #293/#305/#307/#308. M2-C3 (synthetic persistence/API/Worker) منفذة في الكود على الفرع النشط، لكن تحقق CI الكامل معلق؛ M2-D/E/F لم تبدأ. M0a acceptance remains pending.  
+**المرحلة الحالية:** M2-C3؛ مراجعة التحقق الكامل من CI على أحدث commit بعد اعتماد ADR-0006  
 **حالة M0a:** In Progress؛ قبول M0a النهائي ما زال بيد المالك.
 
 ## 0. سجل تحقق M1 واللقطات التنفيذية اللاحقة (2026-12-22)
@@ -27,15 +27,15 @@
 ## M2 Execution Snapshot (2026-12-22)
 
 - **الخطة:** `docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`، اعتمدها المالك في 2026-12-22.
-- **الحالة:** M2 In Progress؛ **M2-B1 وM2-C1 ونواة M2-C2 preview-only Implemented + CI-Verified** في Runs #293/#305/#307، مع hardening لاختيار محطة الاختناق في Run #308. persistence/Worker integration وM2-D/M2-E/M2-F لم تبدأ.
+- **الحالة:** M2 In Progress؛ M2-B1 وM2-C1 ونواة M2-C2 preview-only CI-Verified في Runs #293/#305/#307/#308. أضيف M2-C3 للتوليد الدائم وAPI وWorker، وهو منفذ في الكود لكن CI verification pending. M2-D/M2-E/M2-F لم تبدأ.
 - **Run #293:** [GitHub Actions](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51089644463) على commit `1ae77d1035a611050b99eed9cea0a5e9135bb8b3`; الوظائف الأربع نجحت.
 - **التحقق:** 170 Python tests، و21 PostgreSQL integration tests على PostgreSQL 18، و15 Node tests؛ Ruff وFastAPI security floor وتدقيقات PyPA/OSV نجحت. اختبارات جديدة تثبت إيقاف Worker عند SIGTERM/SIGINT وقفل lease الحالي داخل معاملة كتابة بيانات الأعمال. Compose/HTTPS والعزل وإعادة تثبيت الصور Offline وSyft/Grype والتقارير/التنظيف نجحت.
 - **Migration 0010:** جدول `jobs`، scope مركب للمنظمة/المصنع، task/status/lease constraints، وفهارس الطابور. التطبيق `app_runtime` SELECT/INSERT/UPDATE فقط، النسخ `app_backup` SELECT فقط، وPUBLIC/maintenance بلا صلاحيات.
 - **Queue contract:** SKIP LOCKED، lease/heartbeat/Fencing، idempotent enqueue، backoff/max attempts، orphan recovery، explicit task registry، ورفض payload/result غير الآمن. اختبارات PostgreSQL غطت 24 مهمة/6 عمال ومنع العامل القديم، وأثبتت قفل lease داخل معاملة كتابة المجال.
 - **Artifacts Run #293:** SBOM `17560945402` وتقارير Grype `17560423044`. Grype report-only؛ 1,351 package/advisory matches، و229 CVE IDs، و587 package findings؛ 5 Critical و44 High و102 Medium و18 Low و60 Negligible، مع 30 CPE fallback. هذه نتائج فرز وليست دليلاً على قابلية الاستغلال.
-- **حد التحقق:** اختبارات التنافس تكاملية ومحدودة وليست اختبار حمل مستدام أو SLO إنتاجي. كما أن `JOB_HANDLERS` فارغة حالياً، لذلك لا توجد مهام استيراد/توليد أعمال نشطة.
+- **حد التحقق (لقطة Run #293):** اختبارات التنافس تكاملية ومحدودة وليست اختبار حمل مستدام أو SLO إنتاجي. كان `JOB_HANDLERS` فارغاً في تلك اللقطة؛ أضيف لاحقاً handler `synthetic.generate` ضمن M2-C3، ولم يضف أي handler للاستيراد.
 - **M0a:** قبولها النهائي ما زال مستقلاً وبيد المالك. **M0b:** لم تبدأ/لم تُقبل؛ بيانات العملاء الحقيقية تظل مغلقة خادمياً.
-- **ADR-0002:** Accepted بموافقة المالك بعد Run #292، وأعيد تعزيز أدلة التحقق في Run #293. تفاصيل ADR-0006 التنفيذية وADR-0018 تبقيان Proposed. تخزين/احتفاظ الملفات وتجربة XLSX ما زالا مطلوبين قبل الاستيراد.
+- **ADR-0002:** Accepted بموافقة المالك بعد Run #292، وأعيد تعزيز أدلة التحقق في Run #293. ADR-0006 Accepted صراحةً في 2026-12-22 (DEC-DATA-01). ADR-0018 ما زال Proposed، وتخزين/احتفاظ الملفات وتجربة XLSX ما زالت مطلوبة قبل الاستيراد.
 
 ## M2-C2 Execution Snapshot (2026-12-22)
 
@@ -46,6 +46,21 @@
 - **Artifacts Run #307:** SBOM `17567087131`؛ Grype reports `17568175132`. Grype report-only؛ 1,351 matches عبر خمس صور، وليست دليلاً منفرداً على قابلية الاستغلال.
 - **Run #308 hardening:** أصلح اختيار `bottleneck_station` ليقتصر على المحطات التي تملك أزواج آلة/منتج مؤهلة، وأضيف اختباراً لحالة وجود محطة مؤهلة واحدة فقط. Run #308 نجح 4/4: 183 Python tests، و24 PostgreSQL 18 integration tests، و15 Node tests؛ جميع فحوص Ruff/security/audits وCompose/offline install نجحت.
 - **Artifacts Run #308:** SBOM `17571516737`؛ Grype reports `17571027780`. Grype report-only: 1,351 matches عبر خمس صور، و229 vulnerability IDs، و587 package findings؛ 5 Critical و44 High و102 Medium و18 Low و60 Negligible. هذه نتائج فرز وليست إثباتاً لقابلية الاستغلال.
+
+---
+
+## M2-C3 Execution Snapshot (2026-12-22; code implemented, CI verification pending)
+
+- **Branch head at this snapshot:** `d226de3c8d533aa8dd9705ca995766d267550098` on `feature/mvp-demo-slice`.
+- **Decision:** ADR-0006 details Accepted by explicit owner approval on 2026-12-22 (DEC-DATA-01). The implementation reserves `is_demo` as soon as a source batch is created, including queued batches, to prevent asynchronous generation from being reclassified.
+- **Migration 0012:** creates source-scoped `import_batches`, `production_records`, and `downtime_events`; composite organization/factory/batch/source FKs; source CHECK constraints; digest, period, and count validation.
+- **Database guards:** PostgreSQL and SQLite trigger paths reject synthetic writes in non-demo factories, reject `imported_historical` with `M0B_GATE_CLOSED`, reject mismatched batch/source/scope/state, prevent mixed source kinds, and prevent changing factory demo mode after the first batch or measurement. M0b remains closed.
+- **API/Worker:** POST and GET synthetic-generation endpoints; idempotent enqueue; explicit `synthetic.generate` handler; worker revalidates the published model snapshot and catalog digest before persisting measurements under the current fenced lease. Catalog drift fails the batch without measurement writes.
+- **Append-only boundary:** `app_runtime` has no UPDATE/DELETE on measurement rows; import-batch updates are column-scoped to lifecycle/output fields. Provenance identity fields cannot be changed.
+- **Latest executable CI evidence:** Run #351 executed 28 PostgreSQL 18 integration tests successfully and 187 Python tests successfully, but the Python job failed its Ruff step on one `I001` import-formatting finding in `tests/test_synthetic_generation.py`. Commit `713d716622ee` later removed the extra blank line. Two additional PostgreSQL tests and the model constraint corrections were committed afterward (`df00707e1006`, `d226de3c8d53`).
+- **Runner startup failures:** Runs #352–#356 completed with all four jobs at `runner_id=0`, `runner_name=""`, and `steps=[]`; no test step ran. Run #356 is [the latest attempt](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51128934351). This is a runner-allocation failure, not evidence that the current code passed or failed its tests.
+- **Current verification status:** C3 code is implemented but **not CI-verified** at this branch head. The last fully green workflow remains Run #308 for the earlier C2 baseline. No final C3 acceptance is recorded.
+- **Limits:** no synthetic-generation UI, no data coverage, no CSV/XLSX ingestion, and no imported-historical handler. No KPIs, OEE, simulation results, or real industrial measurements are produced.
 
 ---
 

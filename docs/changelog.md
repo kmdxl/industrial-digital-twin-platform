@@ -1,4 +1,17 @@
-## M2-C2 2026-12-22: deterministic preview-only synthetic generator
+## M2-C3 2026-12-22: durable synthetic generation, provenance guards, and Worker integration (CI pending)
+
+- أُضيفت Migration `0012_m2_measurement_provenance` لإنشاء جداول الدفعات والقياسات مع نطاق المنظمة/المصنع، ومفاتيح أجنبية مركبة تربط القياس بالدفعة ومصدرها، وقيود المصدر والفترات والكميات والبصمات.
+- أُضيفت PostgreSQL/SQLite guards: `synthetic` في demo factories فقط؛ `imported_historical` محجوب بـ `M0B_GATE_CLOSED`؛ لا خلط لمصادر القياس داخل المصنع؛ ولا تغيير لـ `is_demo` بعد إنشاء أول دفعة، حتى لو بقيت queued.
+- امتيازات `app_runtime` للقياسات append-only. لا UPDATE/DELETE على صفوف القياس، وتحديث الدفعة محدود بأعمدة الحالة والنتيجة والتعدادات المسموحة.
+- أضيف API POST/GET لإنشاء طلب توليد وقراءة حالته مع idempotency key، وربط Worker handler واحد `synthetic.generate`. يتحقق العامل من snapshot النموذج المنشور وبصمة الكتالوج قبل التوليد؛ تغير الكتالوج بعد enqueue يفشل الدفعة دون كتابة قياسات. الكتابة تتم في معاملة تحت lease Fencing.
+- أُصلح نطاق اختبارات Worker PostgreSQL كي تعمل على organization/factory المقصودتين، بعد أن كانت بعض الاختبارات تلتقط مهمة اصطناعية أخرى من نطاق غير مقصود. Run #351 أثبت 28 PostgreSQL integration tests و187 Python tests ناجحة، لكنه توقف عند Ruff `I001` في imports. أزيلت المسافة الفارغة الزائدة لاحقاً في commit `713d716622ee`.
+- صححت قيود نموذج التوقف لتمثيل `reason_code` و`reason_text` كحقول اختيارية وفق قالب البيانات، وأضيفت `category` إلى المفتاح الطبيعي لأحداث التوقف، ووضع حد قاعدة البيانات لـ seed ضمن unsigned 64-bit. أضيف اختباران PostgreSQL لهذه الحالات.
+- **CI الحالي:** Runs #352–#356 فشلت قبل تشغيل أي خطوة؛ سجلات GitHub Jobs تُظهر `runner_id=0` و`steps=[]` لكل الوظائف الأربع. لذلك لم يتحقق CI من أحدث commit `d226de3c8d53` بعد. Run #356: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51128934351.
+- **الحدود:** هذه ليست واجهة UI ولا مسار استيراد تاريخي. لا تغطية بيانات أو CSV/XLSX أو KPIs/OEE أو محاكاة. يظل M0b مغلقاً.
+
+---
+
+## M2-C2 2026-12-22 (historical snapshot before M2-C3): deterministic preview-only synthetic generator
 
 - أضيف `backend/app/domain/synthetic_data.py` كنواة pure مستقلة؛ لا تستورد محرك المحاكاة أو SQLAlchemy أو ORM أو services، ولا تنفذ أي persistence.
 - الملفات التعريفية الأربعة `steady` و`frequent_downtime` و`high_waste` و`bottleneck_station` تولد معاينة سجلات إنتاج وتوقف في الذاكرة، مع فجوات رصد وتباين توضيحي في الكميات والهدر والتوقفات.

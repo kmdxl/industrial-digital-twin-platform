@@ -9,16 +9,16 @@ An offline-capable, on-premise platform foundation for modelling configurable fa
 - **Active branch:** `feature/mvp-demo-slice`. The default `main` branch is not the current development baseline.
 - **M0a:** implementation and CI evidence exist, but final Project Owner acceptance remains pending.
 - **M1:** **Accepted by the Project Owner on 2026-12-22**. The accepted scope and limits are recorded in [the M1 acceptance record](docs/reviews/M1-owner-acceptance-2026-12-22.md).
-- **M2:** **In Progress**. M2-B1 (PostgreSQL queue/Worker foundation), M2-C1 (factory-scoped product catalogue and machine cycle-time parameters), and the M2-C2 preview-only synthetic generator core are implemented and CI-verified.
+- **M2:** **In Progress**. M2-B1, M2-C1 and the M2-C2 preview core are CI-verified. M2-C3 (durable synthetic generation, provenance guards, API and Worker integration) is implemented in code but awaits a complete green CI run.
 - **Latest green checkpoint:** [Run #308](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51115980282), with all four jobs successful: 183 Python tests, 24 PostgreSQL 18 integration tests, 15 Node tests, Ruff, FastAPI security-floor check, PyPA/OSV audits, Compose/HTTPS/offline-install smoke checks, SBOM generation and container vulnerability reporting.
 - **Latest verified correction:** Run #308 confirms the bottleneck-station profile selects only from stations with eligible machine/product pairs. A regression test covers the one-eligible-station case.
-- **M2-C2 boundary:** the generator is deterministic and preview-only. It returns in-memory data and has no persistence, API, UI, or registered Worker handler. Synthetic measurement storage is blocked until the Project Owner reviews the proposed execution details in ADR-0006.
+- **M2-C2 boundary:** the deterministic domain generator remains pure and preview-only. **M2-C3** wraps it with durable batch/measurement persistence, API enqueue/status endpoints and the `synthetic.generate` Worker handler. The C3 code has not yet received a full green CI verification.
 - **Run #308 security evidence:** SBOM artifact `17571516737`; Grype report artifact `17571027780`. Grype is report-only: 1,351 package/advisory matches across five images; these findings are triage evidence, not proof of exploitability.
-- **M2-D through M2-F:** file intake, validation, persistence/coverage, and the bilingual ingestion UI have not started. Real historical customer data remains server-side blocked until M0b requirements are met and M0b is accepted.
+- **M2-D through M2-F:** CSV/XLSX intake, parser validation, declared data coverage, historical import and the bilingual ingestion UI have not started. Real historical customer data remains server-side blocked until M0b requirements are met and M0b is accepted.
 
 ### M2 implementation slices
 
-- **M2-B1:** PostgreSQL-backed jobs, `SKIP LOCKED`, lease/heartbeat/Fencing, retry handling, and graceful Worker shutdown. The task handler registry is intentionally empty until business handlers are approved and implemented.
+- **M2-B1:** PostgreSQL-backed jobs, `SKIP LOCKED`, lease/heartbeat/Fencing, retry handling, and graceful Worker shutdown. The explicit task-handler allowlist currently registers `synthetic.generate` only; historical-import handlers remain absent until M0b is accepted.
 - **M2-C1:** products and effective-dated machine/product cycle-time parameters, with factory scoping, audit events, Decimal precision, and PostgreSQL overlap protection.
 - **M2-C2:** four deterministic synthetic preview profiles: `steady`, `frequent_downtime`, `high_waste`, and `bottleneck_station`. The preview is not a KPI, simulation result, real measurement, or calibrated industrial model.
 
@@ -109,8 +109,8 @@ A GitHub Actions workflow is supplied at `.github/workflows/ci.yml`. Python test
 
 - PostgreSQL Row-Level Security (RLS) remains deferred. Organization/factory isolation is enforced through application authorization, scoped queries, composite foreign keys, database constraints, and negative tests.
 - The PostgreSQL queue and Worker foundation are implemented, but the business-handler registry is intentionally empty.
-- The synthetic generator is preview-only and in-memory. It does not persist measurements, create import batches, or activate data coverage.
-- CSV/XLSX intake, file staging, parser validation, measurement persistence, coverage review, batch voiding, and their UI workflows remain pending in M2-D/M2-E/M2-F.
+- The domain synthetic generator remains pure and in-memory; M2-C3 adds durable `synthetic` batches and measurement rows through a fenced Worker transaction. It does not activate data coverage or create historical-import records.
+- CSV/XLSX intake, file staging, parser validation, declared coverage, historical-import persistence, batch voiding, and their UI workflows remain pending in M2-D/M2-E/M2-F.
 - `imported_historical` customer data must remain blocked server-side until the M0b gate is satisfied and accepted by the Project Owner.
 - KPI/OEE analytics belong to M3. The simulation runtime and immutable model-version linkage belong to M4.
 - No live equipment connection, telemetry ingestion, PLC/SCADA integration, or controller actuation is part of the current release boundary.

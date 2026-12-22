@@ -4,7 +4,7 @@
 **Working branch:** `feature/mvp-demo-slice`  
 **Plan date:** 2026-12-22  
 **Plan status:** **Owner-approved (2026-12-22)**; implementation breakdown is the active M2 reference  
-**Implementation status:** **In progress** — M2-B1, M2-C1 and M2-C2 preview-only generator core implemented and CI-verified (Runs #293, #305, #307 and #308); Run #308 adds bottleneck-station eligibility regression coverage. Synthetic persistence/Worker integration and M2-D through M2-F not started  
+**Implementation status:** **In progress** — M2-B1, M2-C1 and M2-C2 preview core implemented and CI-verified (Runs #293, #305, #307 and #308). M2-C3 synthetic persistence/API/Worker path is implemented on the active branch but awaits full CI verification; M2-D through M2-F have not started  
 **Entry condition:** M1 accepted by the Project Owner on 2026-12-22. M0a acceptance remains a separate, pending gate.
 
 > هذه الوثيقة خطة تنفيذ تفصيلية وليست تفويضاً تلقائياً لتغيير حالات ADR أو تجاوز بوابات M0a/M0b. لا تُعد أي مرحلة من M2 منفذة لمجرد وجود خطة أو واجهة.
@@ -20,7 +20,7 @@
 ## 2. بوابات وحالة المشروع
 
 - **M1:** Accepted بموافقة المالك بتاريخ 2026-12-22. سجل القبول: `docs/reviews/M1-owner-acceptance-2026-12-22.md`.
-- **M2:** قيد التنفيذ؛ اكتمل M2-B1 وM2-C1، كما اكتملت نواة M2-C2 للمعاينة فقط وتحققت في Runs #293 و#305 و#307، واجتاز hardening اختيار محطة الاختناق Run #308. الخطوة التالية هي مراجعة واعتماد التفاصيل التنفيذية لـ ADR-0006 قبل أي persistence أو Worker integration. M2-D/M2-E/M2-F لم تبدأ.
+- **M2:** قيد التنفيذ؛ اكتمل M2-B1 وM2-C1 ونواة معاينة M2-C2. اعتمد المالك التفاصيل التنفيذية لـ ADR-0006 في 2026-12-22، ونُفذ M2-C3 (دفعات وقياسات اصطناعية دائمة، API، وWorker handler) في الكود. لا يزال التحقق الكامل من CI معلقاً بسبب فشل تخصيص GitHub-hosted runners، ولا تُعد C3 CI-Verified حتى ينجح التشغيل الكامل. M2-D/M2-E/M2-F لم تبدأ.
 - **M0a:** ما زالت In Progress وقبولها النهائي مستقل. لا تسجل هذه الخطة قبولاً لها.
 - **M0b:** لم تبدأ/لم تُقبل. يجب أن تبقى بيانات العملاء الحقيقية مغلقة خلف بوابة خادمية حتى تُستوفى متطلبات M0b وتُقبل مرحلتها.
 - **M3:** استهلاك التغطية والتقويم في KPIs واللوحات، وحساب OEE، وجودة البيانات على مستوى المؤشرات.
@@ -155,7 +155,7 @@
 - **الحدود:** لا توجد API أو واجهة تشغيل للمولد، ولا handler مسجل في Worker، ولا persistence لجداول القياس أو `source_kind='synthetic'` أو batch/provenance rows. لذلك لا نعتبر FR-SYN-01/02 مكتملين end-to-end. لا تفتح كتابة القياسات قبل اعتماد تفاصيل ADR-0006 وتنفيذ حواجز DB/service للفصل بين demo/non-demo.
 - هذه بيانات توضيحية اصطناعية، وليست محاكاة للمصنع أو KPI أو قياسات فعلية أو ادعاء دقة صناعية. استهلاك البيانات في KPIs يبقى M3.
 
-**الخطوة التالية ضمن M2-C:** مراجعة واعتماد تفاصيل ADR-0006 (source-kind، مصدر القياس، وفصل demo عن non-demo) قبل إضافة persistence أو Worker handler. تظل بيانات `imported_historical` محجوبة حتى بوابة M0b وقبولها.
+**ملاحظة انتقالية:** اعتُمدت تفاصيل ADR-0006 ونُفذت حواجز المصدر والحفظ في M2-C3 أدناه. تبقى بيانات `imported_historical` محجوبة حتى استيفاء M0b وقبولها صراحةً.
 
 **أولاً: FR-MOD-05**
 - إنشاء نموذج منتج مستقل مرتبط بالمصنع/المنظمة وبكود فريد في النطاق المعتمد.
@@ -174,6 +174,20 @@
 - يطبق قيد عدم الخلط على مستوى transaction/DB قدر الإمكان، ويُختبر مع طلبات متزامنة للتغيير/الإدخال.
 
 **بوابة الخروج:** اختبارات بذرة ثابتة، وتغطية الملفات التعريفية الأربعة، وغياب أي import من `simulation`، ووسم تجريبي في واجهة المصنع/قوائم القياسات.
+
+### M2-C3: الحفظ الدائم للتوليد الاصطناعي وWorker (Implemented in code; CI verification pending)
+
+- **المرجع المعماري:** اعتمد المالك ADR-0006 وتفاصيله التنفيذية صراحةً في 2026-12-22 (DEC-DATA-01). لا يفتح القرار M0b أو ADR-0018.
+- **Migration 0012:** تنشئ `import_batches` و`production_records` و`downtime_events` مع `source_kind` و`import_batch_id` و`received_at`، ونطاق المنظمة/المصنع عبر FKs مركبة، وقيود المصدر والفترات والكميات والفهارس.
+- **حواجز المصدر:** PostgreSQL triggers تتحقق من أن `synthetic` يخص `is_demo=true`، وترفض `imported_historical` بـ `M0B_GATE_CLOSED`، وتمنع خلط المصادر في المصنع، وتطابق القياس مع الدفعة والنطاق والحالة. توجد حواجز SQLite المقابلة لاختبارات الوحدة.
+- **قفل طبيعة المصنع:** تغيير `is_demo` يُرفض بعد إنشاء أول دفعة أو قياس. يبدأ الحجز عند الدفعة queued لأن العامل قد ينفذها أو يعيد المحاولة لاحقاً.
+- **سلامة السجلات والصلاحيات:** القياسات append-only بالنسبة إلى `app_runtime` (لا UPDATE/DELETE). تحديث الدفعة محدود بحقول النتيجة والحالة والتعدادات المسموحة. حقول lineage نفسها غير قابلة للتغيير.
+- **API/Worker:** `POST/GET /api/v1/factories/{factory_id}/synthetic-generations`؛ idempotency key؛ handler allowlist يضم `synthetic.generate` فقط. يعيد العامل توليد البيانات من snapshot منشور وبصمات النموذج والكتالوج، ويكتب القياسات والدفعة داخل معاملة تحت lease Fencing. تغير الكتالوج بعد enqueue يؤدي إلى failed batch دون كتابة قياسات.
+- **الاختبارات المضافة:** API enqueue/idempotency ورفض المصنع non-demo؛ PostgreSQL persistence تحت lease، فشل drift، حظر M0b، إغلاق الدفعة بعد اكتمالها، append-only privileges، سبب توقف اختياري، المفتاح الطبيعي، وحد seed ذي 64-bit unsigned.
+- **نتائج التشغيل الفعلية:** Run #351 أظهر 28 اختبار PostgreSQL ناجحاً و187 اختبار Python ناجحاً، لكن Ruff توقف عند `I001` في imports؛ أزيل السطر الفارغ الزائد لاحقاً في commit `713d716622ee`. وبعد ذلك أضيف اختبارا PostgreSQL وتغيرت قيود النماذج في commits `df00707e1006` و`d226de3c8d53`. Runs #352–#356 لم تبدأ أي خطوة: جميع الوظائف سجلت `runner_id=0` و`steps=[]`. لذلك C3 **ليست CI-Verified** بعد. أحدث commit مسجل وقت هذه اللقطة: `d226de3c8d533aa8dd9705ca995766d267550098`.
+- **الحدود:** لا UI لتشغيل التوليد أو عرض القياسات بعد، ولا data coverage، ولا CSV/XLSX intake، ولا imported historical handler. القياسات الاصطناعية توضيحية وليست KPI أو محاكاة أو قياسات صناعية حقيقية.
+
+**الخطوة التالية:** تشغيل CI على أحدث commit وحل أي فشل اختبارات حقيقي؛ بعدها مراجعة M2-C3 وقبولها كمرحلة تنفيذية. بعد ذلك يبدأ تصميم M2-D وفق ADR-0018 ومتطلبات تخزين الملفات، مع استمرار إغلاق بوابة M0b.
 
 ### M2-D: استقبال الملف والتحليل والتحقق
 
