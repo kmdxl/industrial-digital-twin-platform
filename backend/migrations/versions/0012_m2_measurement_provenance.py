@@ -255,20 +255,24 @@ def _install_postgresql_guards() -> None:
         AS $$
         DECLARE
             line_kind varchar(32);
+            line_status varchar(16);
             machine_kind varchar(32);
+            machine_status varchar(16);
+            station_status varchar(16);
             machine_line_id varchar(36);
+            machine_line_status varchar(16);
         BEGIN
             PERFORM public.idtp_assert_measurement_source(
                 NEW.organization_id, NEW.factory_id, NEW.source_kind, NEW.import_batch_id
             );
 
-            SELECT a.kind INTO line_kind
+            SELECT a.kind, a.status INTO line_kind, line_status
               FROM public.assets AS a
              WHERE a.id = NEW.line_asset_id
                AND a.factory_id = NEW.factory_id
                AND a.organization_id = NEW.organization_id;
-            SELECT a.kind, line_parent.id
-              INTO machine_kind, machine_line_id
+            SELECT a.kind, a.status, station.status, line_parent.id, line_parent.status
+              INTO machine_kind, machine_status, station_status, machine_line_id, machine_line_status
               FROM public.assets AS a
               JOIN public.assets AS station
                 ON station.id = a.parent_id
@@ -283,7 +287,11 @@ def _install_postgresql_guards() -> None:
                AND a.organization_id = NEW.organization_id;
 
             IF line_kind IS DISTINCT FROM 'production_line'
+               OR line_status IS DISTINCT FROM 'active'
                OR machine_kind IS DISTINCT FROM 'machine'
+               OR machine_status IS DISTINCT FROM 'active'
+               OR station_status IS DISTINCT FROM 'active'
+               OR machine_line_status IS DISTINCT FROM 'active'
                OR machine_line_id IS DISTINCT FROM NEW.line_asset_id THEN
                 RAISE EXCEPTION 'PRODUCTION_MEASUREMENT_ASSET_SCOPE_INVALID'
                     USING ERRCODE = '23514', CONSTRAINT = 'ck_production_records_asset_kinds';
@@ -305,16 +313,17 @@ def _install_postgresql_guards() -> None:
         AS $$
         DECLARE
             machine_kind varchar(32);
+            machine_status varchar(16);
         BEGIN
             PERFORM public.idtp_assert_measurement_source(
                 NEW.organization_id, NEW.factory_id, NEW.source_kind, NEW.import_batch_id
             );
-            SELECT a.kind INTO machine_kind
+            SELECT a.kind, a.status INTO machine_kind, machine_status
               FROM public.assets AS a
              WHERE a.id = NEW.machine_asset_id
                AND a.factory_id = NEW.factory_id
                AND a.organization_id = NEW.organization_id;
-            IF machine_kind IS DISTINCT FROM 'machine' THEN
+            IF machine_kind IS DISTINCT FROM 'machine' OR machine_status IS DISTINCT FROM 'active' THEN
                 RAISE EXCEPTION 'DOWNTIME_MEASUREMENT_MACHINE_INVALID'
                     USING ERRCODE = '23514', CONSTRAINT = 'ck_downtime_events_machine_kind';
             END IF;
@@ -460,8 +469,11 @@ def _install_sqlite_guards() -> None:
                   JOIN assets AS station ON station.id = machine.parent_id
                  WHERE line.id = NEW.line_asset_id
                    AND line.kind = 'production_line'
+                   AND line.status = 'active'
                    AND machine.kind = 'machine'
+                   AND machine.status = 'active'
                    AND station.kind = 'station'
+                   AND station.status = 'active'
                    AND station.parent_id = line.id
                    AND line.factory_id = NEW.factory_id
                    AND machine.factory_id = NEW.factory_id
@@ -503,6 +515,7 @@ def _install_sqlite_guards() -> None:
                    AND factory_id = NEW.factory_id
                    AND organization_id = NEW.organization_id
                    AND kind = 'machine'
+                   AND status = 'active'
             ) THEN RAISE(ABORT, 'DOWNTIME_MEASUREMENT_MACHINE_INVALID') END;
         END
     """))
