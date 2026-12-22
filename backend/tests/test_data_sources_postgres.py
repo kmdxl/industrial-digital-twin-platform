@@ -49,7 +49,10 @@ def test_data_source_metadata_scope_and_database_privileges() -> None:
                 password_hash="integration-placeholder-hash",
                 must_change_password=False,
             )
-            db.add_all([organization, factory, user])
+            db.add(organization)
+            db.flush()
+            db.add(factory)
+            db.add(user)
             db.commit()
 
             source = DataSource(
