@@ -8,9 +8,9 @@ from conftest import bootstrap_admin, create_factory, csrf_headers, insert_user,
 from sqlalchemy import select
 
 from app.domain.product_parameters import (
-    ProductParameterError,
     ideal_cycle_time_to_milliseconds,
     parse_factory_effective_time,
+    ProductParameterError,
 )
 from app.models import Asset, AuditEvent, Factory, Membership, User
 
