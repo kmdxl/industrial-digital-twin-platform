@@ -273,6 +273,23 @@ def test_postgres_m1_catalogue_privileges_and_physical_schema():
                 "SELECT has_table_privilege('app_backup', 'asset_types', 'INSERT')"
             )) is False
             assert connection.scalar(text("SELECT count(*) FROM asset_types")) == len(ASSET_KINDS)
+
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_runtime', 'asset_type_template_schemas', 'SELECT')"
+            )) is True
+            for privilege in ("INSERT", "UPDATE", "DELETE", "TRUNCATE"):
+                assert connection.scalar(
+                    text("SELECT has_table_privilege('app_runtime', 'asset_type_template_schemas', :privilege)"),
+                    {"privilege": privilege},
+                ) is False
+            assert connection.scalar(text(
+                "SELECT has_table_privilege('app_backup', 'asset_type_template_schemas', 'SELECT')"
+            )) is True
+            for privilege in ("INSERT", "UPDATE", "DELETE", "TRUNCATE"):
+                assert connection.scalar(
+                    text("SELECT has_table_privilege('app_backup', 'asset_type_template_schemas', :privilege)"),
+                    {"privilege": privilege},
+                ) is False
             assert connection.scalar(text(
                 "SELECT has_table_privilege('app_runtime', 'factory_model_drafts', 'UPDATE')"
             )) is True
@@ -301,12 +318,25 @@ def test_postgres_m1_catalogue_privileges_and_physical_schema():
         with migrator_engine.connect() as connection:
             connection.exec_driver_sql("SET ROLE app_owner")
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0008_m1_factory_locale_units"
+                "0009_m1_asset_type_template_schemas"
             )
             assert connection.scalar(text(
                 "SELECT EXISTS (SELECT 1 FROM pg_constraint "
                 "WHERE conname = 'ck_assets_line_entry_kind_active')"
             )) is True
+            with pytest.raises(DBAPIError):
+                connection.execute(text(
+                    "UPDATE asset_type_template_schemas SET template_version='9.9.9' "
+                    "WHERE template_key='packaging.line.standard' AND kind='machine'"
+                ))
+            connection.rollback()
+            connection.exec_driver_sql("SET ROLE app_owner")
+            with pytest.raises(DBAPIError):
+                connection.execute(text(
+                    "DELETE FROM asset_type_template_schemas "
+                    "WHERE template_key='packaging.line.standard' AND kind='machine'"
+                ))
+            connection.rollback()
             fk_names = {
                 row[0]
                 for row in connection.execute(text(

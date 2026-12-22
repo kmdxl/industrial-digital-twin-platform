@@ -181,6 +181,8 @@
             <form id="asset-form" hidden>
               <label><span data-i18n="assetCode">الرمز</span><input name="code" maxlength="64" required></label>
               <label><span data-i18n="assetName">الاسم</span><input name="name" maxlength="160" required></label>
+              <label id="attributes-field"><span data-i18n="assetAttributes">خصائص القالب (JSON)</span><textarea name="attributes" rows="7" spellcheck="false" aria-describedby="asset-attributes-help" required>{}</textarea></label>
+              <p id="asset-attributes-help" class="muted" data-i18n="assetAttributesHelp">خصائص وصفية يتحقق منها مخطط القالب وإصدار الأصول. لا تغيّر هذه البيانات حقول التشغيل الأساسية.</p>
               <label id="entry-field" class="inline-field" hidden><input name="is_line_entry" type="checkbox"><span data-i18n="lineEntry">نقطة دخول الخط</span></label>
               <label id="parallel-field" hidden><span data-i18n="parallelPolicy">سياسة الآلات المتوازية</span>
                 <select name="parallel_policy"><option value="" data-i18n="noParallelPolicy">غير محددة</option><option value="shared_queue">shared_queue</option></select>

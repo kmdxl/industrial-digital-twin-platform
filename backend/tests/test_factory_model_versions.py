@@ -10,7 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 
 from app.api.factory_model_schemas import AssetDraftInput
-from app.models import AuditEvent, FactoryModelVersion
+from app.models import Asset, AuditEvent, FactoryModelVersion
+from app.services.asset_attributes import AssetAttributesValidationError, validate_asset_attributes
 from app.services.factory_model_publication import (
     canonical_snapshot_bytes,
     evaluate_capability_profile,
@@ -474,3 +475,91 @@ def test_sqlite_rejects_updates_and_deletes_of_published_versions(system):
         )
         assert version is not None
         assert len(version.snapshot_digest) == 64
+
+
+
+def test_template_scoped_metadata_is_saved_and_included_in_published_snapshot(system):
+    factory_id, csrf = _factory_with_role(system)
+    draft = _apply_packaging(system, factory_id, csrf)
+    machine = next(item for item in draft["assets"] if item["kind"] == "machine")
+    machine["attributes"] = {
+        "manufacturer": "Example Machinery",
+        "model": "Filler 500",
+        "serial_number": "SN-001",
+        "rated_power": {"value": 3.5, "unit": "kW"},
+    }
+    station = next(item for item in draft["assets"] if item["kind"] == "station")
+    station["attributes"] = {"process_label": "Filling"}
+    buffer = next(item for item in draft["assets"] if item["kind"] == "buffer")
+    buffer["attributes"] = {"capacity_unit": "cases"}
+
+    saved = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": f'"{draft["revision"]}"'},
+        json={"assets": draft["assets"], "flow_links": draft["flow_links"]},
+    )
+    assert saved.status_code == 200, saved.text
+    saved_body = saved.json()
+    persisted_machine = next(item for item in saved_body["assets"] if item["id"] == machine["id"])
+    assert persisted_machine["attributes"]["rated_power"] == {"value": 3.5, "unit": "kW"}
+
+    published = _publish(system, factory_id, csrf, saved_body["revision"])
+    assert published.status_code == 201, published.text
+    snapshot_machine = next(
+        item for item in published.json()["snapshot"]["assets"] if item["id"] == machine["id"]
+    )
+    assert snapshot_machine["attributes"] == machine["attributes"]
+
+
+@pytest.mark.parametrize(
+    "attributes",
+    [
+        {"rated_power": {"value": "3.5", "unit": "kW"}},
+        {"rated_power": {"value": 3.5, "unit": "W"}},
+        {"unregistered_field": "not allowed"},
+    ],
+)
+def test_template_schema_rejects_wrong_types_units_and_unknown_fields(system, attributes):
+    factory_id, csrf = _factory_with_role(system)
+    draft = _apply_packaging(system, factory_id, csrf)
+    machine = next(item for item in draft["assets"] if item["kind"] == "machine")
+    machine["attributes"] = attributes
+
+    rejected = system.client.put(
+        f"/api/v1/factories/{factory_id}/model-draft",
+        headers={**csrf_headers(csrf), "If-Match": f'"{draft["revision"]}"'},
+        json={"assets": draft["assets"], "flow_links": draft["flow_links"]},
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"]["code"] == "INVALID_ASSET_ATTRIBUTES"
+    assert "attributes" in rejected.json()["detail"]["message"]
+
+
+def test_factory_without_template_uses_closed_base_attribute_schema(system):
+    factory_id, csrf = _factory_with_role(system)
+    with system.session_factory() as db:
+        with pytest.raises(AssetAttributesValidationError) as error:
+            validate_asset_attributes(
+                db,
+                organization_id=system.organization_id,
+                factory_id=factory_id,
+                assets=[{"kind": "machine", "attributes": {"manufacturer": "Example Machinery"}}],
+            )
+    assert error.value.code == "INVALID_ASSET_ATTRIBUTES"
+
+
+def test_publish_revalidates_attributes_even_if_database_was_changed_outside_the_api(system):
+    factory_id, csrf = _factory_with_role(system)
+    draft = _apply_packaging(system, factory_id, csrf)
+    machine_id = next(item["id"] for item in draft["assets"] if item["kind"] == "machine")
+    with system.session_factory() as db:
+        machine = db.scalar(select(Asset).where(Asset.id == machine_id))
+        machine.attributes = {"unregistered_field": "invalid"}
+        db.commit()
+
+    rejected = _publish(system, factory_id, csrf, draft["revision"])
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"]["code"] == "INVALID_ASSET_ATTRIBUTES"
+    history = system.client.get(f"/api/v1/factories/{factory_id}/model-versions")
+    assert history.status_code == 200
+    assert history.json()["count"] == 0

@@ -70,8 +70,6 @@ class AssetDraftInput(pydantic.BaseModel):
         if (self.layout_x is None) != (self.layout_y is None):
             raise ValueError("layout_x and layout_y must either both be set or both be null")
 
-        if self.attributes:
-            raise ValueError("attributes must be empty until a template-specific schema is defined")
         return self
 
 

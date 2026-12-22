@@ -117,6 +117,9 @@ import {
       selectNodeHint: "اختر محطة أو مخزناً من اللوحة لعرض خصائصه.",
       assetCode: "الرمز",
       assetName: "الاسم",
+      assetAttributes: "خصائص القالب (JSON)",
+      assetAttributesHelp: "أدخل كائن JSON فقط. تختلف الحقول حسب نوع العنصر وإصدار القالب، ويتحقق الخادم من الأنواع والقيم والحقول غير المعروفة.",
+      invalidAttributesJson: "يجب أن تكون الخصائص كائن JSON صالحاً، لا مصفوفة أو قيمة مفردة.",
       lineEntry: "نقطة دخول الخط",
       parallelPolicy: "سياسة الآلات المتوازية",
       noParallelPolicy: "غير محددة",
@@ -351,6 +354,9 @@ import {
       selectNodeHint: "Select a station or buffer on the board to inspect its properties.",
       assetCode: "Code",
       assetName: "Name",
+      assetAttributes: "Template attributes (JSON)",
+      assetAttributesHelp: "Enter a JSON object. Available fields depend on the asset kind and applied template version; the server validates types, values, and unknown fields.",
+      invalidAttributesJson: "Attributes must be a valid JSON object, not an array or scalar value.",
       lineEntry: "Production-line entry",
       parallelPolicy: "Parallel-machine policy",
       noParallelPolicy: "Not set",
@@ -1191,6 +1197,9 @@ import {
         [t("assetName"), asset.name],
         [t("parent"), asset.parent_id || "—"]
       ];
+      if (Object.keys(asset.attributes || {}).length) {
+        values.push([t("assetAttributes"), JSON.stringify(asset.attributes, null, 2)]);
+      }
       if (asset.is_line_entry) values.push([t("lineEntry"), t("active")]);
       if (asset.kind === "station" && asset.parallel_policy) {
         values.push([t("parallelPolicy"), asset.parallel_policy]);
@@ -1210,6 +1219,7 @@ import {
       const form = $("#asset-form");
       form.elements.code.value = asset.code || "";
       form.elements.name.value = asset.name || "";
+      form.elements.attributes.value = JSON.stringify(asset.attributes || {}, null, 2);
       form.elements.is_line_entry.checked = asset.is_line_entry === true;
       form.elements.parallel_policy.value = asset.parallel_policy || "";
       form.elements.buffer_capacity.value = asset.buffer_capacity == null ? "" : String(asset.buffer_capacity);
@@ -1911,8 +1921,20 @@ import {
     const asset = selectedAsset();
     if (!asset) return;
     const form = payload(event.currentTarget);
+    let attributes;
+    try {
+      attributes = JSON.parse(String(form.attributes || "{}"));
+    } catch (_) {
+      setMessage(t("invalidAttributesJson"), "error");
+      return;
+    }
+    if (!attributes || typeof attributes !== "object" || Array.isArray(attributes)) {
+      setMessage(t("invalidAttributesJson"), "error");
+      return;
+    }
     asset.code = String(form.code || "").trim();
     asset.name = String(form.name || "").trim();
+    asset.attributes = attributes;
     if (asset.kind === "station" || asset.kind === "buffer") {
       asset.is_line_entry = $("#asset-form").elements.is_line_entry.checked;
     }

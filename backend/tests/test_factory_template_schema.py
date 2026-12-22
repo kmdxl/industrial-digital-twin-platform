@@ -12,7 +12,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import build_engine
-from app.models import Factory, FactoryModelTemplateApplication, Organization, User
+from app.models import AssetTypeTemplateSchema, Factory, FactoryModelTemplateApplication, Organization, User
+
+from app.templates.packaging_schema_v1_1_0 import SCHEMAS_BY_KIND, TEMPLATE_KEY, TEMPLATE_VERSION
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -199,3 +201,61 @@ def test_sqlite_template_application_marker_is_append_only_and_demo_flag_cannot_
                         "actor_id": user_id,
                     },
                 )
+
+
+
+def _assert_packaging_attribute_schemas(engine):
+    with Session(engine) as db:
+        rows = db.query(AssetTypeTemplateSchema).filter_by(
+            template_key=TEMPLATE_KEY,
+            template_version=TEMPLATE_VERSION,
+        ).all()
+        assert {row.kind: row.attribute_schema for row in rows} == SCHEMAS_BY_KIND
+
+
+def test_fresh_install_seeds_packaging_attribute_schemas_and_immutability(tmp_path, monkeypatch):
+    url = f"sqlite:///{(tmp_path / 'fresh-attribute-schemas.db').as_posix()}"
+    config = _config(monkeypatch, url)
+    command.upgrade(config, "0001_m0a_identity")
+    engine = create_engine(url)
+    try:
+        assert inspect(engine).has_table("asset_type_template_schemas")
+    finally:
+        engine.dispose()
+
+    command.upgrade(config, "head")
+    engine = build_engine(url)
+    try:
+        _assert_packaging_attribute_schemas(engine)
+        with engine.connect() as connection:
+            names = {
+                row[0]
+                for row in connection.execute(
+                    text("SELECT name FROM sqlite_master WHERE type='trigger'")
+                )
+            }
+        assert "trg_asset_type_template_schemas_no_update" in names
+        assert "trg_asset_type_template_schemas_no_delete" in names
+    finally:
+        engine.dispose()
+
+
+def test_upgrade_from_0008_creates_missing_attribute_schema_registry(tmp_path, monkeypatch):
+    url = f"sqlite:///{(tmp_path / 'upgrade-attribute-schemas.db').as_posix()}"
+    config = _config(monkeypatch, url)
+    command.upgrade(config, "0008_m1_factory_locale_units")
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql("DROP TABLE asset_type_template_schemas")
+        assert not inspect(engine).has_table("asset_type_template_schemas")
+    finally:
+        engine.dispose()
+
+    command.upgrade(config, "head")
+    engine = build_engine(url)
+    try:
+        assert inspect(engine).has_table("asset_type_template_schemas")
+        _assert_packaging_attribute_schemas(engine)
+    finally:
+        engine.dispose()

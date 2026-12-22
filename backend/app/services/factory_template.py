@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.models import (
     Asset,
     AssetType,
+    AssetTypeTemplateSchema,
     Factory,
     FactoryModelDraft,
     FactoryModelTemplateApplication,
@@ -165,6 +166,19 @@ def apply_packaging_template(
         raise TemplateApplicationConflict(
             "ASSET_TYPE_CATALOGUE_INCOMPLETE",
             "The system asset-type catalogue is incomplete. Template application was not performed.",
+        )
+    schema_kinds = set(
+        db.scalars(
+            select(AssetTypeTemplateSchema.kind).where(
+                AssetTypeTemplateSchema.template_key == TEMPLATE_KEY,
+                AssetTypeTemplateSchema.template_version == TEMPLATE_VERSION,
+            )
+        )
+    )
+    if schema_kinds != expected_kinds:
+        raise TemplateApplicationConflict(
+            "ASSET_TYPE_TEMPLATE_SCHEMA_MISSING",
+            "The system attribute schemas for this Packaging template version are incomplete.",
         )
 
     db.add_all(

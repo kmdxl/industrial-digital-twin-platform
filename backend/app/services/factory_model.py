@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.factory_model_schemas import FactoryModelDraftPut
 from app.models import Asset, AssetType, FactoryModelDraft, FlowLink, utc_now
 from app.services.audit import record_event
+from app.services.asset_attributes import AssetAttributesValidationError, validate_asset_attributes
 
 
 class DraftValidationError(Exception):
@@ -330,6 +331,15 @@ def replace_factory_model_draft(
     type_ids = dict(db.execute(select(AssetType.kind, AssetType.id)).all())
     if any(data["kind"] not in type_ids for data in desired.values()):
         raise DraftValidationError("ASSET_TYPE_MISSING", "The system asset-type catalogue is incomplete.")
+    try:
+        validate_asset_attributes(
+            db,
+            organization_id=organization_id,
+            factory_id=factory_id,
+            assets=list(desired.values()),
+        )
+    except AssetAttributesValidationError as exc:
+        raise DraftValidationError(exc.code, exc.message) from exc
 
     # The draft row update above serializes writers for this factory. Stage changing
     # codes and active machine statuses so valid swaps do not trip immediate unique indexes.

@@ -20,6 +20,7 @@ from app.models import (
     utc_now,
 )
 from app.services.audit import record_event
+from app.services.asset_attributes import AssetAttributesValidationError, validate_asset_attributes
 from app.services.factory_model import (
     DraftStateMissing,
     DraftValidationError,
@@ -498,6 +499,15 @@ def publish_factory_model_version(
         )
     ).all()
     desired = _validate_persisted_draft(asset_rows, link_rows)
+    try:
+        validate_asset_attributes(
+            db,
+            organization_id=organization_id,
+            factory_id=factory_id,
+            assets=list(desired.values()),
+        )
+    except AssetAttributesValidationError as exc:
+        raise ModelPublicationValidationError(exc.code, exc.message) from exc
 
     snapshot = _build_snapshot(
         factory_id=factory_id,

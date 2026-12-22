@@ -34,6 +34,9 @@ test("the model board is part of the static accessible workspace", function () {
   assert.match(html, /<svg id="model-board"/);
   assert.match(html, /<div class="board-scroll" dir="ltr">/);
   assert.match(html, /id="asset-form"/);
+  assert.match(html, /name="attributes"/);
+  assert.match(html, /id="asset-attributes-help"/);
+  assert.match(app, /JSON\.parse\(String\(form\.attributes/);
   assert.match(html, /id="flow-link-form"/);
   assert.match(html, /id="capability-panel"/);
   assert.match(html, /id="factory-demo-notice"/);

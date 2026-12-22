@@ -232,6 +232,36 @@ class AssetType(Base):
     attribute_schema: Mapped[dict] = mapped_column(_JSON_DOCUMENT, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
+
+class AssetTypeTemplateSchema(Base):
+    """System-owned, immutable attribute schema for one exact template version."""
+
+    __tablename__ = "asset_type_template_schemas"
+    __table_args__ = (
+        UniqueConstraint(
+            "template_key",
+            "template_version",
+            "kind",
+            name="uq_asset_template_schema_version_kind",
+        ),
+        ForeignKeyConstraint(
+            ["asset_type_id", "kind"],
+            ["asset_types.id", "asset_types.kind"],
+            ondelete="RESTRICT",
+            name="fk_asset_template_schema_type_kind",
+        ),
+        CheckConstraint("length(trim(template_key)) > 0", name="ck_asset_template_schema_key"),
+        CheckConstraint("length(trim(template_version)) > 0", name="ck_asset_template_schema_version"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    asset_type_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    template_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    template_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    attribute_schema: Mapped[dict] = mapped_column(_JSON_DOCUMENT, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
 class Asset(Base):
     __tablename__ = "assets"
     __table_args__ = (

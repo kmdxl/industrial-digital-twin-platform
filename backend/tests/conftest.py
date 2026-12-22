@@ -10,7 +10,13 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.config import Settings
 from app.database import Base, build_engine, build_session_factory
 from app.main import create_app
-from app.models import AssetType, User, utc_now
+from app.models import AssetType, AssetTypeTemplateSchema, User, utc_now
+from app.templates.packaging_schema_v1_1_0 import (
+    SCHEMAS_BY_KIND,
+    TEMPLATE_KEY,
+    TEMPLATE_VERSION,
+    schema_record_id,
+)
 from app.security import hash_password
 from app.services.auth import issue_initial_setup_token
 
@@ -67,6 +73,27 @@ def system() -> TestSystem:
                 ),
             ]
         )
+        asset_type_ids = {
+            "department": "831450d2-a648-5366-a578-2935321d8b78",
+            "production_line": "df227e97-3b04-5c3b-b023-72b70e84d9f9",
+            "station": "cbc8517f-87e5-540e-ab65-4c8399ae2261",
+            "machine": "dbb1bb5d-c0a9-5a87-86a8-b9d21a33de0c",
+            "buffer": "8415fbf1-21b9-51ab-b588-aa8a5ce0ada",
+        }
+        seed_db.add_all(
+            [
+                AssetTypeTemplateSchema(
+                    id=schema_record_id(kind),
+                    asset_type_id=asset_type_ids[kind],
+                    kind=kind,
+                    template_key=TEMPLATE_KEY,
+                    template_version=TEMPLATE_VERSION,
+                    attribute_schema=SCHEMAS_BY_KIND[kind],
+                    created_at=utc_now(),
+                )
+                for kind in asset_type_ids
+            ]
+        )
         seed_db.commit()
     with engine.begin() as connection:
         connection.exec_driver_sql(
@@ -88,6 +115,16 @@ def system() -> TestSystem:
             "CREATE TRIGGER factory_model_versions_no_delete "
             "BEFORE DELETE ON factory_model_versions BEGIN "
             "SELECT RAISE(ABORT, 'published factory model versions are immutable'); END"
+        )
+        connection.exec_driver_sql(
+            "CREATE TRIGGER asset_type_template_schemas_no_update "
+            "BEFORE UPDATE ON asset_type_template_schemas BEGIN "
+            "SELECT RAISE(ABORT, 'asset type template schemas are immutable'); END"
+        )
+        connection.exec_driver_sql(
+            "CREATE TRIGGER asset_type_template_schemas_no_delete "
+            "BEFORE DELETE ON asset_type_template_schemas BEGIN "
+            "SELECT RAISE(ABORT, 'asset type template schemas are immutable'); END"
         )
     factory = build_session_factory(engine)
     settings = Settings(
