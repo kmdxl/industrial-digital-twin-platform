@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+from conftest import bootstrap_admin, create_factory, sign_in
 import pytest
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.models import DataSource, Organization, User, utc_now
-from conftest import bootstrap_admin, create_factory, sign_in
 
 
 def _data_source(
