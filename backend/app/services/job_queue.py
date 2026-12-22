@@ -435,6 +435,7 @@ def fail_job(
     *,
     lease: JobLease,
     error_code: str = "HANDLER_ERROR",
+    retryable: bool = True,
     lease_timeout_seconds: int = 60,
     now: datetime | None = None,
 ) -> bool:
@@ -458,7 +459,7 @@ def fail_job(
     if job is None:
         return False
 
-    retry = job.attempts < job.max_attempts
+    retry = retryable and job.attempts < job.max_attempts
     retry_delay = min(MAX_RETRY_DELAY_SECONDS, 2 ** max(job.attempts - 1, 0))
     job.status = "queued" if retry else "failed"
     job.run_after = current + timedelta(seconds=retry_delay) if retry else job.run_after
