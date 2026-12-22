@@ -57,6 +57,43 @@ services:
     read_only: true
     tmpfs: [/tmp]
 
+  storage-init:
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+    restart: "no"
+    user: "0:0"
+    command:
+      - python
+      - -c
+      - |
+        import os
+        import stat
+        from pathlib import Path
+
+        root = Path("/var/lib/idtp/uploads")
+        for path in (root, root / "staging", root / "objects"):
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                path.mkdir(mode=0o700)
+                info = path.lstat()
+            if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+                raise SystemExit("Private upload storage path must be a real directory.")
+            os.chown(path, 10001, 10001, follow_symlinks=False)
+            os.chmod(path, 0o700, follow_symlinks=False)
+            info = path.lstat()
+            if info.st_uid != 10001 or stat.S_IMODE(info.st_mode) != 0o700:
+                raise SystemExit("Private upload storage ownership/mode verification failed.")
+    volumes:
+      - idtp_uploads:/var/lib/idtp/uploads
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+
   api:
     build:
       context: .
@@ -65,6 +102,8 @@ services:
     environment: *app-env
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      storage-init:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3).read()"]
@@ -92,6 +131,8 @@ services:
     command: ["python", "-m", "app.worker"]
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      storage-init:
         condition: service_completed_successfully
     networks: [idtp-private]
     security_opt: [no-new-privileges:true]

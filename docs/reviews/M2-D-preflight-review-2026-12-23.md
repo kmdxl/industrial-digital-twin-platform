@@ -8,7 +8,7 @@
 
 The production backend image is `python:3.13.18-slim-bookworm`. In `compose.yaml`, `api` and `worker` remain `read_only: true`; the API mounts `idtp_uploads` read/write and the Worker mounts it read-only. Nginx `proxy` has no mount to this volume. Persistent volumes are `idtp_pgdata` and `idtp_uploads`. Nginx currently permits request bodies up to 8 MiB, but this is only a transport ceiling, not a completed upload contract.
 
-The private `idtp_uploads` volume and standard-library storage primitives now exist. There is still no upload API, file metadata table, CSV/XLSX parser, or import Worker handler. The only registered business handler is `synthetic.generate`. M2-C3's `ImportBatch` and measurement tables support the synthetic-generation path; the `historical_import` batch type remains closed by M0b.
+The private `idtp_uploads` volume, one-shot permission initializer, and standard-library storage primitives now exist. There is still no upload API, file metadata table, CSV/XLSX parser, or import Worker handler. The only registered business handler is `synthetic.generate`. M2-C3's `ImportBatch` and measurement tables support the synthetic-generation path; the `historical_import` batch type remains closed by M0b.
 
 ## 2. ADR-0018 coverage review
 
@@ -35,7 +35,7 @@ The implemented topology uses a named volume `idtp_uploads`, mounted only into:
 - `worker`: read-only, to inspect and parse staged files;
 - `proxy`: not mounted at all.
 
-The backend image seeds `/var/lib/idtp/uploads/{staging,objects}` with owner UID/GID `10001:10001` and mode `0700`; Docker's initial named-volume copy-up preserves this ownership. Source objects are stored with mode `0600`. A Compose smoke assertion verifies API write access, Worker read-only enforcement (`EROFS`), and proxy non-visibility.
+A short-lived `storage-init` container runs before API/Worker. It has no network, a read-only container filesystem, and only `CHOWN`, `DAC_OVERRIDE`, and `FOWNER` capabilities; it validates the three directory paths, then sets owner UID/GID `10001:10001` and mode `0700`. API and Worker depend on its successful exit. Source objects use mode `0600`. A Compose smoke assertion verifies API write access, Worker read-only enforcement (`EROFS`), and proxy non-visibility. No always-on service was added.
 
 Use a server-generated opaque storage key (random UUID/128-bit identifier), not the user filename or raw client path. Store SHA-256, byte size, detected format, uploader, factory scope, batch state, timestamps, and the opaque key as metadata. Keep the original filename only as sanitized display metadata if product requirements justify it. The Worker payload should contain a batch ID only; it must resolve the storage key through trusted database state and never accept a free-form filesystem path.
 

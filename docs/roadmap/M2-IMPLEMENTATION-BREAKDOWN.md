@@ -304,7 +304,7 @@
 | SQLite | سرعة اختبارات المجال والوحدات فقط؛ لا تُستخدم لإثبات خصائص قفل PostgreSQL أو امتيازاته |
 | PostgreSQL 18 integration | migrations من الصفر ومن آخر head، queue locking/lease/fencing، uniqueness، transactions، triggers/constraints، concurrency، audit grants، source isolation |
 | API/security | matrix permissions، CSRF/session، cross-org/factory negative tests، upload limits، file staging ownership، M0b gate |
-| Worker/Compose | graceful stop، restart، orphan recovery، mounted private storage، app_runtime، read-only/no-new-privileges، no extra service |
+| Worker/Compose | graceful stop، restart، orphan recovery، mounted private storage، app_runtime، read-only/no-new-privileges، one-shot restricted storage initializer only (no additional always-on service) |
 | UI/Node | Arabic/English dictionaries، RTL/LTR، forms/errors/warnings/badges، role-specific visibility، no unsafe HTML rendering |
 | Supply chain | PyPA/OSV audit، license inventory، SBOM، container scan report، offline wheels/images |
 
@@ -370,4 +370,4 @@
 
 ---
 
-**M2 implementation status: In Progress. M2-B1 through M2-C3 are implemented and CI-verified. The M2-D0 private-storage foundation adds a named volume (API read/write, Worker read-only, proxy unmounted) and streaming opaque-key/SHA-256 storage primitives; no upload API, DB metadata, parser, or historical-data write path is enabled. ADR-0018 / DEC-ING-01 coverage semantics and ADR-0024 / DEC-OPS-04/05 source retention lifecycle are owner-accepted; the approved retention duration is 12 calendar months from batch terminal state, with explicit per-installation override. Metadata, retention cleanup and backup verification, ZIP/XML/resource hardening, and coverage schema/services/concurrency tests remain prerequisites for production M2-D. M0b remains closed.
+**M2 implementation status: In Progress. M2-B1 through M2-C3 are implemented and CI-verified. The M2-D0 private-storage foundation adds a named volume (one-shot restricted initializer, API read/write, Worker read-only, proxy unmounted) and streaming opaque-key/SHA-256 storage primitives; no upload API, DB metadata, parser, or historical-data write path is enabled. ADR-0018 / DEC-ING-01 coverage semantics and ADR-0024 / DEC-OPS-04/05 source retention lifecycle are owner-accepted; the approved retention duration is 12 calendar months from batch terminal state, with explicit per-installation override. Metadata, retention cleanup and backup verification, ZIP/XML/resource hardening, and coverage schema/services/concurrency tests remain prerequisites for production M2-D. M0b remains closed.

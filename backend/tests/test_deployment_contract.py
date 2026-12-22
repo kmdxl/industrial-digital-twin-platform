@@ -235,8 +235,16 @@ def test_private_upload_volume_is_api_writable_worker_read_only_and_hidden_from_
     proxy = compose.split("  proxy:\n", 1)[1].split("\nnetworks:\n", 1)[0]
 
     assert "- idtp_uploads:/var/lib/idtp/uploads\n" in api
+    storage_init = compose.split("  storage-init:\n", 1)[1].split("\n  api:\n", 1)[0]
     assert "- idtp_uploads:/var/lib/idtp/uploads:ro\n" in worker
     assert "idtp_uploads" not in proxy
+    assert 'user: "0:0"' in storage_init
+    assert "network_mode: none" in storage_init
+    assert "cap_drop: [ALL]" in storage_init
+    assert "cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]" in storage_init
+    assert "read_only: true" in storage_init
+    assert "storage-init:" in api and "service_completed_successfully" in api
+    assert "storage-init:" in worker and "service_completed_successfully" in worker
     assert "  idtp_uploads:\n" in compose
     assert (
         "install -d -o 10001 -g 10001 -m 0700 "
