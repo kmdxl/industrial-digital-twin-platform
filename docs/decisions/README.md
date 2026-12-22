@@ -16,7 +16,7 @@
 | الرقم | القرار | الحالة | القرار المعتمد من المالك | تفاصيل تنفيذية مقترحة (لم تُعتمد) |
 |---|---|---|---|---|
 | [0001](ADR-0001-modular-monolith-with-worker.md) | تطبيق واحد منظَّم في وحدات مع عامل خلفي | Accepted (M0a baseline, DEC-M0A-01) | الخدمات: Compose على الخادم (DEC-FND-05)؛ Modular Monolith وخدمات proxy/api/worker/db | تفاصيل التنفيذ في الكود، ضمن النطاق المعتمد |
-| [0002](ADR-0002-postgres-backed-job-queue.md) | طابور مهام على PostgreSQL مع Fencing | Proposed (مشروط باختبارات) | لا شيء | كل التفاصيل |
+| [0002](ADR-0002-postgres-backed-job-queue.md) | طابور مهام على PostgreSQL مع Fencing | **Accepted (موافقة المالك، 2026-12-22؛ Run #292)** | طابور مخصص على PostgreSQL دون Redis، مع lease/heartbeat/Fencing واختبارات تكامل PostgreSQL 18 | لا اختبار حمل مستدام أو SLO إنتاجي؛ لا handlers أعمال مسجلة بعد |
 | [0003](ADR-0003-factory-model-versioning.md) | مسودة ونسخ منشورة، وJSON قياسي وإصدار المخطط | Proposed | لا شيء | كل التفاصيل |
 | [0004](ADR-0004-typed-columns-plus-jsonb-attributes.md) | أعمدة مكتوبة النوع + JSONB للامتدادات | Proposed | نواة عامة وقوالب (DEC-FND-01) | كل التفاصيل |
 | [0005](ADR-0005-organization-id-and-rls-evaluation.md) | معرّف العميل وعزل في طبقة الوصول (RLS مؤجل) | Accepted (M0a baseline, DEC-M0A-01); RLS Deferred | عزل العملاء والمصانع (DEC-SEC-01)؛ organization_id ونطاقات وصول مقيدة | تفاصيل التنفيذ واختبارات العزل ضمن M0a |
