@@ -47,7 +47,9 @@ def _scope(engine):
                 language="en",
                 unit_system="metric",
             )
-            db.add_all([organization, factory])
+            db.add(organization)
+            db.flush()
+            db.add(factory)
             db.flush()
             db.add_all(
                 [

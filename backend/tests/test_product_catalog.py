@@ -340,9 +340,10 @@ def test_data_entry_role_cannot_mutate_product_catalog(system):
         db.commit()
 
     system.client.cookies.clear()
-    sign_in(system, email=user.email, password="Temporary-Password-2026")
+    csrf = sign_in(system, email=user.email, password="Temporary-Password-2026")
     denied = system.client.post(
         f"/api/v1/factories/{factory_id}/products",
+        headers=csrf_headers(csrf),
         json={"code": "SKU-003", "name": "Denied", "unit": "pcs"},
     )
     assert denied.status_code == 404
