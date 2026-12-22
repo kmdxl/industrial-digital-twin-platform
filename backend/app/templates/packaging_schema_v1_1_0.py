@@ -41,7 +41,11 @@ SCHEMAS_BY_KIND = {
         "rated_power": {
             "type": "object",
             "properties": {
-                "value": {"type": "number", "exclusiveMinimum": 0},
+                "value": {
+                    "type": "string",
+                    "pattern": r"^(?:[1-9][0-9]*(?:\.[0-9]+)?|0\.[0-9]*[1-9][0-9]*)$",
+                    "maxLength": 24,
+                },
                 "unit": {"type": "string", "enum": ["kW", "hp"]},
             },
             "required": ["value", "unit"],

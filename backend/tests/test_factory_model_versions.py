@@ -486,7 +486,7 @@ def test_template_scoped_metadata_is_saved_and_included_in_published_snapshot(sy
         "manufacturer": "Example Machinery",
         "model": "Filler 500",
         "serial_number": "SN-001",
-        "rated_power": {"value": 3.5, "unit": "kW"},
+        "rated_power": {"value": "3.5", "unit": "kW"},
     }
     station = next(item for item in draft["assets"] if item["kind"] == "station")
     station["attributes"] = {"process_label": "Filling"}
@@ -501,7 +501,7 @@ def test_template_scoped_metadata_is_saved_and_included_in_published_snapshot(sy
     assert saved.status_code == 200, saved.text
     saved_body = saved.json()
     persisted_machine = next(item for item in saved_body["assets"] if item["id"] == machine["id"])
-    assert persisted_machine["attributes"]["rated_power"] == {"value": 3.5, "unit": "kW"}
+    assert persisted_machine["attributes"]["rated_power"] == {"value": "3.5", "unit": "kW"}
 
     published = _publish(system, factory_id, csrf, saved_body["revision"])
     assert published.status_code == 201, published.text
@@ -514,8 +514,9 @@ def test_template_scoped_metadata_is_saved_and_included_in_published_snapshot(sy
 @pytest.mark.parametrize(
     "attributes",
     [
-        {"rated_power": {"value": "3.5", "unit": "kW"}},
-        {"rated_power": {"value": 3.5, "unit": "W"}},
+        {"rated_power": {"value": 3.5, "unit": "kW"}},
+        {"rated_power": {"value": "0", "unit": "kW"}},
+        {"rated_power": {"value": "3.5", "unit": "W"}},
         {"unregistered_field": "not allowed"},
     ],
 )
