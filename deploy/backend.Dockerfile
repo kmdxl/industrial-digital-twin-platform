@@ -13,7 +13,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && python -m pip install --no-cache-dir --requirement /app/requirements.txt \
     && groupadd --system --gid 10001 idtp \
-    && useradd --system --uid 10001 --gid idtp --home-dir /nonexistent --shell /usr/sbin/nologin idtp
+    && useradd --system --uid 10001 --gid idtp --home-dir /nonexistent --shell /usr/sbin/nologin idtp \
+    && install -d -o 10001 -g 10001 -m 0700 /var/lib/idtp/uploads/staging /var/lib/idtp/uploads/objects
 
 # Remove only the setuid bit from /usr/bin/mount, and only if the file exists. Nothing in this
 # image invokes mount; all other mode bits and all other setuid binaries are left unchanged.

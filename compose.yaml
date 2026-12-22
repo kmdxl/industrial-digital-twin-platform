@@ -76,6 +76,8 @@ services:
     security_opt: [no-new-privileges:true]
     read_only: true
     tmpfs: [/tmp]
+    volumes:
+      - idtp_uploads:/var/lib/idtp/uploads
 
   worker:
     build:
@@ -95,6 +97,8 @@ services:
     security_opt: [no-new-privileges:true]
     read_only: true
     tmpfs: [/tmp]
+    volumes:
+      - idtp_uploads:/var/lib/idtp/uploads:ro
 
   proxy:
     image: idtp-nginx:1.30-alpine-security1
@@ -129,3 +133,4 @@ networks:
 
 volumes:
   idtp_pgdata:
+  idtp_uploads:

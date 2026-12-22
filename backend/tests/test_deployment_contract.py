@@ -223,3 +223,22 @@ def test_job_queue_migration_grants_runtime_crud_and_backup_read_only():
     assert 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE jobs TO app_runtime' not in migration
     assert 'GRANT SELECT ON TABLE jobs TO app_backup' in migration
     assert 'REVOKE ALL ON TABLE jobs FROM app_maintenance' in migration
+
+
+
+def test_private_upload_volume_is_api_writable_worker_read_only_and_hidden_from_proxy():
+    compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    dockerfile = (ROOT / "deploy/backend.Dockerfile").read_text(encoding="utf-8")
+
+    api = compose.split("  api:\n", 1)[1].split("\n  worker:\n", 1)[0]
+    worker = compose.split("  worker:\n", 1)[1].split("\n  proxy:\n", 1)[0]
+    proxy = compose.split("  proxy:\n", 1)[1].split("\nnetworks:\n", 1)[0]
+
+    assert "- idtp_uploads:/var/lib/idtp/uploads\n" in api
+    assert "- idtp_uploads:/var/lib/idtp/uploads:ro\n" in worker
+    assert "idtp_uploads" not in proxy
+    assert "  idtp_uploads:\n" in compose
+    assert (
+        "install -d -o 10001 -g 10001 -m 0700 "
+        "/var/lib/idtp/uploads/staging /var/lib/idtp/uploads/objects"
+    ) in dockerfile

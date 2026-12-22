@@ -46,6 +46,7 @@ jobs:
           tests/test_job_queue.py
           tests/test_worker.py
           tests/test_xlsx_reader_spike.py
+          tests/test_private_file_storage.py
       - name: Enforce minimum patched FastAPI security version
         run: python scripts/check_fastapi_security_floor.py
       - name: Audit runtime dependencies against the PyPA advisory database
@@ -186,6 +187,43 @@ jobs:
         run: docker compose --env-file .env config --quiet
       - name: Build and start all M0a services
         run: docker compose --env-file .env up --build --detach
+      - name: Verify private upload volume permissions and service isolation
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          docker compose --env-file .env exec --no-TTY api python -c '
+          import os, stat
+          from pathlib import Path
+          root = Path("/var/lib/idtp/uploads")
+          assert os.geteuid() == 10001
+          for path in (root, root / "staging", root / "objects"):
+              info = path.stat()
+              assert stat.S_ISDIR(info.st_mode)
+              assert info.st_uid == os.geteuid()
+              assert stat.S_IMODE(info.st_mode) == 0o700
+          probe = root / "staging" / ".compose-private-storage-probe"
+          descriptor = os.open(probe, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+          with os.fdopen(descriptor, "wb") as handle:
+              handle.write(b"api-write-ok")
+          '
+
+          docker compose --env-file .env exec --no-TTY worker python -c '
+          import errno, os
+          from pathlib import Path
+          probe = Path("/var/lib/idtp/uploads/staging/.compose-private-storage-probe")
+          assert probe.read_bytes() == b"api-write-ok"
+          try:
+              descriptor = os.open(probe, os.O_WRONLY | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0))
+          except OSError as exc:
+              assert exc.errno == errno.EROFS, f"expected read-only mount, got errno={exc.errno}"
+          else:
+              os.close(descriptor)
+              raise AssertionError("Worker unexpectedly wrote to the private upload volume.")
+          '
+
+          docker compose --env-file .env exec --no-TTY proxy sh -ec 'test ! -e /var/lib/idtp/uploads'
+          docker compose --env-file .env exec --no-TTY api python -c 'from pathlib import Path; (Path("/var/lib/idtp/uploads/staging") / ".compose-private-storage-probe").unlink()'
       - name: Verify backend images do not ship a setuid /usr/bin/mount
         shell: bash
         run: |

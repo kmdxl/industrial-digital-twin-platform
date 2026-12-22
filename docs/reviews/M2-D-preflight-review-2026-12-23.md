@@ -6,9 +6,9 @@
 
 ## 1. Current implementation boundary
 
-The production backend image is `python:3.13.18-slim-bookworm`. In `compose.yaml`, both `api` and `worker` are `read_only: true` and currently receive only a temporary `/tmp`; the Nginx `proxy` mounts the static `web` directory and TLS material read-only. The only declared persistent Compose volume is `idtp_pgdata`. Nginx currently permits request bodies up to 8 MiB, but this is only a transport ceiling, not a completed upload contract.
+The production backend image is `python:3.13.18-slim-bookworm`. In `compose.yaml`, `api` and `worker` remain `read_only: true`; the API mounts `idtp_uploads` read/write and the Worker mounts it read-only. Nginx `proxy` has no mount to this volume. Persistent volumes are `idtp_pgdata` and `idtp_uploads`. Nginx currently permits request bodies up to 8 MiB, but this is only a transport ceiling, not a completed upload contract.
 
-There is no private upload volume, upload API, file metadata table, CSV/XLSX parser, or import Worker handler. The only registered business handler is `synthetic.generate`. M2-C3's `ImportBatch` and measurement tables support the synthetic-generation path; the `historical_import` batch type remains closed by M0b.
+The private `idtp_uploads` volume and standard-library storage primitives now exist. There is still no upload API, file metadata table, CSV/XLSX parser, or import Worker handler. The only registered business handler is `synthetic.generate`. M2-C3's `ImportBatch` and measurement tables support the synthetic-generation path; the `historical_import` batch type remains closed by M0b.
 
 ## 2. ADR-0018 coverage review
 
@@ -28,16 +28,18 @@ The owner approved the following rules on 2026-12-23:
 
 The accepted semantic contract is not an implementation claim. Coverage tables, API/service logic, transaction locking, and concurrency tests remain unimplemented and must be delivered and verified within M2-D.
 
-## 3. Private file-storage proposal
+## 3. Private file-storage foundation (implemented; ingestion not enabled)
 
-A safe target topology is a named volume such as `idtp_uploads`, mounted only into:
+The implemented topology uses a named volume `idtp_uploads`, mounted only into:
 - `api`: read/write, to stream and atomically finalize incoming files;
 - `worker`: read-only, to inspect and parse staged files;
 - `proxy`: not mounted at all.
 
+The backend image seeds `/var/lib/idtp/uploads/{staging,objects}` with owner UID/GID `10001:10001` and mode `0700`; Docker's initial named-volume copy-up preserves this ownership. Source objects are stored with mode `0600`. A Compose smoke assertion verifies API write access, Worker read-only enforcement (`EROFS`), and proxy non-visibility.
+
 Use a server-generated opaque storage key (random UUID/128-bit identifier), not the user filename or raw client path. Store SHA-256, byte size, detected format, uploader, factory scope, batch state, timestamps, and the opaque key as metadata. Keep the original filename only as sanitized display metadata if product requirements justify it. The Worker payload should contain a batch ID only; it must resolve the storage key through trusted database state and never accept a free-form filesystem path.
 
-Write to a temporary file with restrictive permissions, calculate the digest while streaming, enforce compressed upload limits, then atomically rename into the staged namespace. The parser must independently inspect ZIP entries and enforce entry-count, per-entry/total uncompressed size, compression-ratio, allowed-member, and path-safety limits before parsing XML. The 8 MiB Nginx setting is not a substitute for application-level and decompressed-size limits.
+The implemented `PrivateFileStorage` accepts a binary stream and an explicit positive byte limit, writes to a random temporary file in `staging`, calculates SHA-256 while streaming, and publishes the immutable object atomically under a server-generated 128-bit opaque key. It accepts no original filename or client path. Object reads validate the key, reject symlinked shard paths, and use `O_NOFOLLOW` where available. No delete method is exposed. Upload API integration, durable metadata, detected-format validation, compressed archive inspection, and database linkage remain unimplemented. The parser must independently inspect ZIP entries and enforce entry-count, per-entry/total uncompressed size, compression-ratio, allowed-member, and path-safety limits before parsing XML. The 8 MiB Nginx setting is not a substitute for application-level and decompressed-size limits.
 
 **Backup alignment:** The runbook now follows ADR-0024: immutable original bytes use a server-generated opaque storage key, while SHA-256 remains integrity metadata and is included in the backup manifest. A backup must contain every referenced file and fail if any referenced object is missing.
 
@@ -79,4 +81,4 @@ Write to a temporary file with restrictive permissions, calculate the digest whi
 
 ## 6. Scope and next gate
 
-No import endpoint, production parser dependency, upload volume, coverage table, or historical-data write path is introduced by this review. ADR-0018 semantics are owner-accepted, but coverage implementation and concurrency tests remain open. M0b remains closed. private-volume/metadata implementation, retention configuration and cleanup, and the remaining XLSX ZIP/XML/resource-limit tests must be completed before production ingestion or the M2-D design is frozen.
+No import endpoint, production parser dependency, coverage table, or historical-data write path is introduced by this slice. The private volume and storage primitive are infrastructure only; no uploaded customer file can yet enter the system. ADR-0018 semantics are owner-accepted, but coverage implementation and concurrency tests remain open. M0b remains closed. durable file metadata and upload API integration, retention-aware cleanup with verified backup and Worker-lease coordination, and the remaining XLSX ZIP/XML/resource-limit tests must be completed before production ingestion or the M2-D design is frozen.
