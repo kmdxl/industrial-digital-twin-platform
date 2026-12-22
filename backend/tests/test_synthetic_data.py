@@ -187,6 +187,22 @@ def test_profiles_have_distinct_waste_downtime_and_bottleneck_characteristics():
     assert bottleneck_average < other_average
 
 
+def test_bottleneck_station_uses_only_machine_product_pairs_with_active_parameters():
+    snapshot, products, parameters = _inputs()
+    dataset = generate_synthetic_preview(
+        snapshot=snapshot,
+        products=products,
+        parameters=parameters[:1],
+        config=_config("bottleneck_station"),
+    )
+
+    assert dataset["summary"]["bottleneck_station_code"] == "ST-01"
+    assert dataset["summary"]["eligible_machine_product_pairs"] == 1
+    assert dataset["production_records"]
+    assert {row["machine_code"] for row in dataset["production_records"]} == {"MC-01"}
+    assert all(12 <= row["total_count"] <= 25 for row in dataset["production_records"])
+
+
 def test_generator_requires_demo_factory_current_snapshot_and_active_machine_pair():
     snapshot, products, parameters = _inputs()
     snapshot["is_demo"] = False
