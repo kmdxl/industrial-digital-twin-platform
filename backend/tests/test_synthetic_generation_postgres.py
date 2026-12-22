@@ -244,6 +244,18 @@ def test_postgres_worker_persists_synthetic_measurements_under_fenced_lease_and_
         batch_response = _enqueue(engine, scope)
         assert batch_response["status"] == "queued"
         batch_id = batch_response["id"]
+        with Session(engine) as db:
+            queued_job = db.scalar(
+                select(Job).where(
+                    Job.organization_id == scope["organization_id"],
+                    Job.factory_id == scope["factory_id"],
+                    Job.task_type == "synthetic.generate",
+                    Job.unique_key == batch_id,
+                )
+            )
+            assert queued_job is not None
+            assert queued_job.payload == {"batch_id": batch_id}
+            assert db.get(ImportBatch, batch_id) is not None
 
         # A queued generation batch already fixes the source mode, even before
         # the worker has inserted measurements.
@@ -262,6 +274,8 @@ def test_postgres_worker_persists_synthetic_measurements_under_fenced_lease_and_
             handlers=JOB_HANDLERS,
             lease_timeout_seconds=60,
             heartbeat_seconds=15,
+            organization_id=scope["organization_id"],
+            factory_id=scope["factory_id"],
         )
         assert claimed is True
 
