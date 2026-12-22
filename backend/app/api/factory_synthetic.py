@@ -7,10 +7,11 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_context, get_db
-from app.services.auth import AuthContext
+from app.services.auth import AuthContext, source_ip
 from app.services.authorization import require_factory_access
 from app.services.synthetic_generation import (
     SyntheticGenerationServiceError,
@@ -25,7 +26,7 @@ class SyntheticGenerationPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     profile: Literal["steady", "frequent_downtime", "high_waste", "bottleneck_station"]
-    seed: int = Field(ge=0, le=(1 << 64) - 1)
+    seed: int = Field(strict=True, ge=0, le=(1 << 64) - 1)
     period_start: datetime
     period_end: datetime
     slot_minutes: int = Field(default=60, ge=5, le=1440)
@@ -76,11 +77,20 @@ def post_synthetic_generation(
             slot_minutes=payload.slot_minutes,
             request_key=request_key,
             actor_user_id=context.user.id,
-            source_ip=request.client.host if request.client else None,
+            source_ip=source_ip(request, request.app.state.settings),
         )
     except SyntheticGenerationServiceError as exc:
         db.rollback()
         raise _raise_service_error(exc) from exc
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "SYNTHETIC_REQUEST_CONFLICT",
+                "message": "The synthetic generation request conflicts with persisted factory data.",
+            },
+        ) from exc
     return result
 
 
