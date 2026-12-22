@@ -111,7 +111,11 @@ def run_once(
     heartbeat.start()
 
     try:
-        context = JobContext(lease=lease, session_factory=session_factory)
+        context = JobContext(
+            lease=lease,
+            session_factory=session_factory,
+            lease_timeout_seconds=lease_timeout_seconds,
+        )
         result: dict[str, Any] | None = handlers[lease.task_type](context)
     except Exception as exc:
         finished.set()
