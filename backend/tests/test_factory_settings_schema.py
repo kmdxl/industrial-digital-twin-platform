@@ -7,6 +7,9 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.operations import Operations
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -59,33 +62,46 @@ def test_fresh_install_has_factory_language_and_unit_constraints(tmp_path, monke
         engine.dispose()
 
 
-def test_upgrade_from_0007_backfills_existing_factories_and_rejects_invalid_values(tmp_path, monkeypatch):
+def test_upgrade_from_0007_backfills_existing_factories_and_rejects_invalid_values(
+    tmp_path,
+    monkeypatch,
+):
     url = f"sqlite:///{(tmp_path / 'factory-settings-upgrade.db').as_posix()}"
     config = _config(monkeypatch, url)
-    command.upgrade(config, "0007_m1_factory_line_calendars")
     engine = create_engine(url)
-    organization_id = str(uuid4())
     try:
+        # Recreate the physical factories table as it existed at revision 0007.
+        # This directly exercises 0008's add-columns path without current ORM
+        # metadata pre-creating the new columns through historical revision 0001.
         with engine.begin() as connection:
-            connection.exec_driver_sql("ALTER TABLE factories DROP COLUMN language")
-            connection.exec_driver_sql("ALTER TABLE factories DROP COLUMN unit_system")
-            connection.execute(
-                text(
-                    "INSERT INTO organizations (id, name, slug, is_active, created_at) "
-                    "VALUES (:id, 'Legacy Settings Org', :slug, 1, CURRENT_TIMESTAMP)"
-                ),
-                {"id": organization_id, "slug": f"legacy-{uuid4().hex[:10]}"},
+            connection.exec_driver_sql(
+                """
+                CREATE TABLE factories (
+                    id VARCHAR(36) PRIMARY KEY NOT NULL,
+                    organization_id VARCHAR(36) NOT NULL,
+                    name VARCHAR(160) NOT NULL,
+                    timezone VARCHAR(80) NOT NULL,
+                    is_demo BOOLEAN NOT NULL DEFAULT false,
+                    status VARCHAR(16) NOT NULL,
+                    created_at DATETIME NOT NULL
+                )
+                """
             )
             connection.execute(
                 text(
                     "INSERT INTO factories "
                     "(id, organization_id, name, timezone, is_demo, status, created_at) "
-                    "VALUES ('legacy-settings-factory', :org, 'Legacy Settings Factory', "
-                    "'Europe/Istanbul', 0, 'active', CURRENT_TIMESTAMP)"
-                ),
-                {"org": organization_id},
+                    "VALUES ('legacy-settings-factory', 'legacy-org', "
+                    "'Legacy Settings Factory', 'Europe/Istanbul', 0, 'active', CURRENT_TIMESTAMP)"
+                )
             )
-        command.upgrade(config, "head")
+
+            migration = ScriptDirectory.from_config(config).get_revision(
+                "0008_m1_factory_locale_units"
+            ).module
+            with Operations.context(MigrationContext.configure(connection)):
+                migration.upgrade()
+
         with engine.connect() as connection:
             row = connection.execute(
                 text(
@@ -94,6 +110,7 @@ def test_upgrade_from_0007_backfills_existing_factories_and_rejects_invalid_valu
                 )
             ).one()
             assert row == ("ar", "metric")
+
         with pytest.raises(IntegrityError):
             with engine.begin() as connection:
                 connection.execute(
@@ -106,3 +123,4 @@ def test_upgrade_from_0007_backfills_existing_factories_and_rejects_invalid_valu
                 )
     finally:
         engine.dispose()
+
