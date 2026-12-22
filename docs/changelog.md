@@ -1,3 +1,16 @@
+## M2-C2 2026-12-22: deterministic preview-only synthetic generator
+
+- أضيف `backend/app/domain/synthetic_data.py` كنواة pure مستقلة؛ لا تستورد محرك المحاكاة أو SQLAlchemy أو ORM أو services، ولا تنفذ أي persistence.
+- الملفات التعريفية الأربعة `steady` و`frequent_downtime` و`high_waste` و`bottleneck_station` تولد معاينة سجلات إنتاج وتوقف في الذاكرة، مع فجوات رصد وتباين توضيحي في الكميات والهدر والتوقفات.
+- الحتمية تعتمد SHA-256 keyed draws، وتثبت provenance: اسم/إصدار المولد، البذرة، configuration digest، وmodel snapshot digest. إعادة ترتيب assets/products/parameters لا تغير المخرجات.
+- المولد يقبل فقط model snapshot schema v2 مع `is_demo=true`، ويتحقق من نطاق المصنع للمنتجات والمعاملات، والفترات نصف المفتوحة، وتغطية slot كاملة بمعامل دورة سارٍ. يحد الفترة إلى 31 يوماً والمعاينة إلى 100,000 candidate rows.
+- المخرجات موسومة `preview_only=true` و`data_label=synthetic_preview`. لا تُحفظ في جداول القياسات، ولا تكتب `source_kind`، ولا توجد API/UI أو Worker handler بعد.
+- **Run #307** على commit `03071cf276d4cb26cc00939731ccf1add4246f86` نجح 4/4: 182 Python tests، و24 PostgreSQL 18 integration tests، و15 Node tests؛ Ruff وFastAPI security floor وPyPA/OSV نجحت. Compose/HTTPS/isolation/offline install/Syft SBOM/Grype report/cleanup نجحت.
+- Artifacts: SBOM `17567087131`؛ تقارير Grype `17568175132`. Grype report-only: 1,351 package/advisory matches عبر خمس صور، ولا تعني المطابقات قابلية استغلال.
+- **الحدود:** هذه نواة معاينة وليست تدفق توليد دائم أو محاكاة أو KPI أو قياسات صناعية معايرة. يبقى اعتماد التفاصيل التنفيذية لـ ADR-0006 وحواجز عدم الخلط قبل persistence؛ M2-D/E/F لم تبدأ.
+
+---
+
 ## M2-C1 2026-12-22: factory-scoped product catalogue and machine cycle parameters
 
 - أضيفت Migration `0011_m2_products_parameters` بجداول `products` و`machine_product_parameters` مع FKs مركبة للمنظمة/المصنع، قيود المجال والفهارس. machine parameters ترتبط بآلة نشطة من نوع Machine وبمنتج من المصنع نفسه.

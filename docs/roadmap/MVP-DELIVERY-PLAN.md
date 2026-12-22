@@ -48,7 +48,7 @@ As of 2026-12-22 (live GitHub checkpoint):
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Latest M2 code/test checkpoint | `47ccaec792281bf9e7ebc82a71b3b1262f578b37` (Run #305, all four jobs passed); M2-B1 evidence remains Run #293; M1 acceptance evidence remains Run #285 |
+| Latest M2 code/test checkpoint | `03071cf276d4cb26cc00939731ccf1add4246f86` (Run #307, all four jobs passed); M2-C1 evidence remains Run #305, M2-B1 evidence remains Run #293, and M1 acceptance evidence remains Run #285 |
 | M1-D calendar | Migration 0007, authenticated calendar API, DST-aware evaluator, and bilingual calendar editor implemented and CI-verified |
 | M1-ORG factory profile | Migration 0008, factory language (`ar/en`) and display units (`metric/imperial`), Admin-only scoped settings API and bilingual UI, CI-verified |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
@@ -137,11 +137,13 @@ Implement a complete, demonstrable first workflow rather than a collection of di
 
 **M2-C1 is implemented and CI-verified** in [Run #305](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51099697095) on `47ccaec792281bf9e7ebc82a71b3b1262f578b37`: Migration 0011 adds factory-scoped `products` and `machine_product_parameters`; typed cycle milliseconds; exact Decimal conversion; factory IANA date/time parsing; active-machine/product scope validation; PostgreSQL trigger blocks overlapping half-open periods under concurrent inserts; API supports create/list with `edit_model` authorization and audit events. Run #305 passed 175 Python, 24 PostgreSQL 18 and 15 Node tests; Ruff/PyPA/OSV/FastAPI checks; Compose/HTTPS/isolation/offline image installation and SBOM/Grype.
 
-**Important limits:** This is API/domain only, not the product catalog UI. It has create/list endpoints only; no update/delete workflow. KPI use of the parameters (including `PARAMETER_MISSING` and `PARAMETER_BOUNDARY_CROSSED`) remains M3. `JOB_HANDLERS` remains empty. No synthetic measurements, source_kind persistence, or import API is active. M2-C2 deterministic generator is next; M2-D/E/F remain not started.
+**M2-C2 preview generator core is implemented and CI-verified** in [Run #307](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51104859544) on `03071cf276d4cb26cc00939731ccf1add4246f86`: `backend/app/domain/synthetic_data.py` creates deterministic in-memory previews for four profiles, uses SHA-256 keyed draws, requires current schema-v2 demo-factory input and same-factory products/parameters, and records generator/version/seed/config/model digests in provenance. Run #307 passed 182 Python, 24 PostgreSQL 18 and 15 Node tests; Ruff/PyPA/OSV/FastAPI checks; Compose/HTTPS/isolation/offline image installation and SBOM/Grype.
+
+**Important limits:** C2 is preview-only. It does not persist measurement rows, create source-kind or import-batch records, register a Worker handler, or expose an API/UI. It is not a KPI, simulation engine, calibrated industrial model, or real measurement feed. `JOB_HANDLERS` remains empty. Details of ADR-0006 and demo/non-demo database/service barriers must be owner-approved before adding persistence. M2-D/E/F remain not started.
 
 ADR-0002 is Accepted after the Run #292 reliability tests and re-verified with the additional shutdown and transaction-bound fencing tests in Run #293. Implementation details of ADR-0006 and ADR-0018, private file storage/retention, and the XLSX parser spike remain open before import migrations. No CSV/XLSX import routes have been opened.
 
-**Real customer data remains blocked** by the separate M0b gate (key confirmation, tested restore, audit readiness and explicit owner acceptance). Synthetic data is confined to demo factories and clearly marked. M2 does not implement KPIs or simulation; those remain M3/M4.
+**Real customer data remains blocked** by the separate M0b gate (key confirmation, tested restore, audit readiness and explicit owner acceptance). The current synthetic generator produces a clearly labelled in-memory preview only; no synthetic measurement rows are persisted. Any future persistence must remain demo-factory-only with source-kind isolation. M2 does not implement KPIs or simulation; those remain M3/M4.
 
 ### Step 4: M3 KPIs and dashboards
 
@@ -178,7 +180,7 @@ ADR-0002 is Accepted after the Run #292 reliability tests and re-verified with t
 
 ## 6. Immediate status and next action
 
-**Current state (owner-reviewed 2026-12-22):** M1 is accepted; see `docs/reviews/M1-owner-acceptance-2026-12-22.md`. M2-B1 was verified in Run #293, and M2-C1 product catalogue/time-effective machine parameters was verified in [Run #305](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51099697095) on `47ccaec792281bf9e7ebc82a71b3b1262f578b37`: 175 Python, 24 PostgreSQL 18, 15 Node; Ruff and PyPA/OSV; Compose/offline image install; SBOM/Grype artifacts. M2-C2 deterministic generator is next; M2-D/E/F remain not started. M0a acceptance remains separate and pending; real customer data is blocked by M0b. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
+**Current state (owner-reviewed 2026-12-22):** M1 is accepted; see `docs/reviews/M1-owner-acceptance-2026-12-22.md`. M2-B1 was verified in Run #293, M2-C1 in Run #305, and the M2-C2 preview-only generator core in [Run #307](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51104859544) on `03071cf276d4cb26cc00939731ccf1add4246f86`: 182 Python, 24 PostgreSQL 18, 15 Node; Ruff and PyPA/OSV; Compose/offline image install; SBOM/Grype artifacts. The next gate is owner review/acceptance of ADR-0006 details before synthetic persistence or Worker handlers; M2-D/E/F remain not started. M0a acceptance remains separate and pending; real customer data is blocked by M0b. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
 
 **Run #220 completed successfully on the current checkpoint (`67f171b`):**
 - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.

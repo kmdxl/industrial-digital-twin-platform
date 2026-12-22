@@ -3,8 +3,8 @@
 **المشروع:** Industrial Digital Twin Platform  
 **آخر تحديث:** 2026-12-22  
 **المصدر المرجعي:** حزمة الوثائق v0.5 بعد مراجعة الاستلام بتاريخ 2026-11-23، مع تحديثات M1 اللاحقة.    
-**حالة المشروع:** M1 Accepted؛ M2 In Progress (M2-B1 queue foundation and M2-C1 product catalogue/time-effective machine parameters implemented and CI-verified in Runs #293 and #305). M0a acceptance remains pending.  
-**المرحلة الحالية:** M2؛ M2-C2 deterministic synthetic generator هي الخطوة التالية  
+**حالة المشروع:** M1 Accepted؛ M2 In Progress (M2-B1 queue, M2-C1 product catalogue and M2-C2 preview-only synthetic generator core implemented and CI-verified in Runs #293, #305 and #307). Synthetic persistence and M2-D/E/F remain pending. M0a acceptance remains pending.  
+**المرحلة الحالية:** M2؛ مراجعة واعتماد تفاصيل ADR-0006 قبل ربط معاينة المولد بالحفظ أو Worker  
 **حالة M0a:** In Progress؛ قبول M0a النهائي ما زال بيد المالك.
 
 ## 0. سجل تحقق M1 واللقطات التنفيذية اللاحقة (2026-12-22)
@@ -18,16 +18,16 @@
 - **واجهة القراءة:** `representation=current` يعيد التمثيل الحالي، و`representation=stored` يعيد الشكل المخزن. يحتفظ الرد بإصدار وبصمة المصدر، ويعرض إصدار وبصمة مستقلين للتمثيل المعاد.
 - **Grype (تفاصيل Run #283 التاريخية):** تقرير فقط لا بوابة فشل. سجّل آنذاك عبر الصور الخمس 1,351 مطابقة حزم/تنبيه، و229 معرّف CVE فريداً، و587 نتيجة فريدة على مستوى الحزمة والإصدار؛ التوزيع 5 Critical و44 High و102 Medium و18 Low و60 Negligible، مع 30 مطابقة CPE fallback. هذه مطابقات للفحص والتقصّي وليست إثباتاً مستقلاً لقابلية الاستغلال. تقارير Run #285 مرفوعة كـartifact مستقل دون نقل هذه الأرقام إليها.
 - **Artifacts:** Run #285: SBOM `17552265134` وتقارير الثغرات `17550838459`. ويظل دليل FR-MOD-06 التفصيلي في Run #283.
-- **آخر تحقق شامل حالي:** [Run #305](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51099697095) على code commit `47ccaec792281bf9e7ebc82a71b3b1262f578b37`؛ نجحت الوظائف الأربع: 175 Python و24 PostgreSQL 18 و15 Node، مع Ruff وFastAPI security floor وPyPA/OSV، وCompose/offline/SBOM/Grype. تفاصيل شريحة M2-C1 في اللقطة أدناه.
+- **آخر تحقق شامل حالي:** [Run #307](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51104859544) على code commit `03071cf276d4cb26cc00939731ccf1add4246f86`؛ نجحت الوظائف الأربع: 182 Python و24 PostgreSQL 18 و15 Node، مع Ruff وFastAPI security floor وPyPA/OSV، وCompose/offline/SBOM/Grype. تفاصيل نواة M2-C2 في اللقطة أدناه.
 - **قرار المالك:** قُبلت M1 صراحةً في 2026-12-22؛ سجل القرار `docs/reviews/M1-owner-acceptance-2026-12-22.md`. القبول يغلق بوابة M1 على الأدلة والحدود المسجلة ولا يغيّر حالة ADRs المقترحة تلقائياً.
-- **M2:** الخطة التفصيلية معتمدة. اكتمل M2-B1 (الطابور والعامل) وM2-C1 (كتالوج المنتجات ومعاملات الآلات الزمنية) وتحققا في Run #293 وRun #305. M2-C2 (المولد الاصطناعي) وما بعدها لم تبدأ. لا توجد handlers أعمال مسجلة، ولا توجد قياسات اصطناعية/تاريخية محفوظة، ولم تُفتح مسارات الاستيراد أو البيانات الحقيقية.
+- **M2:** الخطة التفصيلية معتمدة. اكتمل M2-B1 وM2-C1، كما اجتازت نواة M2-C2 للمعاينة الاصطناعية الحتمية Run #307. لا توجد handlers أعمال مسجلة، ولا persistence لقياسات `source_kind` أو دفعات، ولا قياسات اصطناعية/تاريخية محفوظة، ولم تُفتح مسارات الاستيراد أو البيانات الحقيقية. يلزم اعتماد تفاصيل ADR-0006 قبل ربط المعاينة بالحفظ أو Worker.
 - **الحدود المرحّلة:** ربط كل simulation run بنسخة نموذج ثابتة وبوابة المحاكاة للطوبولوجيا/الفترات تبقيان M4؛ استهلاك تقويم المصنع في KPIs يبقى M3. لا يُنشأ جدول تشغيل مؤقت ضمن M1.
 - **حالات مستقلة:** قبول M0a النهائي ما زال بيد المالك. ADR-0002 Accepted بعد Run #292؛ تفاصيل ADR-0006 التنفيذية وADR-0018 تبقيان Proposed، كما تبقى ADR-0003/0004/0008/0022/0023 على حالاتها المسجلة إلى أن تُراجع كل على حدة.
 
 ## M2 Execution Snapshot (2026-12-22)
 
 - **الخطة:** `docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`، اعتمدها المالك في 2026-12-22.
-- **الحالة:** M2 In Progress؛ **M2-B1 وM2-C1 Implemented + CI-Verified**. M2-C2/M2-D/M2-E/M2-F لم تبدأ.
+- **الحالة:** M2 In Progress؛ **M2-B1 وM2-C1 ونواة M2-C2 preview-only Implemented + CI-Verified**. persistence/Worker integration وM2-D/M2-E/M2-F لم تبدأ.
 - **Run #293:** [GitHub Actions](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51089644463) على commit `1ae77d1035a611050b99eed9cea0a5e9135bb8b3`; الوظائف الأربع نجحت.
 - **التحقق:** 170 Python tests، و21 PostgreSQL integration tests على PostgreSQL 18، و15 Node tests؛ Ruff وFastAPI security floor وتدقيقات PyPA/OSV نجحت. اختبارات جديدة تثبت إيقاف Worker عند SIGTERM/SIGINT وقفل lease الحالي داخل معاملة كتابة بيانات الأعمال. Compose/HTTPS والعزل وإعادة تثبيت الصور Offline وSyft/Grype والتقارير/التنظيف نجحت.
 - **Migration 0010:** جدول `jobs`، scope مركب للمنظمة/المصنع، task/status/lease constraints، وفهارس الطابور. التطبيق `app_runtime` SELECT/INSERT/UPDATE فقط، النسخ `app_backup` SELECT فقط، وPUBLIC/maintenance بلا صلاحيات.
@@ -36,6 +36,16 @@
 - **حد التحقق:** اختبارات التنافس تكاملية ومحدودة وليست اختبار حمل مستدام أو SLO إنتاجي. كما أن `JOB_HANDLERS` فارغة حالياً، لذلك لا توجد مهام استيراد/توليد أعمال نشطة.
 - **M0a:** قبولها النهائي ما زال مستقلاً وبيد المالك. **M0b:** لم تبدأ/لم تُقبل؛ بيانات العملاء الحقيقية تظل مغلقة خادمياً.
 - **ADR-0002:** Accepted بموافقة المالك بعد Run #292، وأعيد تعزيز أدلة التحقق في Run #293. تفاصيل ADR-0006 التنفيذية وADR-0018 تبقيان Proposed. تخزين/احتفاظ الملفات وتجربة XLSX ما زالا مطلوبين قبل الاستيراد.
+
+## M2-C2 Execution Snapshot (2026-12-22)
+
+- **Run #307:** [GitHub Actions](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51104859544) على code commit `03071cf276d4cb26cc00939731ccf1add4246f86`؛ الوظائف الأربع نجحت.
+- **الاختبارات:** 182 Python tests؛ 24 PostgreSQL 18 integration tests؛ 15 Node tests؛ Ruff وFastAPI security floor وPyPA/OSV audits نجحت.
+- **المكوّن:** `backend/app/domain/synthetic_data.py` pure preview-only، بأربعة profiles، وSHA-256 keyed draws، وprovenance digests. يشترط snapshot v2 مع `is_demo=true` ومنتجات/معاملات من المصنع نفسه.
+- **الحد:** المخرجات معاينة في الذاكرة فقط؛ لا DB writes أو `source_kind` أو batch rows أو Worker handler أو API/UI. لا يعد هذا اكتمال FR-SYN-01/02 end-to-end، ولا يمثل KPI أو محاكاة أو قياسات صناعية.
+- **Artifacts Run #307:** SBOM `17567087131`؛ Grype reports `17568175132`. Grype report-only؛ 1,351 matches عبر خمس صور، وليست دليلاً منفرداً على قابلية الاستغلال.
+
+---
 
 ## M2-C1 Execution Snapshot (2026-12-22)
 

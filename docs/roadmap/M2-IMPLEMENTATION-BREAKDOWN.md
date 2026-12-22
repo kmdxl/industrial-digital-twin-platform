@@ -4,7 +4,7 @@
 **Working branch:** `feature/mvp-demo-slice`  
 **Plan date:** 2026-12-22  
 **Plan status:** **Owner-approved (2026-12-22)**; implementation breakdown is the active M2 reference  
-**Implementation status:** **In progress** — M2-B1 queue foundation and M2-C1 product catalogue/time-effective machine parameters implemented and CI-verified (Run #305); M2-C2 synthetic generator and M2-D through M2-F not started  
+**Implementation status:** **In progress** — M2-B1, M2-C1 and M2-C2 preview-only generator core implemented and CI-verified (Runs #293, #305 and #307); synthetic persistence/Worker integration and M2-D through M2-F not started  
 **Entry condition:** M1 accepted by the Project Owner on 2026-12-22. M0a acceptance remains a separate, pending gate.
 
 > هذه الوثيقة خطة تنفيذ تفصيلية وليست تفويضاً تلقائياً لتغيير حالات ADR أو تجاوز بوابات M0a/M0b. لا تُعد أي مرحلة من M2 منفذة لمجرد وجود خطة أو واجهة.
@@ -142,12 +142,20 @@
 
 **حدود C1:** لم تُنفذ حسابات KPI التي تستهلك هذه المعاملات، ولم يتم بعد تطبيق `PARAMETER_MISSING` أو `PARAMETER_BOUNDARY_CROSSED` على سجل الإنتاج داخل محرك الحساب؛ هذه دلالات لاحقة في M3. لم يُنفذ المولد الاصطناعي أو أي كتابة في جداول القياسات، ولم تُسجل handlers أعمال في Worker.
 
-#### M2-C2: المولد الاصطناعي (التالي، Not Started)
+#### M2-C2: المولد الاصطناعي (نواة المعاينة Implemented + CI-Verified؛ تكامل الحفظ Not Started)
 
-- بناء مولد حتمي مستقل في `synthetic` لا يستورد `simulation`، ويغطي الملفات الأربعة `steady` و`frequent_downtime` و`high_waste` و`bottleneck_station`.
-- نفس إصدار المولد + profile + seed + configuration digest ينتج نفس المخرجات وبالترتيب نفسه.
-- يمكن تطوير النواة واختبارها كمكوّن pure بلا إدخال قياسات في قاعدة البيانات. لا يُسجل handler دائم ولا تُكتب بيانات `source_kind` قبل اعتماد تفاصيل ADR-0006 وتنفيذ حواجز `is_demo` وعدم الخلط.
-- لا تُفتح بيانات العملاء الحقيقية؛ مسار `imported_historical` يظل محجوباً حتى بوابة M0b وقبولها.
+**Run #307** على commit `03071cf276d4cb26cc00939731ccf1add4246f86` نجح في الوظائف الأربع: [GitHub Actions](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51104859544).
+
+- أضيف `backend/app/domain/synthetic_data.py` كمكوّن pure مستقل؛ لا يستورد `simulation` أو SQLAlchemy أو ORM أو services، ولا ينفذ أي قراءة/كتابة قاعدة بيانات.
+- يدعم الملفات التعريفية الأربعة: `steady` و`frequent_downtime` و`high_waste` و`bottleneck_station`. ينتج تغيّراً توضيحياً في الكميات والهدر والتوقفات وفجوات الرصد لأغراض الاختبار والعرض، وليس نموذجاً معايراً لخط صناعي حقيقي.
+- الحتمية مبنية على SHA-256 keyed draws. المخرجات ثابتة مع المدخلات نفسها، حتى عند إعادة ترتيب assets/products/parameters. يحفظ provenance اسم وإصدار المولد والبذرة وconfiguration digest وmodel snapshot digest.
+- يقبل فقط لقطة نموذج حالية schema v2 بعلم `is_demo=true`، ومنتجات ومعاملات تنتمي إلى المصنع نفسه. يتحقق من فترات المعاملات، ويصدر فقط slots تغطيها معاملة زمن دورة سارية بالكامل؛ لا يقسم slot عند حد تغيير المعامل. يرفض المدخلات غير الصالحة والتداخلات والفترة الأكبر من 31 يوماً أو معاينة تتجاوز 100,000 candidate rows.
+- الناتج يحمل `preview_only=true` و`data_label=synthetic_preview` ويظل في الذاكرة. تتشكل سجلات المعاينة وفق حقول `production_records` و`downtime_events` في قالب الاستيراد، لكنها ليست قياسات محفوظة ولا تغطية بيانات.
+- **Run #307:** 182 Python tests، و24 PostgreSQL 18 integration tests، و15 Node tests؛ Ruff وFastAPI security floor وPyPA/OSV audits نجحت. Compose/HTTPS/isolation/offline image install/Syft SBOM/Grype report/cleanup نجحت. Artifacts: SBOM `17567087131`، Grype reports `17568175132`. Grype report-only: 1,351 package/advisory matches عبر خمس صور.
+- **الحدود:** لا توجد API أو واجهة تشغيل للمولد، ولا handler مسجل في Worker، ولا persistence لجداول القياس أو `source_kind='synthetic'` أو batch/provenance rows. لذلك لا نعتبر FR-SYN-01/02 مكتملين end-to-end. لا تفتح كتابة القياسات قبل اعتماد تفاصيل ADR-0006 وتنفيذ حواجز DB/service للفصل بين demo/non-demo.
+- هذه بيانات توضيحية اصطناعية، وليست محاكاة للمصنع أو KPI أو قياسات فعلية أو ادعاء دقة صناعية. استهلاك البيانات في KPIs يبقى M3.
+
+**الخطوة التالية ضمن M2-C:** مراجعة واعتماد تفاصيل ADR-0006 (source-kind، مصدر القياس، وفصل demo عن non-demo) قبل إضافة persistence أو Worker handler. تظل بيانات `imported_historical` محجوبة حتى بوابة M0b وقبولها.
 
 **أولاً: FR-MOD-05**
 - إنشاء نموذج منتج مستقل مرتبط بالمصنع/المنظمة وبكود فريد في النطاق المعتمد.
