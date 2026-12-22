@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
 
 from conftest import bootstrap_admin, create_factory, csrf_headers, sign_in
 from sqlalchemy import func, select
@@ -198,4 +197,3 @@ def test_synthetic_generation_rejects_naive_or_unbounded_time_ranges(system):
         },
     )
     assert oversized.status_code == 422
-    assert isinstance(datetime.now(timezone.utc), datetime)
