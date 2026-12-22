@@ -2,8 +2,8 @@
 
 **Project:** Industrial Digital Twin Platform  
 **Updated:** 2026-12-22  
-**Status:** M1-A1/A2/A3, M1-B, M1-C, M1-D, FR-ORG-01 factory language/unit profile, FR-MOD-03 template-scoped typed attributes, and the FR-MOD-06 historical snapshot reader/upcaster are implemented and CI-verified. Latest code/test checkpoint: `c2ff6c740cc1116ddcb5dd61b4db7a098f5f64ea` (Run #283, all four jobs passed). M1 is ready for owner acceptance review; do not start M2 until that review is approved. The association from future simulation-run records to a published model version remains in M4, when the run aggregate is introduced. KPI and simulation calendar consumers remain in M3/M4.
-**Working branch:** `feature/mvp-demo-slice`; latest verified code/test checkpoint is `c2ff6c740cc1116ddcb5dd61b4db7a098f5f64ea`.
+**Status:** M1-A1/A2/A3, M1-B, M1-C, M1-D, FR-ORG-01, FR-MOD-03, FR-MOD-06, and FR-I18N-01 implementation increments are implemented and CI-verified. Latest code/test checkpoint: `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1` (Run #285, all four jobs passed). M1 is ready for owner acceptance review, not accepted; do not start M2 until explicit owner approval. The future simulation-run-to-model-version association remains an M4 responsibility when the run aggregate is introduced. KPI and simulation calendar consumers remain in M3/M4.
+**Working branch:** `feature/mvp-demo-slice`; latest verified code/test checkpoint is `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1`.
 **Continuity parent:** `a35d468212341e61cbc17eb3464a36d337dd6a8a`
 
 This document translates the existing requirements and architecture into reviewable M1 implementation increments. It does not replace the approved requirements, permission matrix, ADRs, or simulation semantics. An implementation is not considered complete until its acceptance tests and CI checks pass.
@@ -238,7 +238,7 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
 
 ---
 
-## 7. Current state (verified 2026-12-22; CI Run #283)
+## 7. Current state (verified 2026-12-22; CI Run #285)
 
 - M0a backend image hardening remains CI-validated by Run #159; final M0a owner acceptance is still pending.
 - M1-A1 core schema/Migration 0002 is implemented: generic asset catalogue, tenant/factory-scoped assets, material-flow links, dual fresh/upgrade path, SQLite constraints, PostgreSQL role/FK/index checks.
@@ -251,7 +251,7 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
   - Publication revalidates structure and requires an active production line. Capability Profile v2 reports cycles, self-loops, entry/reachability gaps, unsupported flow endpoints/cross-line links, and unsupported `shared_queue` policy as warnings; publication does not silently mutate or block a structurally valid draft.
   - SQLite and PostgreSQL triggers reject update/delete of published versions. PostgreSQL grants `app_runtime` SELECT/INSERT only and `app_backup` SELECT only. The publication row lock and PostgreSQL integration test verify sequential version assignment under concurrent publication.
   - Tests cover known canonical bytes/digest, key ordering, layout-independent hashes, publication/read-back/audit, capability warnings, permission separation, empty-draft rejection, immutability, and concurrency.
-- **M1-B entry/reachability increment (implemented and CI-verified in Run #220):** ADR-0019 records one or more explicit active station/buffer entry nodes per production line. Migration 0006 adds the boolean marker with a SQL CHECK and defaults legacy rows to false; Packaging template 1.1.0 flags PKG-ST-01; Snapshot schema v2 includes the flag while preserving old v1 snapshots. Draft PUT requests from older clients preserve the marker when the field is omitted. Capability Profile v2 performs multi-source BFS over active stations/buffers within each line and warns on missing entry nodes, unreachable nodes, unsupported endpoints, and cross-line links. Publication remains non-blocking; runtime refusal stays in M4. ADR-0003 decimal-string rules and snapshot upcasters remain future work when decimal properties or later schema evolution require them.
+- **M1-B entry/reachability increment (implemented and CI-verified in Run #220):** ADR-0019 records one or more explicit active station/buffer entry nodes per production line. Migration 0006 adds the boolean marker with a SQL CHECK and defaults legacy rows to false; Packaging template 1.1.0 flags PKG-ST-01; Snapshot schema v2 includes the flag while preserving old v1 snapshots. Draft PUT requests from older clients preserve the marker when the field is omitted. Capability Profile v2 performs multi-source BFS over active stations/buffers within each line and warns on missing entry nodes, unreachable nodes, unsupported endpoints, and cross-line links. Publication remains non-blocking; runtime refusal stays in M4. Canonical decimal-string attributes and historical snapshot upcasters were subsequently implemented and CI-verified in Runs #281/#283; their owner-facing policy details remain in Proposed ADR-0003/ADR-0023.
 - Working branch: `feature/mvp-demo-slice`; M1-B verified checkpoint: `67f171be9ab86558a21b1c37abb2acb8efb387ba`; M1-C verified checkpoint: `42fce6050f23559c3ee4bf6b7d76d9fe0a817b8a`.
 - Run #220 passed all three CI jobs: 100 SQLite/application/API tests, 7 PostgreSQL integration tests including Migration 0006, four PyPA/OSV dependency audits, Ruff, PostgreSQL role/concurrency checks, Compose/HTTPS/readiness, offline image export/reload/install, SPDX/Syft SBOM generation, five Grype reports and cleanup.
 - Run #220: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50889558596
@@ -263,7 +263,14 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
 - **Compatibility evidence:** the immutable v1 fixture has a golden SHA-256; tests cover v1→v2 non-mutation, current/stored reads, v2 reads, unknown/mismatched versions, unexpected fields, non-canonical floats, and digest mismatch. PostgreSQL 18 verifies the same behavior against JSONB, not only SQLite.
 - **Cross-phase boundary:** the requirement that each future simulation run references one exact published model version will be implemented with the simulation-run aggregate in M4. No placeholder run table or premature coupling is introduced in M1. Runtime capability refusal for affected simulation periods remains M4; KPI calendar integration remains M3.
 - FR-SYN-02 screen-level labels and ingestion-time no-mixing guards remain required in M2/M3. M2 does not start until M1 closure and owner approval.
-- M1's snapshot compatibility implementation gates are now CI-verified. M1 remains In Progress pending owner acceptance review and confirmation of the M1/M4 run-reference boundary. M0a owner acceptance remains pending. ADR-0003 and ADR-0008 remain Proposed. This implementation does not represent an industrially validated Digital Twin.
+- M1's implementation gates are CI-verified. M1 remains In Progress pending the owner's acceptance review and explicit resolution of the documented M1/M4 boundary; it is not accepted automatically by CI. M0a owner acceptance remains pending. ADR-0003, ADR-0004, ADR-0008, ADR-0022, and ADR-0023 remain Proposed for owner review. This implementation does not represent an industrially validated Digital Twin.
+
+## 14. FR-I18N-01 bilingual interface and direction contract (implemented and CI-verified 2026-12-22)
+
+- The existing static HTML/CSS/Vanilla JS application maintains Arabic and English dictionaries. The page-level language switch updates the document `lang` (`ar`/`en`) and direction (`rtl`/`ltr`), then applies dictionary values to static `data-i18n` labels and dynamic application messages through `t()`.
+- The UI contract test checks that every translation key referenced by HTML and application JavaScript exists in both dictionaries. Run #285 adds explicit assertions for language-toggle wiring, document direction updates, and logical CSS layout declarations; the ISO timestamp field preserves LTR value direction while using `text-align: start` for direction-aware alignment.
+- Run #285 passed all four jobs on commit `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1`: 153 Python tests, 10 PostgreSQL integration tests, and 15 Node tests; Ruff and the four PyPA/OSV audits passed. Compose validated HTTPS/readiness, offline image installation, SBOM generation, Grype report upload, and cleanup.
+- No frontend dependency was added. The automated evidence validates translation contracts and direction wiring; it is not a full visual end-to-end matrix across every browser/device. M1 is ready for owner acceptance review, not implicitly accepted.
 
 ## 8. M1-A2 implementation contract (Implemented and CI-verified at backend level)
 

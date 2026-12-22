@@ -48,7 +48,7 @@ As of 2026-12-22 (live GitHub checkpoint):
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Latest verified code/test checkpoint | `c2ff6c740cc1116ddcb5dd61b4db7a098f5f64ea` (Run #283, all four jobs passed) |
+| Latest verified code/test checkpoint | `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1` (Run #285, all four jobs passed) |
 | M1-D calendar | Migration 0007, authenticated calendar API, DST-aware evaluator, and bilingual calendar editor implemented and CI-verified |
 | M1-ORG factory profile | Migration 0008, factory language (`ar/en`) and display units (`metric/imperial`), Admin-only scoped settings API and bilingual UI, CI-verified |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
@@ -57,7 +57,7 @@ As of 2026-12-22 (live GitHub checkpoint):
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | Implementation increments M1-A1/A2/A3, M1-B/C/D, FR-ORG-01, FR-MOD-03, and FR-MOD-06 are implemented and CI-verified. Ready for owner acceptance review; not yet accepted. Do not start M2 before explicit owner approval. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4 |
+| M1 | Implementation increments M1-A1/A2/A3, M1-B/C/D, FR-ORG-01, FR-MOD-03, FR-MOD-06, and FR-I18N-01 are implemented and CI-verified. Ready for owner acceptance review; not yet accepted. Do not start M2 before explicit owner approval. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4 |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -172,7 +172,7 @@ Only after the M1 model workflow is stable:
 
 ## 6. Immediate status and next action
 
-**Current state (verified 2026-12-22):** M0a backend image hardening is CI-validated by Run #159, but owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/A2/A3, M1-B, M1-C, M1-D, FR-ORG-01 factory profile, FR-MOD-03 template-scoped typed attributes, and the FR-MOD-06 historical snapshot read/upcast path are implemented and CI-verified. Latest code/test checkpoint: `c2ff6c740cc1116ddcb5dd61b4db7a098f5f64ea`, verified by [Run #283](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51065512282) with all four jobs successful. Run #283: 153 Python tests, 10 PostgreSQL tests, 14 Node tests; Ruff and all PyPA/OSV audits passed; Compose built and smoke-tested services, verified offline image install, generated/uploaded SBOM and Grype reports, and cleaned up. The M1 snapshot compatibility code gates are verified; M1 is ready for owner acceptance review, not automatically accepted. Calendar use in KPIs and simulation remains in M3/M4.
+**Current state (verified 2026-12-22):** M0a backend image hardening is CI-validated by Run #159, but owner acceptance remains pending. On `feature/mvp-demo-slice`, M1-A1/A2/A3, M1-B, M1-C, M1-D, FR-ORG-01, FR-MOD-03, FR-MOD-06, and FR-I18N-01 are implemented and CI-verified. Latest code/test checkpoint: `3fda667a8ea8052431bc1c43e9cb918f5b0de6e1`, verified by [Run #285](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51068830054) with all four jobs successful. Run #285: 153 Python tests, 10 PostgreSQL tests, 15 Node tests; Ruff and all PyPA/OSV audits passed; Compose verified HTTPS/readiness, offline image install, Syft SBOM and Grype report upload, and cleanup. The new UI contract verifies language switching and document direction alongside Arabic/English translation-key coverage. M1 is ready for owner acceptance review, not automatically accepted. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
 
 **Run #220 completed successfully on the current checkpoint (`67f171b`):**
 - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.

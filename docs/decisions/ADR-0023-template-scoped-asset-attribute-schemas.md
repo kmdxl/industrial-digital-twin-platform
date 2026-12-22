@@ -27,7 +27,7 @@ Accepting arbitrary JSON would weaken the typed-property contract in FR-MOD-03. 
 - Adding a new template version requires shipping its schema definitions and a migration/seed step before that version can be applied.
 - The initial Packaging schema is a first-release product contract, not an industrially certified data dictionary. A plant-specific or wider attribute model requires a reviewed future schema/version.
 - Unit enums validate the declared value but do not perform physical unit conversion. Conversion remains a consumer responsibility in M2/M3 when importing quantities or computing KPIs.
-- This ADR does not claim that all historical snapshot versions have a general upcaster. FR-MOD-06 remains open until version-specific readers/upcasters and compatibility tests are implemented and accepted.
+- At the time this ADR was drafted, a general historical-snapshot upcaster had not yet been implemented. The v1/v2 readers, v1→v2 upcaster, and compatibility tests were subsequently implemented and CI-verified in Run #283; see ADR-0003 and the M1 implementation record. Owner review of the canonicalization, digest, and upcasting policy remains pending.
 
 ## Implementation evidence (2026-12-22)
 
