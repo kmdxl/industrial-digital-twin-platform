@@ -62,7 +62,12 @@ def test_csrf_is_required_for_state_changing_authenticated_requests(system):
     passed = system.client.post(
         "/api/v1/admin/factories",
         headers=csrf_headers(token),
-        json={"name": "Factory 1", "timezone": "Europe/Istanbul"},
+        json={
+            "name": "Factory 1",
+            "timezone": "Europe/Istanbul",
+            "language": "ar",
+            "unit_system": "metric",
+        },
     )
     assert passed.status_code == 201
 
@@ -269,7 +274,12 @@ def test_invalid_iana_timezone_rejected(system):
     response = system.client.post(
         "/api/v1/admin/factories",
         headers=csrf_headers(csrf),
-        json={"name": "Bad TZ", "timezone": "UTC+3"},
+        json={
+            "name": "Bad TZ",
+            "timezone": "UTC+3",
+            "language": "ar",
+            "unit_system": "metric",
+        },
     )
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "INVALID_IANA_TIMEZONE"
