@@ -1,4 +1,18 @@
-## تخطيط M2 2026-12-22: خطة الاستيراد والبيانات الاصطناعية
+## M2-B1 2026-12-22: PostgreSQL job queue and Worker foundation implemented
+
+- نُفذت Migration `0010_m2_job_queue` وجدول `jobs` مع نطاق منظمة/مصنع، task/status/lease constraints وفهارس الانتظار وانتهاء lease.
+- أضيفت خدمة طابور PostgreSQL مع `SKIP LOCKED`، lease token جديد لكل claim، heartbeat، orphan recovery، max attempts/backoff، idempotent enqueue، safe queued cancellation وFencing.
+- فُعّل Worker loop مع heartbeat thread وgraceful shutdown، وربط التنفيذ بـ explicit handler registry. **Registry فارغ عمداً**؛ لا handlers أعمال أو مسارات import/synthetic مفعلة بعد.
+- سياسة الصلاحيات: `app_runtime` SELECT/INSERT/UPDATE فقط بلا DELETE/TRUNCATE؛ `app_backup` SELECT فقط؛ PUBLIC و`app_maintenance` بلا صلاحيات على `jobs`.
+- **Run #292** على commit `6e1dfa353e8ea38a136dfd2f1d3e51a35ad765ce` نجح 4/4: 168 Python tests، 21 PostgreSQL integration tests على PostgreSQL 18، و15 Node tests؛ FastAPI security floor، PyPA/OSV audits، Ruff، Compose/HTTPS/isolation، offline image export/reload/install، Syft SBOM، Grype reports وcleanup.
+- اختبارات PostgreSQL تغطي التنافس على مهمة واحدة، 24 مهمة عبر 6 عمال، enqueue idempotency المتزامن، takeover/Fencing، retry/orphan exhaustion، factory scope، handler registry، والامتيازات.
+- Artifacts: SBOM `17557773089`، Grype reports `17559417049`. تقرير Grype هو report-only: 1,351 package/advisory matches، 229 CVE IDs، 587 package findings؛ 5 Critical و44 High و102 Medium و18 Low و60 Negligible، مع 30 CPE fallback. لا تعني المطابقات قابلية استغلال.
+- ADR-0002 أصبح Accepted بموافقة المالك بعد هذه الأدلة. ADR-0006 التفاصيل التنفيذية وADR-0018 ما زالا Proposed. لا توجد بيانات قياس أو دفعات استيراد أو مولد اصطناعي بعد؛ M2-C هي التالية، بينما M2-D/E/F لم تبدأ.
+- M2 overall ما زالت In Progress. M0a acceptance مستقلة ومعلقة، وM0b لم تُقبل؛ بيانات العملاء الحقيقية تبقى محجوبة. لم يُنفذ اختبار حمل مستدام أو تحديد throughput/SLO.
+
+---
+
+## سجل تخطيط M2 الأولي 2026-12-22 (لقطة قبل بدء M2-B1؛ مستبدل بتحديث M2-B1 أعلاه)
 
 - أضيفت الخطة التنفيذية التفصيلية في `docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`، وقُدّمت إلى مراجعة المالك. الحالة: **Planning documented / Owner review pending / Implementation not started**.
 - قُسمت المرحلة إلى M2-A القرارات والعقود، M2-B طابور PostgreSQL والعامل مع Fencing، M2-C المنتجات والمعاملات والمولد الاصطناعي، M2-D استقبال CSV/XLSX والتحقق، M2-E إدخال ذري ومصدر وتغطية وVoid وتدقيق، وM2-F الواجهة والقبول.
