@@ -74,6 +74,16 @@ test("HTML and JavaScript translation keys exist in both Arabic and English", fu
   assert.deepEqual(missingEnglish, []);
 });
 
+test("language switching updates document direction and keeps inline CSS logical", function () {
+  assert.match(html, /id="language-toggle"/);
+  assert.match(app, /\$\("#language-toggle"\)\.addEventListener\("click", function \(\) \{\s*setLanguage\(state\.language === "ar" \? "en" : "ar"\);/);
+  assert.match(app, /document\.documentElement\.lang = language;/);
+  assert.match(app, /document\.documentElement\.dir = language === "ar" \? "rtl" : "ltr";/);
+  assert.match(css, /padding-inline-start:/);
+  assert.doesNotMatch(css, /\b(?:margin|padding|border)-(?:left|right)\s*:/i);
+  assert.doesNotMatch(css, /text-align\s*:\s*(?:left|right)\s*;/i);
+});
+
 test("Nginx serves the browser ES module with a JavaScript MIME type", function () {
   const moduleLocation = "location ~* " + String.fromCharCode(92) + ".mjs$";
   assert.ok(nginx.includes(moduleLocation));

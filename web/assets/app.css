@@ -82,7 +82,7 @@
 .calendar-evaluate-form h4{margin:0 0 6px;font-size:14px;color:#dce7df}
 .calendar-evaluate-form .muted{margin:0}
 .calendar-evaluate-form form{margin-top:10px}
-.calendar-evaluate-form input{direction:ltr;text-align:left}
+.calendar-evaluate-form input{direction:ltr;text-align:start}
 .calendar-evaluate-form button{margin-top:12px}
 .calendar-row-form{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
 .calendar-row-form input,.calendar-row-form select{font-size:13px}
