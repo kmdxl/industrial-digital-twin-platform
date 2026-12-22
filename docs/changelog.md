@@ -1,3 +1,13 @@
+## M2-B1 verification hardening 2026-12-22: signal shutdown and transactional Fencing (Run #293)
+
+- أضيف اختبار Python لمعالجة إشارات `SIGTERM` و`SIGINT` والتحقق من خروج Worker وتنظيف Engine.
+- وسّع اختبار PostgreSQL 18 مسار Fencing ليثبت أن handler المالك الحالي يقفل صف المهمة ويكتب بيانات مجال الأعمال داخل المعاملة نفسها، بينما العامل القديم يظل ممنوعاً.
+- **Run #293** على commit `1ae77d1035a611050b99eed9cea0a5e9135bb8b3` نجح 4/4: 170 Python tests، و21 PostgreSQL integration tests، و15 Node tests؛ Ruff وPyPA/OSV وFastAPI security floor؛ Compose/HTTPS/isolation وoffline image install؛ SBOM وGrype reports وcleanup.
+- Artifacts: SBOM `17560945402`، Grype reports `17560423044`. Grype report-only: 1,351 package/advisory matches، 229 CVE IDs، 587 package findings؛ 5 Critical و44 High و102 Medium و18 Low و60 Negligible، مع 30 CPE fallback.
+- Run #293 يعزز أدلة M2-B1 ولا يغير حدود المرحلة: `JOB_HANDLERS` ما زالت فارغة، ولا توجد import routes أو مولد بيانات فعّال. لا اختبار حمل مستدام أو SLO مقاس.
+
+---
+
 ## M2-B1 2026-12-22: PostgreSQL job queue and Worker foundation implemented
 
 - نُفذت Migration `0010_m2_job_queue` وجدول `jobs` مع نطاق منظمة/مصنع، task/status/lease constraints وفهارس الانتظار وانتهاء lease.
