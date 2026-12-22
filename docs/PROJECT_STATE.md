@@ -3,8 +3,8 @@
 **المشروع:** Industrial Digital Twin Platform  
 **آخر تحديث:** 2026-12-23  
 **المصدر المرجعي:** حزمة الوثائق v0.5 بعد مراجعة الاستلام بتاريخ 2026-11-23، مع تحديثات M1 اللاحقة.    
-**حالة المشروع:** M1 Accepted؛ M2 In Progress. M2-B1 وM2-C1 وM2-C2 وM2-C3 CI-Verified؛ M2-D0 وM2-D1 (private volume/storage primitives + immutable data_sources metadata) منفذتان وتنتظران تحقق CI على commit الحالي. ADR-0018 وADR-0024 معتمدان؛ مدة الاحتفاظ 12 شهراً تقويمياً في DEC-OPS-05. لم يبدأ بعد upload API أو ingestion batches أو parser أو جداول coverage أو إدخال القياسات. M0a acceptance remains pending.
-**المرحلة الحالية:** أساس M2-D للتخزين والmetadata: volume خاص، صلاحيات API/Worker مفصولة، حفظ streaming opaque+SHA-256، وجدول `data_sources` append-only scoped. المتبقي: ingestion-batch lifecycle، upload API، فحوص format/ZIP/XML وحدود الموارد، خدمة cleanup متصلة بـ backup/leases، وتنفيذ coverage.
+**حالة المشروع:** M1 Accepted؛ M2 In Progress. M2-B1 وM2-C1 وM2-C2 وM2-C3 وشرائح M2-D0/D1 CI-Verified. أحدث تحقق شامل [Run #387](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51192721605) على `2cc3291ef97cb8885975afe982d82ebb90bc6420`: 212 Python، و31 PostgreSQL 18، و15 Node؛ نجحت وظائف CI الأربع. أثبت التحقق التخزين الخاص API-RW/Worker-RO/Proxy-unmounted وجدول `data_sources` append-only. لم يبدأ بعد upload API أو ingestion batches أو parser أو جداول coverage أو إدخال القياسات. M0a acceptance remains pending.
+**المرحلة الحالية:** أساس M2-D0/D1 منفذ ومتحقق: volume خاص، صلاحيات API/Worker مفصولة، حفظ streaming opaque+SHA-256، وجدول `data_sources` append-only scoped. المتبقي: ingestion-batch lifecycle والربط بالmetadata، upload API، فحوص format/ZIP/XML وحدود الموارد، cleanup متصل بـ backup/leases، وتنفيذ coverage.
 **حالة M0a:** In Progress؛ قبول M0a النهائي ما زال بيد المالك.
 
 ## 0. سجل تحقق M1 واللقطات التنفيذية اللاحقة (2026-12-22)
@@ -18,16 +18,16 @@
 - **واجهة القراءة:** `representation=current` يعيد التمثيل الحالي، و`representation=stored` يعيد الشكل المخزن. يحتفظ الرد بإصدار وبصمة المصدر، ويعرض إصدار وبصمة مستقلين للتمثيل المعاد.
 - **Grype (تفاصيل Run #283 التاريخية):** تقرير فقط لا بوابة فشل. سجّل آنذاك عبر الصور الخمس 1,351 مطابقة حزم/تنبيه، و229 معرّف CVE فريداً، و587 نتيجة فريدة على مستوى الحزمة والإصدار؛ التوزيع 5 Critical و44 High و102 Medium و18 Low و60 Negligible، مع 30 مطابقة CPE fallback. هذه مطابقات للفحص والتقصّي وليست إثباتاً مستقلاً لقابلية الاستغلال. تقارير Run #285 مرفوعة كـartifact مستقل دون نقل هذه الأرقام إليها.
 - **Artifacts:** Run #285: SBOM `17552265134` وتقارير الثغرات `17550838459`. ويظل دليل FR-MOD-06 التفصيلي في Run #283.
-- **آخر تحقق شامل حالي:** [Run #375](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51184447439) على commit `9bba13962e014020a95464d19e988c678740ecf2`؛ نجحت الوظائف الأربع: 190 اختبار Python، و30 اختبار PostgreSQL 18، و15 اختبار Node. نجحت فحوص FastAPI security floor، وتدقيقات PyPA/OSV الأربعة، وRuff، وCompose/HTTPS والعزل والحزمة غير المتصلة وSBOM وGrype والتنظيف.
+- **آخر تحقق شامل حالي:** [Run #387](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51192721605) على commit `2cc3291ef97cb8885975afe982d82ebb90bc6420`؛ نجحت الوظائف الأربع: 212 اختبار Python، و31 اختبار PostgreSQL 18، و15 اختبار Node. نجحت فحوص FastAPI security floor، وتدقيقات PyPA/OSV الأربعة، وRuff، وCompose/HTTPS والعزل، واختبار صلاحيات volume الخاص، والحزمة غير المتصلة، وإنشاء SBOM وفحص Grype ورفع التقارير والتنظيف. Artifacts: SBOM `17603617987` وتقارير Grype `17605025582`.
 - **قرار المالك:** قُبلت M1 صراحةً في 2026-12-22؛ سجل القرار `docs/reviews/M1-owner-acceptance-2026-12-22.md`. القبول يغلق بوابة M1 على الأدلة والحدود المسجلة ولا يغيّر حالة ADRs المقترحة تلقائياً.
-- **M2:** الخطة التفصيلية معتمدة. M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. M2-D0 وM2-D1 (volume/storage primitives + `data_sources` metadata schema) منفذتان وتنتظران CI؛ تبقى ingestion-batch linkage وupload API وcleanup وفحوص ZIP/XML وحدود الموارد. ADR-0018 (DEC-ING-01) وADR-0024 (DEC-OPS-04/05) Accepted؛ مدة الاحتفاظ 12 شهراً تقويمياً من terminal state مع override صريح لكل تثبيت. بيانات `imported_historical` تبقى محجوبة ببوابة M0b.
+- **M2:** الخطة التفصيلية معتمدة. M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. M2-D0 وM2-D1 (volume خاص وstorage primitives و`data_sources` metadata schema) منفذتان ومتحققتان في Run #387. تبقى ingestion-batch linkage وupload API وparser وcleanup وفحوص ZIP/XML وحدود الموارد وجداول/services التغطية. ADR-0018 (DEC-ING-01) وADR-0024 (DEC-OPS-04/05) Accepted؛ مدة الاحتفاظ 12 شهراً تقويمياً من terminal state مع override صريح لكل تثبيت. بيانات `imported_historical` تبقى محجوبة ببوابة M0b.
 - **الحدود المرحّلة:** ربط كل simulation run بنسخة نموذج ثابتة وبوابة المحاكاة للطوبولوجيا/الفترات تبقيان M4؛ استهلاك تقويم المصنع في KPIs يبقى M3. لا يُنشأ جدول تشغيل مؤقت ضمن M1.
 - **حالات مستقلة:** قبول M0a النهائي ما زال بيد المالك. ADR-0002 وADR-0006 وADR-0018 وADR-0024 Accepted؛ ADR-0003/0004/0008/0022/0023 تبقى على الحالات المسجلة إلى أن تُراجع كل على حدة.
 
-## M2 Execution Snapshot (2026-12-23; private-storage foundation in progress)
+## M2 Execution Snapshot (2026-12-23; M2-D0/D1 CI-Verified in Run #387)
 
 - **الخطة:** `docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`، اعتمدها المالك في 2026-12-22.
-- **الحالة:** M2 In Progress؛ M2-B1 وM2-C1 وM2-C2 وM2-C3 CI-Verified. M2-D0 (private volume + storage primitive) قيد التحقق في CI؛ upload API/parser وM2-E/M2-F لم تبدأ.
+- **الحالة:** M2 In Progress؛ M2-B1 وM2-C1 وM2-C2 وM2-C3 وM2-D0/D1 CI-Verified. Run #387 يثبت تخزين الملفات الخاصة وmetadata append-only. upload API/parser وingestion-batch linkage وM2-E/M2-F لم تبدأ.
 - **Run #293:** [GitHub Actions](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51089644463) على commit `1ae77d1035a611050b99eed9cea0a5e9135bb8b3`; الوظائف الأربع نجحت.
 - **التحقق:** 170 Python tests، و21 PostgreSQL integration tests على PostgreSQL 18، و15 Node tests؛ Ruff وFastAPI security floor وتدقيقات PyPA/OSV نجحت. اختبارات جديدة تثبت إيقاف Worker عند SIGTERM/SIGINT وقفل lease الحالي داخل معاملة كتابة بيانات الأعمال. Compose/HTTPS والعزل وإعادة تثبيت الصور Offline وSyft/Grype والتقارير/التنظيف نجحت.
 - **Migration 0010:** جدول `jobs`، scope مركب للمنظمة/المصنع، task/status/lease constraints، وفهارس الطابور. التطبيق `app_runtime` SELECT/INSERT/UPDATE فقط، النسخ `app_backup` SELECT فقط، وPUBLIC/maintenance بلا صلاحيات.
@@ -304,4 +304,4 @@
 - **ADR-0024 / DEC-OPS-04 — Accepted:** الاحتفاظ بالملف الأصلي immutable طوال معالجة الدفعة ومدة احتفاظها؛ لا حذف عند success/failure/Void؛ التنظيف فقط بعد انقضاء المدة ووجود نسخة احتياطية متحققة تتضمن الملف وبصمته.
 - **DEC-OPS-05 — Accepted:** 12 شهراً تقويمياً بعد الحالة النهائية للدفعة؛ القيمة الافتراضية لكل تثبيت ويمكن تغييرها صراحةً بواسطة Host Operator.
 - **XLSX spike — CI-Verified in Run #373:** 3 dedicated tests passed within the 190-test Python suite. `openpyxl` detects formula cells in read-only mode; `defusedxml` is active; current `python-calamine` binding does not expose formula text. Keep parser packages development-only until ZIP/XML/resource-limit tests pass.
-- **Remaining gates:** private upload volume/metadata and retention cleanup; ZIP-bomb/XML/formula and resource limits; coverage implementation/concurrency tests; M0b remains closed.
+- **Remaining gates:** ingestion-batch lifecycle/linkage، upload API، XLSX ZIP-bomb/XML/formula and resource limits، retention cleanup wired to verified backups and leases، coverage schema/services/concurrency tests؛ M0b remains closed.

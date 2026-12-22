@@ -2,13 +2,13 @@
 
 **Status:** Updated 2026-12-23. The owner accepted ADR-0018 v0.4 / DEC-ING-01 and ADR-0024 retention lifecycle / DEC-OPS-04, including the 12-calendar-month default retention duration / DEC-OPS-05. No authorization for historical customer-data ingestion is implied.
 **Branch:** `feature/mvp-demo-slice`
-**Latest CI baseline:** [Run #375](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51184447439) on `9bba13962e014020a95464d19e988c678740ecf2`, all four jobs successful: 190 Python, 30 PostgreSQL 18, 15 Node.
+**Latest CI baseline:** [Run #387](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51192721605) on `2cc3291ef97cb8885975afe982d82ebb90bc6420`, all four jobs successful: 212 Python, 31 PostgreSQL 18, 15 Node. Ruff, FastAPI security floor, and all four PyPA/OSV audits passed.
 
 ## 1. Current implementation boundary
 
 The production backend image is `python:3.13.18-slim-bookworm`. In `compose.yaml`, `api` and `worker` remain `read_only: true`; the API mounts `idtp_uploads` read/write and the Worker mounts it read-only. Nginx `proxy` has no mount to this volume. Persistent volumes are `idtp_pgdata` and `idtp_uploads`. Nginx currently permits request bodies up to 8 MiB, but this is only a transport ceiling, not a completed upload contract.
 
-The private `idtp_uploads` volume, one-shot permission initializer, standard-library storage primitives, and immutable `data_sources` metadata table (Migration 0013) now exist. There is still no upload API, ingestion-batch lifecycle, CSV/XLSX parser, or import Worker handler. The only registered business handler is `synthetic.generate`. M2-C3's `ImportBatch` and measurement tables support the synthetic-generation path; the `historical_import` batch type remains closed by M0b.
+The private `idtp_uploads` volume, one-shot permission initializer, standard-library storage primitives, and immutable `data_sources` metadata table (Migration 0013) are implemented and CI-verified in Run #387. There is still no upload API, ingestion-batch lifecycle, CSV/XLSX parser, or import Worker handler. The only registered business handler is `synthetic.generate`. M2-C3's `ImportBatch` and measurement tables support the synthetic-generation path; the `historical_import` batch type remains closed by M0b.
 
 ## 2. ADR-0018 coverage review
 
@@ -28,7 +28,7 @@ The owner approved the following rules on 2026-12-23:
 
 The accepted semantic contract is not an implementation claim. Coverage tables, API/service logic, transaction locking, and concurrency tests remain unimplemented and must be delivered and verified within M2-D.
 
-## 3. Private file-storage foundation (implemented; ingestion not enabled)
+## 3. Private file-storage and metadata foundation (implemented + CI-verified; ingestion not enabled)
 
 The implemented topology uses a named volume `idtp_uploads`, mounted only into:
 - `api`: read/write, to stream and atomically finalize incoming files;
@@ -79,6 +79,4 @@ The implemented `PrivateFileStorage` accepts a binary stream and an explicit pos
 
 ## 6. Scope and next gate
 
-## 6. Scope and next gate
-
-No import endpoint, production parser dependency, coverage table, or historical-data write path is introduced by this slice. The private volume, storage primitive, and immutable metadata schema are infrastructure only; no uploaded customer file can yet enter the system. ADR-0018 semantics are owner-accepted, but coverage implementation and concurrency tests remain open. M0b remains closed. ingestion-batch linkage and upload API integration, retention-aware cleanup with verified backup and Worker-lease coordination, and the remaining XLSX ZIP/XML/resource-limit tests must be completed before production ingestion or the M2-D design is frozen.
+No import endpoint, production parser dependency, coverage table, or historical-data write path is introduced by this slice. The private volume, storage primitive, and immutable metadata schema are infrastructure only; no uploaded customer file can yet enter the system. Run #387 verified the two foundations but did not enable upload or parsing. ADR-0018 semantics are owner-accepted, but coverage implementation and concurrency tests remain open. M0b remains closed. ingestion-batch linkage and upload API integration, retention-aware cleanup with verified backup and Worker-lease coordination, and the remaining XLSX ZIP/XML/resource-limit tests must be completed before production ingestion or the M2-D design is frozen.
