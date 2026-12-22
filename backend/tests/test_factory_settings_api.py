@@ -6,7 +6,7 @@ from uuid import uuid4
 from conftest import bootstrap_admin, create_factory, csrf_headers, insert_user, sign_in
 from sqlalchemy import select
 
-from app.models import AuditEvent, Factory, Organization
+from app.models import AuditEvent, Factory, Organization, User
 
 
 def test_admin_must_supply_factory_language_and_unit_system_on_creation(system):
@@ -65,6 +65,8 @@ def test_admin_can_list_and_update_only_organization_factory_presentation_settin
         factory = db.get(Factory, factory_id)
         assert factory is not None
         assert (factory.language, factory.unit_system) == ("en", "imperial")
+        assert factory.timezone == "Europe/Istanbul"
+        assert factory.is_demo is False
         event = db.scalar(
             select(AuditEvent)
             .where(
@@ -94,7 +96,7 @@ def test_factory_member_can_read_profile_but_cannot_manage_organization_settings
         name="Factory Settings Manager",
     )
     with system.session_factory() as db:
-        stored_user = db.get(type(user), user.id)
+        stored_user = db.get(User, user.id)
         assert stored_user is not None
         stored_user.must_change_password = False
         db.commit()
