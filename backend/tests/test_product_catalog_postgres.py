@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Asset, MachineProductParameter, Organization, Product
+from app.models import Asset, Factory, MachineProductParameter, Organization, Product
 
 RUNTIME_URL = os.getenv("IDTP_POSTGRES_TEST_URL")
 MIGRATOR_URL = os.getenv("IDTP_MIGRATION_DATABASE_URL")
