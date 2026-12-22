@@ -126,6 +126,8 @@ def _install_postgresql_guards() -> None:
         DECLARE
             factory_is_demo boolean;
             batch_source_kind varchar(32);
+            batch_status varchar(16);
+            batch_type varchar(32);
         BEGIN
             SELECT f.is_demo
               INTO factory_is_demo
@@ -168,14 +170,19 @@ def _install_postgresql_guards() -> None:
                  WHERE d.organization_id = p_organization_id
                    AND d.factory_id = p_factory_id
                    AND d.source_kind <> p_source_kind
+            ) OR EXISTS (
+                SELECT 1 FROM public.import_batches AS b
+                 WHERE b.organization_id = p_organization_id
+                   AND b.factory_id = p_factory_id
+                   AND b.source_kind <> p_source_kind
             ) THEN
                 RAISE EXCEPTION 'FACTORY_SOURCE_MIXING_FORBIDDEN'
                     USING ERRCODE = '23514', CONSTRAINT = 'ck_factory_single_measurement_source';
             END IF;
 
             IF p_batch_id IS NOT NULL THEN
-                SELECT b.source_kind
-                  INTO batch_source_kind
+                SELECT b.source_kind, b.status, b.batch_type
+                  INTO batch_source_kind, batch_status, batch_type
                   FROM public.import_batches AS b
                  WHERE b.id = p_batch_id
                    AND b.organization_id = p_organization_id
@@ -184,6 +191,14 @@ def _install_postgresql_guards() -> None:
                 IF NOT FOUND OR batch_source_kind IS DISTINCT FROM p_source_kind THEN
                     RAISE EXCEPTION 'MEASUREMENT_BATCH_SOURCE_MISMATCH'
                         USING ERRCODE = '23514', CONSTRAINT = 'ck_measurement_batch_source';
+                END IF;
+                IF batch_type IS DISTINCT FROM 'synthetic_generation' THEN
+                    RAISE EXCEPTION 'MEASUREMENT_BATCH_TYPE_INVALID'
+                        USING ERRCODE = '23514', CONSTRAINT = 'ck_measurement_batch_type';
+                END IF;
+                IF batch_status IS DISTINCT FROM 'queued' THEN
+                    RAISE EXCEPTION 'MEASUREMENT_BATCH_NOT_QUEUED'
+                        USING ERRCODE = '23514', CONSTRAINT = 'ck_measurement_batch_open';
                 END IF;
             END IF;
         END;
@@ -358,7 +373,7 @@ def _install_postgresql_guards() -> None:
                        AND d.factory_id = OLD.id
                 )
             ) THEN
-                RAISE EXCEPTION 'FACTORY_DEMO_MODE_IMMUTABLE_AFTER_MEASUREMENTS'
+                RAISE EXCEPTION 'FACTORY_DEMO_MODE_IMMUTABLE_AFTER_BATCH_OR_MEASUREMENTS'
                     USING ERRCODE = '23514', CONSTRAINT = 'ck_factory_demo_mode_measurement_lock';
             END IF;
             RETURN NEW;
@@ -392,6 +407,11 @@ def _install_sqlite_guards() -> None:
                    AND source_kind <> NEW.source_kind
             ) OR EXISTS (
                 SELECT 1 FROM downtime_events
+                 WHERE organization_id = NEW.organization_id
+                   AND factory_id = NEW.factory_id
+                   AND source_kind <> NEW.source_kind
+            ) OR EXISTS (
+                SELECT 1 FROM import_batches
                  WHERE organization_id = NEW.organization_id
                    AND factory_id = NEW.factory_id
                    AND source_kind <> NEW.source_kind
@@ -449,8 +469,10 @@ def _install_sqlite_guards() -> None:
                   AND b.factory_id = NEW.factory_id
                   AND b.organization_id = NEW.organization_id
                   AND b.source_kind = NEW.source_kind
+                  AND b.batch_type = 'synthetic_generation'
+                  AND b.status = 'queued'
                   AND f.is_demo = 1
-            ) THEN RAISE(ABORT, 'MEASUREMENT_BATCH_SOURCE_MISMATCH') END;
+            ) THEN RAISE(ABORT, 'MEASUREMENT_BATCH_NOT_OPEN_OR_SOURCE_MISMATCH') END;
             SELECT CASE WHEN EXISTS (
                 SELECT 1 FROM production_records AS p
                  WHERE p.organization_id = NEW.organization_id
@@ -496,8 +518,10 @@ def _install_sqlite_guards() -> None:
                   AND b.factory_id = NEW.factory_id
                   AND b.organization_id = NEW.organization_id
                   AND b.source_kind = NEW.source_kind
+                  AND b.batch_type = 'synthetic_generation'
+                  AND b.status = 'queued'
                   AND f.is_demo = 1
-            ) THEN RAISE(ABORT, 'MEASUREMENT_BATCH_SOURCE_MISMATCH') END;
+            ) THEN RAISE(ABORT, 'MEASUREMENT_BATCH_NOT_OPEN_OR_SOURCE_MISMATCH') END;
             SELECT CASE WHEN EXISTS (
                 SELECT 1 FROM production_records AS p
                  WHERE p.organization_id = NEW.organization_id
@@ -536,7 +560,7 @@ def _install_sqlite_guards() -> None:
             )
           )
         BEGIN
-            SELECT RAISE(ABORT, 'FACTORY_DEMO_MODE_IMMUTABLE_AFTER_MEASUREMENTS');
+            SELECT RAISE(ABORT, 'FACTORY_DEMO_MODE_IMMUTABLE_AFTER_BATCH_OR_MEASUREMENTS');
         END
     """))
 
