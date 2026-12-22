@@ -93,6 +93,12 @@ def test_factory_member_can_read_profile_but_cannot_manage_organization_settings
         email="factory-settings-manager@example.test",
         name="Factory Settings Manager",
     )
+    with system.session_factory() as db:
+        stored_user = db.get(type(user), user.id)
+        assert stored_user is not None
+        stored_user.must_change_password = False
+        db.commit()
+
     assigned = system.client.post(
         f"/api/v1/admin/users/{user.id}/factory-memberships",
         headers=csrf_headers(admin_csrf),
