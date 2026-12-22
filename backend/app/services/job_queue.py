@@ -208,6 +208,8 @@ def claim_next_job(
     worker_id: str,
     lease_timeout_seconds: int = 60,
     allowed_task_types: tuple[str, ...] | None = None,
+    organization_id: str | None = None,
+    factory_id: str | None = None,
     now: datetime | None = None,
 ) -> JobLease | None:
     """Atomically claim one ready job using PostgreSQL SKIP LOCKED and a new fencing token."""
@@ -217,6 +219,11 @@ def claim_next_job(
         raise JobQueueError("worker_id must contain between 1 and 128 characters.")
     if not 5 <= lease_timeout_seconds <= 3600:
         raise JobQueueError("Lease timeout must be between 5 and 3600 seconds.")
+    if (organization_id is None) != (factory_id is None):
+        raise JobQueueError("Organization and factory claim scopes must be provided together.")
+    if organization_id is not None and (not organization_id or not factory_id):
+        raise JobQueueError("Claim scope identifiers must be non-empty.")
+
     if allowed_task_types is not None:
         if any(task_type not in JOB_TASK_TYPES for task_type in allowed_task_types):
             raise JobQueueError("The worker requested an unsupported task type.")
@@ -254,6 +261,11 @@ def claim_next_job(
     statement = select(Job).where(eligible)
     if allowed_task_types is not None:
         statement = statement.where(Job.task_type.in_(allowed_task_types))
+    if organization_id is not None and factory_id is not None:
+        statement = statement.where(
+            Job.organization_id == organization_id,
+            Job.factory_id == factory_id,
+        )
     job = db.scalar(
         statement.order_by(Job.run_after.asc(), Job.created_at.asc(), Job.id.asc())
         .limit(1)
