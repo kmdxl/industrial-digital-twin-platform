@@ -246,7 +246,13 @@ def csrf_headers(token: str) -> dict[str, str]:
     return {"X-CSRF-Token": token}
 
 
-def create_factory(system: TestSystem, token: str, *, name: str = "Packaging Factory") -> str:
+def create_factory(
+    system: TestSystem,
+    token: str,
+    *,
+    name: str = "Packaging Factory",
+    is_demo: bool = False,
+) -> str:
     response = system.client.post(
         "/api/v1/admin/factories",
         headers=csrf_headers(token),
@@ -255,6 +261,7 @@ def create_factory(system: TestSystem, token: str, *, name: str = "Packaging Fac
             "timezone": "Europe/Istanbul",
             "language": "ar",
             "unit_system": "metric",
+            "is_demo": is_demo,
         },
     )
     assert response.status_code == 201, response.text
