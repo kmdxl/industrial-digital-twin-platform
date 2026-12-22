@@ -267,7 +267,7 @@ def _install_postgresql_guards() -> None:
              WHERE a.id = NEW.line_asset_id
                AND a.factory_id = NEW.factory_id
                AND a.organization_id = NEW.organization_id;
-            SELECT a.kind, line_parent.parent_id
+            SELECT a.kind, line_parent.id
               INTO machine_kind, machine_line_id
               FROM public.assets AS a
               JOIN public.assets AS station
