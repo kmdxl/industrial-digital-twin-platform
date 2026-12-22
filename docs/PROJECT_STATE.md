@@ -3,7 +3,7 @@
 **المشروع:** Industrial Digital Twin Platform  
 **آخر تحديث:** 2026-12-22  
 **المصدر المرجعي:** حزمة الوثائق v0.5 بعد مراجعة الاستلام بتاريخ 2026-11-23، مع تحديثات M1 اللاحقة.  
-**حالة المشروع:** M1 Accepted؛ M2 In Progress (M2-B1 PostgreSQL queue foundation implemented and CI-verified in Run #292). M0a acceptance remains pending.  
+**حالة المشروع:** M1 Accepted؛ M2 In Progress (M2-B1 PostgreSQL queue foundation and hardening tests implemented and CI-verified in Run #293). M0a acceptance remains pending.  
 **المرحلة الحالية:** M2؛ M2-C هي الخطوة التالية بعد إكمال أساس الطابور  
 **حالة M0a:** In Progress؛ قبول M0a النهائي ما زال بيد المالك.
 
