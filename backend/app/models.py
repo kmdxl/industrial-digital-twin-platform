@@ -247,9 +247,10 @@ class Job(Base):
             name="ck_jobs_status",
         ),
         CheckConstraint(
-            "attempts >= 0 AND max_attempts >= 1 AND attempts <= max_attempts",
+            "attempts >= 0 AND attempts <= max_attempts",
             name="ck_jobs_attempts",
         ),
+        CheckConstraint("max_attempts BETWEEN 1 AND 10", name="ck_jobs_max_attempts"),
         CheckConstraint(
             "unique_key IS NULL OR length(unique_key) BETWEEN 1 AND 128",
             name="ck_jobs_unique_key",
