@@ -57,7 +57,7 @@ As of 2026-12-23 (live GitHub checkpoint):
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | **Accepted by Project Owner (2026-12-22)** on Run #285 and the linked M1 checkpoints. M2 plan is owner-approved; **M2-B1 through M2-C3 implemented and CI-verified** (latest full CI Run #375). ADR-0018 / DEC-ING-01 coverage semantics and ADR-0024 / DEC-OPS-04 source retention lifecycle are owner-approved. M2-D through M2-F not started; remaining gates are DEC-OPS-05 numeric source-file retention, private storage implementation, and ZIP/XML/resource-limit XLSX hardening. KPI/calendar consumption remains M3; simulation gating/run-to-model-version remains M4 |
+| M1 | **Accepted by Project Owner (2026-12-22)**. M2 plan is owner-approved; **M2-B1 through M2-C3 implemented and CI-verified**. ADR-0018 / DEC-ING-01 coverage semantics and ADR-0024 / DEC-OPS-04/05 source retention lifecycle are owner-approved; 12-calendar-month retention after terminal state is adopted. M2-D through M2-F not started; remaining gates are private storage/cleanup implementation and ZIP/XML/resource-limit XLSX hardening. KPI/calendar consumption remains M3; simulation gating/run-to-model-version remains M4 |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -143,7 +143,7 @@ Implement a complete, demonstrable first workflow rather than a collection of di
 
 **Run #368 verification:** 187 Python tests, 30 PostgreSQL 18 integration tests, and 15 Node tests passed. Ruff, FastAPI security floor, and all four PyPA/OSV dependency audits passed. Compose Smoke validated build/startup, backend image boundaries, HTTPS/readiness, network isolation, offline image export/reload/install, SPDX/Syft SBOMs, Grype reports, artifact uploads, and cleanup. Artifacts: SBOM `17597227181`; vulnerability reports `17597362116`.
 
-**Remaining M2 gates:** DEC-OPS-05 numeric source-file retention duration, private local file storage and retention/cleanup/backup implementation, coverage schema/services/concurrency tests, and full XLSX ZIP/XML/resource-limit hardening remain unresolved. ADR-0018 coverage semantics are owner-approved. These gates must be closed before production file ingestion. No CSV/XLSX import routes have been opened.
+**Remaining M2 gates:** private local file storage and retention/cleanup/backup implementation, coverage schema/services/concurrency tests, and full XLSX ZIP/XML/resource-limit hardening remain unresolved. ADR-0018 coverage semantics and the 12-calendar-month source-file retention period are owner-approved. These gates must be closed before production file ingestion. No CSV/XLSX import routes have been opened.
 
 **Real customer data remains blocked** by the separate M0b gate (key confirmation, tested restore, audit readiness and explicit owner acceptance). Synthetic data remains demo-factory-only and is not a real measurement feed, KPI, calibrated industrial model, or simulation result. M2 does not implement KPIs or simulation; those remain M3/M4.
 
@@ -173,7 +173,7 @@ Implement a complete, demonstrable first workflow rather than a collection of di
 - Architectural style: Modular Monolith.
 - PostgreSQL is the production database. SQLite is for development/testing only.
 - Worker has a PostgreSQL queue consumer loop and the explicit `synthetic.generate` handler from M2-C3; no import handler, Redis, or additional service has been added.
-- Original import-file lifecycle follows owner-approved ADR-0024: retain through the batch retention window; no deletion on success/Void; cleanup only after expiration and verified backup. Numeric retention duration (DEC-OPS-05) is still required before production ingestion.
+- Original import-file lifecycle follows owner-approved ADR-0024: retain through processing and for 12 calendar months after batch terminal state; this value is configurable by an explicit per-installation Host Operator override. No deletion on success/Void; cleanup only after expiration and verified backup. Storage, cleanup and backup verification implementation remain pending.
 - No cloud AI dependency, telemetry, or mandatory external service.
 - No industrial controller integration or actuation.
 - RLS remains deferred under the accepted ADR; do not introduce it casually.
@@ -183,7 +183,7 @@ Implement a complete, demonstrable first workflow rather than a collection of di
 
 ## 6. Immediate status and next action
 
-**Current state (verified 2026-12-23):** M1 remains accepted. M2-B1 through M2-C3 are implemented and CI-verified; latest full CI is [Run #375](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51184447439) on `9bba13962e014020a95464d19e988c678740ecf2` (190 Python, 30 PostgreSQL 18, 15 Node; all four jobs successful). XLSX formula-detection/XML-parser flag spike tests passed; full ZIP/XML/resource-limit hardening remains open. The owner accepted ADR-0018 / DEC-ING-01 coverage semantics and ADR-0024 / DEC-OPS-04 original-file retention lifecycle; numeric duration remains open in DEC-OPS-05. Private upload-storage and coverage implementation remain outstanding M2-D work. M2-D/E/F remain not started. M0a acceptance remains separate and pending; real customer data is blocked by M0b. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
+**Current state (verified 2026-12-23):** M1 remains accepted. M2-B1 through M2-C3 remain implemented and CI-verified. The owner accepted ADR-0018 / DEC-ING-01 coverage semantics and ADR-0024 / DEC-OPS-04/05 original-file retention lifecycle; the adopted duration is 12 calendar months from batch terminal state, configurable per installation. Private upload-storage, retention/cleanup/backup verification and coverage implementation remain outstanding M2-D work. XLSX formula-detection/XML-parser flag spike tests passed; full ZIP/XML/resource-limit hardening remains open. M2-D/E/F remain not started. M0a acceptance remains separate and pending; real customer data is blocked by M0b. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
 
 **Run #220 completed successfully on the current checkpoint (`67f171b`):**
 - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.
@@ -203,7 +203,7 @@ Implement a complete, demonstrable first workflow rather than a collection of di
 
 **Run #226 completed successfully:**
 
-**Next work:** M2-C3 is implemented and CI-verified; proceed toward M2-D only after closing the explicit preflight gates: DEC-OPS-05 numeric retention duration, private file storage/metadata/backup/cleanup, coverage implementation against owner-approved ADR-0018, and XLSX ZIP/XML/resource limits. Keep import routes closed until then and do not enable historical customer-data writes while M0b is closed. Do not add KPI or simulation behavior to M2. M3 versioned KPIs/dashboards must consume production-line calendar availability; M4 must persist a foreign-keyed reference from every simulation run to one immutable factory-model version and gate unresolved calendar periods/unsupported topology. M5 follows. M0a acceptance remains pending, and the product is not an industrially validated Digital Twin.
+**Next work:** M2-C3 is implemented and CI-verified; proceed toward M2-D only after implementing private file storage/metadata, the accepted 12-calendar-month retention configuration and safe backup-gated cleanup, coverage schema/services/concurrency tests against owner-approved ADR-0018, and XLSX ZIP/XML resource limits. Keep import routes closed until then and do not enable historical customer-data writes while M0b is closed. Do not add KPI or simulation behavior to M2.
 
 When resuming,
 

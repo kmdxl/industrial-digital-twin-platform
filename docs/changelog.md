@@ -1,3 +1,12 @@
+## 2026-12-23: owner-approved import-file retention duration (DEC-OPS-05)
+
+- اعتمد Project Owner مدة احتفاظ **12 شهراً تقويمياً** لملف الاستيراد الأصلي، يبدأ احتسابها عند وصول الدفعة إلى حالة نهائية.
+- المدة الافتراضية لكل تثبيت، وتدعم override صريحاً من Host Operator على مستوى التثبيت.
+- تبقى شروط ADR-0024 كما هي: لا حذف عند success/failure/Void؛ لا cleanup قبل expiry ونسخة احتياطية ناجحة متحقق منها تتضمن الملف ذاته وبصمة SHA-256 المطابقة؛ الفشل في التحقق يعني الاحتفاظ بالملف.
+- هذا تحديث قرار وتوثيق فقط؛ مخزن الملفات الخاص، metadata، backup verification وخدمة cleanup لم تنفذ بعد. M0b يبقى مغلقاً.
+
+---
+
 ## M2-C3 2026-12-22: durable synthetic generation, provenance guards, and Worker integration (CI pending)
 
 - أُضيفت Migration `0012_m2_measurement_provenance` لإنشاء جداول الدفعات والقياسات مع نطاق المنظمة/المصنع، ومفاتيح أجنبية مركبة تربط القياس بالدفعة ومصدرها، وقيود المصدر والفترات والكميات والبصمات.
