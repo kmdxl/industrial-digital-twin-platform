@@ -4,7 +4,7 @@ from datetime import datetime
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.config import Settings
@@ -12,6 +12,7 @@ from app.models import Factory, Job, Organization, utc_now
 from app.services.job_queue import (
     JobQueueDialectError,
     JobQueueError,
+    cancel_queued_job,
     claim_next_job,
     enqueue_job,
 )
@@ -119,6 +120,77 @@ def test_enqueue_rejects_unsupported_or_unsafe_job_contracts(system, task_type, 
                     payload=payload,
                     max_attempts=max_attempts,
                 )
+
+
+def test_only_queued_jobs_can_be_cancelled(system):
+    organization_id, factory_id = _create_factory(system)
+
+    with system.session_factory() as db:
+        with db.begin():
+            queued = enqueue_job(
+                db,
+                organization_id=organization_id,
+                factory_id=factory_id,
+                task_type="ingestion.validate",
+                payload={"source_id": "queued-source"},
+            )
+            queued_id = queued.id
+
+    with system.session_factory() as db:
+        with db.begin():
+            assert cancel_queued_job(
+                db,
+                job_id=queued_id,
+                organization_id=organization_id,
+                factory_id=factory_id,
+            )
+
+    with system.session_factory() as db:
+        cancelled = db.get(Job, queued_id)
+        assert cancelled is not None
+        assert cancelled.status == "cancelled"
+        assert cancelled.completed_at is not None
+
+        with db.begin():
+            assert not cancel_queued_job(
+                db,
+                job_id=queued_id,
+                organization_id=organization_id,
+                factory_id=factory_id,
+            )
+
+    with system.session_factory() as db:
+        with db.begin():
+            running = enqueue_job(
+                db,
+                organization_id=organization_id,
+                factory_id=factory_id,
+                task_type="ingestion.validate",
+                payload={"source_id": "running-source"},
+            )
+            db.flush()
+            db.execute(
+                update(Job)
+                .where(Job.id == running.id)
+                .values(
+                    status="running",
+                    attempts=1,
+                    locked_by="test-worker",
+                    locked_at=utc_now(),
+                    heartbeat_at=utc_now(),
+                    lease_token="test-lease-token",
+                )
+            )
+            running_id = running.id
+
+    with system.session_factory() as db:
+        with db.begin():
+            assert not cancel_queued_job(
+                db,
+                job_id=running_id,
+                organization_id=organization_id,
+                factory_id=factory_id,
+            )
 
 
 def test_database_rejects_unregistered_tasks_and_inconsistent_lease_state(system):
