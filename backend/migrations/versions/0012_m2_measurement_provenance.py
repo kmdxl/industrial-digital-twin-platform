@@ -336,6 +336,10 @@ def _install_postgresql_guards() -> None:
         BEGIN
             IF NEW.is_demo IS DISTINCT FROM OLD.is_demo AND (
                 EXISTS (
+                    SELECT 1 FROM public.import_batches AS b
+                     WHERE b.organization_id = OLD.organization_id
+                       AND b.factory_id = OLD.id
+                ) OR EXISTS (
                     SELECT 1 FROM public.production_records AS p
                      WHERE p.organization_id = OLD.organization_id
                        AND p.factory_id = OLD.id
@@ -507,6 +511,9 @@ def _install_sqlite_guards() -> None:
         WHEN NEW.is_demo IS NOT OLD.is_demo
           AND (
             EXISTS (
+                SELECT 1 FROM import_batches
+                 WHERE organization_id = OLD.organization_id AND factory_id = OLD.id
+            ) OR EXISTS (
                 SELECT 1 FROM production_records
                  WHERE organization_id = OLD.organization_id AND factory_id = OLD.id
             ) OR EXISTS (
