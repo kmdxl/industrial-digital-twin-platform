@@ -404,7 +404,7 @@ def complete_job(
 ) -> bool:
     _require_postgresql(db)
     current = _aware_utc(now)
-    safe_result = _validate_json_object(result_json or {}, label="Job result")
+    safe_result = _validate_json_object({} if result_json is None else result_json, label="Job result")
     result = db.execute(
         update(Job)
         .where(
