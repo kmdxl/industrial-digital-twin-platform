@@ -202,6 +202,39 @@ def enqueue_job(
         return existing
 
 
+def cancel_queued_job(
+    db: Session,
+    *,
+    job_id: str,
+    organization_id: str,
+    factory_id: str,
+    now: datetime | None = None,
+) -> bool:
+    """Cancel a queued job only; active handlers are never falsely reported as stopped."""
+    if not job_id or not organization_id or not factory_id:
+        raise JobQueueError("Job and factory scope identifiers are required.")
+    current = _aware_utc(now)
+    result = db.execute(
+        update(Job)
+        .where(
+            Job.id == job_id,
+            Job.organization_id == organization_id,
+            Job.factory_id == factory_id,
+            Job.status == "queued",
+        )
+        .values(
+            status="cancelled",
+            locked_by=None,
+            locked_at=None,
+            heartbeat_at=None,
+            lease_token=None,
+            completed_at=current,
+            updated_at=current,
+        )
+    )
+    return result.rowcount == 1
+
+
 def claim_next_job(
     db: Session,
     *,
