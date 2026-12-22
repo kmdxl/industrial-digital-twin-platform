@@ -119,6 +119,7 @@ def enqueue_synthetic_generation(
     slot_minutes: int,
     request_key: str,
     actor_user_id: str,
+    source_ip: str | None = None,
 ) -> dict[str, Any]:
     """Create a demo-only batch and its queue job in the caller's single transaction."""
     if not request_key or len(request_key) > 128:
@@ -257,6 +258,7 @@ def enqueue_synthetic_generation(
         factory_id=factory_id,
         event_type="factory.synthetic_generation_queued",
         outcome="success",
+        source_ip=source_ip,
         metadata={
             "batch_id": batch.id,
             "job_id": job.id,
