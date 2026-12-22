@@ -1016,6 +1016,44 @@ def test_postgres_job_queue_competing_workers_claim_one_job_once():
         runtime_engine.dispose()
 
 
+def test_postgres_job_queue_unique_key_is_atomic_across_concurrent_enqueues():
+    assert RUNTIME_URL and MIGRATOR_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        organization_id, factory_id = _create_job_queue_factory(runtime_engine)
+        unique_key = f"same-request:{uuid4()}"
+        barrier = Barrier(2)
+
+        def enqueue_same_request():
+            barrier.wait(timeout=10)
+            with Session(runtime_engine) as db:
+                with db.begin():
+                    job = enqueue_job(
+                        db,
+                        organization_id=organization_id,
+                        factory_id=factory_id,
+                        task_type="synthetic.generate",
+                        payload={"profile": "steady", "seed": 99},
+                        unique_key=unique_key,
+                    )
+                    return job.id
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            job_ids = list(pool.map(lambda _: enqueue_same_request(), range(2)))
+
+        assert job_ids[0] == job_ids[1]
+        with Session(runtime_engine) as db:
+            assert db.scalar(
+                select(func.count(Job.id)).where(
+                    Job.organization_id == organization_id,
+                    Job.factory_id == factory_id,
+                    Job.unique_key == unique_key,
+                )
+            ) == 1
+    finally:
+        runtime_engine.dispose()
+
+
 def test_postgres_job_queue_reclaims_expired_lease_and_fences_old_worker():
     assert RUNTIME_URL and MIGRATOR_URL
     runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
