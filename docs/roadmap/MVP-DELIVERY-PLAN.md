@@ -48,7 +48,7 @@ As of 2026-12-22 (live GitHub checkpoint):
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Latest M2 code/test checkpoint | `6e1dfa353e8ea38a136dfd2f1d3e51a35ad765ce` (Run #292, all four jobs passed); M1 acceptance evidence remains Run #285 |
+| Latest M2 code/test checkpoint | `1ae77d1035a611050b99eed9cea0a5e9135bb8b3` (Run #293, all four jobs passed); M1 acceptance evidence remains Run #285 |
 | M1-D calendar | Migration 0007, authenticated calendar API, DST-aware evaluator, and bilingual calendar editor implemented and CI-verified |
 | M1-ORG factory profile | Migration 0008, factory language (`ar/en`) and display units (`metric/imperial`), Admin-only scoped settings API and bilingual UI, CI-verified |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
@@ -57,7 +57,7 @@ As of 2026-12-22 (live GitHub checkpoint):
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | **Accepted by Project Owner (2026-12-22)** on Run #285 and the linked M1 checkpoints. M2 plan is owner-approved; **M2-B1 queue foundation implemented and CI-verified in Run #292**. M2-C onward not started. KPI/calendar consumption remains M3; simulation gating/run-to-model-version remains M4 |
+| M1 | **Accepted by Project Owner (2026-12-22)** on Run #285 and the linked M1 checkpoints. M2 plan is owner-approved; **M2-B1 queue foundation implemented and CI-verified in Run #293**. M2-C onward not started. KPI/calendar consumption remains M3; simulation gating/run-to-model-version remains M4 |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -133,11 +133,11 @@ Implement a complete, demonstrable first workflow rather than a collection of di
 
 **Detailed plan:** [`docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`](M2-IMPLEMENTATION-BREAKDOWN.md). **Owner approved (2026-12-22); M2 is In Progress.**
 
-**M2-B1 is implemented and CI-verified** in [Run #292](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51086156326) on `6e1dfa353e8ea38a136dfd2f1d3e51a35ad765ce`: Migration 0010 adds the PostgreSQL `jobs` table; service/Worker implement explicit task allowlisting, claim/lease/heartbeat/Fencing, idempotent enqueue, backoff/orphan recovery, and safe queued cancellation. CI passed 168 Python, 21 PostgreSQL and 15 Node tests; Ruff/PyPA/OSV; Compose/HTTPS/offline image install/SBOM/Grype.
+**M2-B1 is implemented and CI-verified** in [Run #293](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51089644463) on `1ae77d1035a611050b99eed9cea0a5e9135bb8b3`: Migration 0010 adds the PostgreSQL `jobs` table; service/Worker implement explicit task allowlisting, claim/lease/heartbeat/Fencing, idempotent enqueue, backoff/orphan recovery, and safe queued cancellation. CI passed 170 Python, 21 PostgreSQL and 15 Node tests; Ruff/PyPA/OSV; PostgreSQL verifies business writes under the current lease; Python verifies SIGTERM/SIGINT shutdown; Compose/HTTPS/offline image install/SBOM/Grype.
 
 **Important limit:** `JOB_HANDLERS` is intentionally empty. The queue foundation is working, but no synthetic generation or import task handler/API is active yet. M2-C is next (products, parameters, deterministic synthetic generator). M2-D/E/F remain not started.
 
-ADR-0002 is Accepted after the Run #292 reliability tests. Implementation details of ADR-0006 and ADR-0018, private file storage/retention, and the XLSX parser spike remain open before import migrations. No CSV/XLSX import routes have been opened.
+ADR-0002 is Accepted after the Run #292 reliability tests and re-verified with the additional shutdown and transaction-bound fencing tests in Run #293. Implementation details of ADR-0006 and ADR-0018, private file storage/retention, and the XLSX parser spike remain open before import migrations. No CSV/XLSX import routes have been opened.
 
 **Real customer data remains blocked** by the separate M0b gate (key confirmation, tested restore, audit readiness and explicit owner acceptance). Synthetic data is confined to demo factories and clearly marked. M2 does not implement KPIs or simulation; those remain M3/M4.
 
