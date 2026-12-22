@@ -49,7 +49,7 @@ def test_python_calamine_does_not_expose_formula_text_api(tmp_path: Path) -> Non
     source = tmp_path / "formula.xlsx"
     _write_formula_workbook(source)
 
-    workbook = CalamineWorkbook.from_path(source)
+    workbook = CalamineWorkbook.from_path(str(source))
     worksheet = workbook.get_sheet_by_name("production_records")
     values = worksheet.to_python(skip_empty_area=False)
 

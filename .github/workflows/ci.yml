@@ -45,6 +45,7 @@ jobs:
           tests/test_factory_settings_api.py
           tests/test_job_queue.py
           tests/test_worker.py
+          tests/test_xlsx_reader_spike.py
       - name: Enforce minimum patched FastAPI security version
         run: python scripts/check_fastapi_security_floor.py
       - name: Audit runtime dependencies against the PyPA advisory database
