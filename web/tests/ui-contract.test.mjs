@@ -103,3 +103,15 @@ test("the production calendar UI exposes weekly shifts, exceptions, planned stop
   assert.match(app, /headers: \{ "If-Match": state\.calendarEtag \}/);
   assert.match(css, /\.calendar-panel/);
 });
+
+
+test("factory creation and organization-admin settings expose locale and unit profile", function () {
+  assert.match(html, /name="language"/);
+  assert.match(html, /name="unit_system"/);
+  assert.match(html, /id="admin-factory-select"/);
+  assert.match(html, /id="factory-config-summary"/);
+  assert.match(app, /\/api\/v1\/admin\/factories/);
+  assert.match(app, /factorySettingsUpdated/);
+  assert.match(app, /unitImperial/);
+  assert.match(css, /\.admin-factory-settings/);
+});
