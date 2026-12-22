@@ -209,7 +209,8 @@ def test_worker_uses_the_postgresql_queue_and_explicit_handler_registry():
     assert "JOB_HANDLERS" in worker and "allowed_task_types=tuple(handlers)" in worker
     assert "with_for_update(skip_locked=True)" in queue
     assert "lease_token" in queue and "heartbeat_job(" in queue
-    assert "JOB_HANDLERS: dict[str, JobHandler] = {}" in handlers
+    assert "JOB_HANDLERS: dict[str, JobHandler] = {" in handlers
+    assert '"synthetic.generate": _handle_synthetic_generation' in handlers
     assert "app_runtime" in compose
     assert 'IDTP_JOB_LEASE_SECONDS: "60"' in compose
     assert 'IDTP_JOB_HEARTBEAT_SECONDS: "15"' in compose
