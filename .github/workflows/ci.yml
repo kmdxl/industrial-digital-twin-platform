@@ -51,6 +51,11 @@ jobs:
         run: pip-audit --strict --vulnerability-service pypi --requirement backend/requirements-dev.txt
       - name: Audit development dependencies against OSV
         run: pip-audit --strict --vulnerability-service osv --requirement backend/requirements-dev.txt
+      - name: Diagnose Ruff's canonical queue import order
+        working-directory: backend
+        run: |
+          ruff check --fix app/services/job_queue.py
+          git -C .. diff -- backend/app/services/job_queue.py
       - name: Lint Python source and queue implementation
         working-directory: backend
         run: ruff check app migrations tests ../scripts/check_fastapi_security_floor.py
