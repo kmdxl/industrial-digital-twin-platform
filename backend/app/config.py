@@ -19,6 +19,9 @@ class Settings(BaseModel):
     login_failure_window_minutes: int = Field(default=15, ge=1, le=1440)
     login_lock_minutes: int = Field(default=15, ge=1, le=1440)
     trusted_proxy_header: bool = False
+    worker_poll_seconds: float = Field(default=2.0, gt=0, le=60)
+    job_lease_seconds: int = Field(default=60, ge=5, le=3600)
+    job_heartbeat_seconds: int = Field(default=15, ge=1, le=120)
     log_level: str = "INFO"
 
     @property
@@ -41,6 +44,12 @@ class Settings(BaseModel):
                 )
             if not self.secure_cookies:
                 raise ValueError("Secure cookies cannot be disabled in production.")
+        return self
+
+    @model_validator(mode="after")
+    def validate_worker_timing(self) -> "Settings":
+        if self.job_heartbeat_seconds * 2 >= self.job_lease_seconds:
+            raise ValueError("Job heartbeat interval must be less than half the lease timeout.")
         return self
 
 
@@ -70,5 +79,8 @@ def get_settings() -> Settings:
         login_failure_window_minutes=os.getenv("IDTP_LOGIN_FAILURE_WINDOW_MINUTES", 15),
         login_lock_minutes=os.getenv("IDTP_LOGIN_LOCK_MINUTES", 15),
         trusted_proxy_header=_bool_env("IDTP_TRUSTED_PROXY_HEADER", False),
+        worker_poll_seconds=os.getenv("IDTP_WORKER_POLL_SECONDS", 2.0),
+        job_lease_seconds=os.getenv("IDTP_JOB_LEASE_SECONDS", 60),
+        job_heartbeat_seconds=os.getenv("IDTP_JOB_HEARTBEAT_SECONDS", 15),
         log_level=os.getenv("IDTP_LOG_LEVEL", "INFO"),
     )
