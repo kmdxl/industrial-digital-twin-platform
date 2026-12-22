@@ -39,6 +39,7 @@ jobs:
           tests/test_factory_model_versions.py
           tests/test_factory_calendar.py
           tests/test_product_catalog.py
+          tests/test_synthetic_data.py
           tests/test_factory_settings_schema.py
           tests/test_factory_settings_api.py
           tests/test_job_queue.py
