@@ -1442,7 +1442,7 @@ def test_postgres_job_queue_role_privileges_are_minimal():
             )) is True
             assert connection.scalar(text(
                 "SELECT has_table_privilege('app_runtime', 'jobs', 'DELETE')"
-            )) is True
+            )) is False
             assert connection.scalar(text(
                 "SELECT has_table_privilege('app_runtime', 'jobs', 'TRUNCATE')"
             )) is False
