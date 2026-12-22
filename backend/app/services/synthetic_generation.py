@@ -19,7 +19,6 @@ from app.domain.synthetic_data import (
     generate_synthetic_preview,
 )
 from app.models import (
-    Asset,
     DowntimeEvent,
     Factory,
     FactoryModelVersion,
