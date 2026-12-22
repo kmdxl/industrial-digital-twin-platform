@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.config import Settings
+from app.database import Base, build_engine, build_session_factory
+from app.main import create_app
+from app.models import Organization, User
+from app.security import hash_password
+from app.services.auth import issue_initial_setup_token
+
+
+@dataclass
+class TestSystem:
+    client: TestClient
+    engine: Engine
+    session_factory: sessionmaker[Session]
+    settings: Settings
+    setup_token: str
+    admin_id: str | None = None
+    organization_id: str | None = None
+
+
+@pytest.fixture
+
+def system() -> TestSystem:
+    engine = build_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        connection.exec_driver_sql("CREATE TRIGGER audit_log_no_update BEFORE UPDATE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END")
+        connection.exec_driver_sql("CREATE TRIGGER audit_log_no_delete BEFORE DELETE ON audit_log BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END")
+    factory = build_session_factory(engine)
+    settings = Settings(
+        environment="test",
+        database_url="sqlite://",
+        security_pepper="test-pepper-material-that-is-at-least-32-bytes",
+        cookie_secure=False,
+        login_failure_limit=3,
+        login_failure_window_minutes=15,
+        login_lock_minutes=15,
+    )
+    app = create_app(settings, engine_override=engine)
+    client = TestClient(app)
+    with factory() as db:
+        setup_token = issue_initial_setup_token(db)
+    test_system = TestSystem(client, engine, factory, settings, setup_token)
+    try:
+        yield test_system
+    finally:
+        client.close()
+        engine.dispose()
+
+
+def bootstrap_admin(system: TestSystem, *, password: str = "A-Strong-Admin-Pass-2026") -> dict:
+    response = system.client.post(
+        "/api/v1/setup/initial-admin",
+        headers={"X-Setup-Token": system.setup_token},
+        json={
+            "organization_name": "North Plant Group",
+            "organization_slug": "north-plant",
+            "admin_name": "Initial Admin",
+            "admin_email": "admin@example.test",
+            "password": password,
+        },
+    )
+    assert response.status_code == 201, response.text
+    payload = response.json()
+    system.admin_id = payload["admin"]["id"]
+    system.organization_id = payload["organization_id"]
+    return payload
+
+
+def sign_in(system: TestSystem, *, email: str = "admin@example.test", password: str = "A-Strong-Admin-Pass-2026") -> str:
+    response = system.client.post(
+        "/api/v1/auth/login",
+        json={"organization_slug": "north-plant", "email": email, "password": password},
+    )
+    assert response.status_code == 200, response.text
+    csrf = response.json()["csrf_token"]
+    return csrf
+
+
+def csrf_headers(token: str) -> dict[str, str]:
+    return {"X-CSRF-Token": token}
+
+
+def create_factory(system: TestSystem, token: str, *, name: str = "Packaging Factory") -> str:
+    response = system.client.post(
+        "/api/v1/admin/factories",
+        headers=csrf_headers(token),
+        json={"name": name, "timezone": "Europe/Istanbul"},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def insert_user(system: TestSystem, *, org_id: str, email: str, name: str) -> User:
+    with system.session_factory() as db:
+        user = User(
+            organization_id=org_id,
+            email=email,
+            full_name=name,
+            password_hash=hash_password("Temporary-Password-2026"),
+            must_change_password=True,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return user

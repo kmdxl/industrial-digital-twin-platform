@@ -1,0 +1,17 @@
+[project]
+name = "industrial-digital-twin-platform"
+version = "0.1.0"
+description = "Industrial Digital Twin Platform - M0a foundation"
+requires-python = ">=3.13,<3.14"
+license = { text = "Proprietary application; dependencies retain their respective licenses" }
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]

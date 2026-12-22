@@ -1,0 +1,11 @@
+# Versions below are the versions exercised in the current Python 3.13 environment.
+# PostgreSQL driver is pinned from its upstream 3.3.9 release; PostgreSQL-specific
+# integration tests must run in CI / a local PostgreSQL deployment before release.
+fastapi==0.134.0
+starlette==1.3.1
+uvicorn==0.48.0
+SQLAlchemy==2.0.50
+alembic==1.18.4
+argon2-cffi==25.1.0
+pydantic==2.13.5
+psycopg[binary]==3.3.9

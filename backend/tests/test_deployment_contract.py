@@ -1,0 +1,72 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_compose_pins_runtime_images_and_persists_postgres_18_data_root():
+    compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    assert "postgres:18.7-bookworm" in compose
+    assert "nginx:1.30-alpine" in compose
+    assert "idtp_pgdata:/var/lib/postgresql\n" in compose
+    assert "idtp_pgdata:/var/lib/postgresql/data" not in compose
+    assert "internal: true" in compose
+    assert "postgresql+psycopg://app_runtime:" in compose
+    assert "postgresql+psycopg://app_migrator:" in compose
+
+
+def test_only_proxy_publishes_a_host_port():
+    compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    assert "  proxy:\n" in compose
+    assert '"${IDTP_HTTPS_PORT:-8443}:8443"' in compose
+    for service in ("db", "migrate", "api", "worker"):
+        block_start = compose.index(f"  {service}:\n")
+        next_service = compose.find("\n  ", block_start + 4)
+        block = compose[block_start: next_service if next_service != -1 else len(compose)]
+        assert "ports:" not in block, f"{service} must not publish a host port"
+
+
+def test_backend_container_is_non_root_and_read_only_in_compose():
+    dockerfile = (ROOT / "deploy/backend.Dockerfile").read_text(encoding="utf-8")
+    compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    assert "USER 10001:10001" in dockerfile
+    assert compose.count("read_only: true") >= 3
+    assert compose.count("no-new-privileges:true") >= 4
+
+
+def test_api_trusts_real_ip_only_when_explicitly_behind_the_proxy():
+    config = (ROOT / "backend/app/config.py").read_text(encoding="utf-8")
+    compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    assert "trusted_proxy_header: bool = False" in config
+    assert 'trusted_proxy_header=_bool_env("IDTP_TRUSTED_PROXY_HEADER", False)' in config
+    assert 'IDTP_TRUSTED_PROXY_HEADER: "true"' in compose
+
+
+def test_frontend_has_no_external_runtime_assets_or_cdn_references():
+    html = (ROOT / "web/index.html").read_text(encoding="utf-8")
+    js = (ROOT / "web/assets/app.js").read_text(encoding="utf-8")
+    css = (ROOT / "web/assets/app.css").read_text(encoding="utf-8")
+    assert 'dir="rtl"' in html
+    assert 'href="https://' not in html and 'src="https://' not in html
+    assert "https://" not in js
+    assert "https://" not in css
+    assert 'src="/assets/app.js"' in html
+    assert 'href="/assets/app.css"' in html
+
+
+def test_audit_privilege_boundary_is_declared_in_init_sql_and_migration():
+    roles_sql = (ROOT / "deploy/postgres-init/001-roles.sql").read_text(encoding="utf-8")
+    migration = next((ROOT / "backend/migrations/versions").glob("*.py")).read_text(encoding="utf-8")
+    assert "CREATE ROLE app_owner NOLOGIN" in roles_sql
+    assert "GRANT app_owner TO app_migrator" in roles_sql
+    assert "app_runtime" in roles_sql and "app_backup" in roles_sql and "app_maintenance" in roles_sql
+    assert "REVOKE UPDATE, DELETE, TRUNCATE ON TABLE audit_log FROM app_runtime" in migration
+    assert "trg_audit_log_no_update_delete" in migration
+
+
+def test_worker_is_deliberately_idle_until_m2():
+    worker = (ROOT / "backend/app/worker.py").read_text(encoding="utf-8")
+    assert "job queue execution is scheduled for M2" in worker
+    assert "app_runtime" in (ROOT / "compose.yaml").read_text(encoding="utf-8")

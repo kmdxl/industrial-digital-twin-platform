@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Industrial Digital Twin Platform</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">ID</span><div><strong>Industrial Digital Twin</strong><small>Platform · M0a Foundation</small></div></div>
+      <button id="language-toggle" class="language" type="button">English</button>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow" data-i18n="eyebrow">بيئة تشغيل محلية</p>
+      <h1 data-i18n="title">الأساس الصناعي يبدأ من هنا.</h1>
+      <p class="intro" data-i18n="intro">واجهة أولية لإعداد المسؤول وتسجيل الدخول وإدارة جلسة الوصول. لا تتصل المنصة بمعدات المصنع ولا ترسل أوامر تحكم.</p>
+      <div id="system-status" class="status" role="status" aria-live="polite">...</div>
+    </section>
+
+    <section id="setup-panel" class="panel" hidden>
+      <div class="panel-heading"><div><p class="eyebrow" data-i18n="firstRun">الإعداد الأولي</p><h2 data-i18n="setupTitle">إنشاء المؤسسة والمسؤول الأول</h2></div><span class="step">01</span></div>
+      <p class="muted" data-i18n="setupHint">أنشئ رمز الإعداد من سطر أوامر الخادم، ثم أدخله هنا. لا توجد كلمة مرور افتراضية.</p>
+      <form id="setup-form" autocomplete="off">
+        <label><span data-i18n="setupToken">رمز الإعداد لمرة واحدة</span><input name="setupToken" required autocomplete="off"></label>
+        <div class="two-col">
+          <label><span data-i18n="orgName">اسم المؤسسة</span><input name="organizationName" minlength="2" maxlength="160" required></label>
+          <label><span data-i18n="orgSlug">معرّف المؤسسة</span><input name="organizationSlug" minlength="3" maxlength="80" pattern="[a-z0-9][a-z0-9-]*[a-z0-9]" required></label>
+        </div>
+        <div class="two-col">
+          <label><span data-i18n="adminName">اسم المسؤول</span><input name="adminName" minlength="2" maxlength="160" required></label>
+          <label><span data-i18n="adminEmail">البريد الإلكتروني</span><input name="adminEmail" type="email" maxlength="254" required></label>
+        </div>
+        <label><span data-i18n="password">كلمة المرور</span><input name="adminPassword" type="password" minlength="12" maxlength="256" required autocomplete="new-password"></label>
+        <button class="primary" type="submit" data-i18n="createAdmin">إنشاء المسؤول الأول</button>
+      </form>
+    </section>
+
+    <section id="login-panel" class="panel" hidden>
+      <div class="panel-heading"><div><p class="eyebrow" data-i18n="signIn">الدخول المحلي</p><h2 data-i18n="loginTitle">تسجيل الدخول</h2></div><span class="step">02</span></div>
+      <form id="login-form" autocomplete="on">
+        <label><span data-i18n="orgSlug">معرّف المؤسسة</span><input name="organizationSlug" required autocomplete="organization"></label>
+        <label><span data-i18n="adminEmail">البريد الإلكتروني</span><input name="email" type="email" required autocomplete="username"></label>
+        <label><span data-i18n="password">كلمة المرور</span><input name="password" type="password" required autocomplete="current-password"></label>
+        <button class="primary" type="submit" data-i18n="signInButton">دخول</button>
+      </form>
+    </section>
+
+    <section id="account-panel" class="panel" hidden>
+      <div class="panel-heading"><div><p class="eyebrow" data-i18n="sessionActive">جلسة فعالة</p><h2 id="welcome-heading">...</h2></div><span class="live-dot"></span></div>
+      <p id="account-details" class="muted"></p>
+      <div id="password-change" hidden>
+        <h3 data-i18n="changePassword">تغيير كلمة المرور المؤقتة</h3>
+        <form id="password-form">
+          <label><span data-i18n="currentPassword">كلمة المرور الحالية</span><input name="currentPassword" type="password" required></label>
+          <label><span data-i18n="newPassword">كلمة المرور الجديدة</span><input name="newPassword" type="password" minlength="12" required></label>
+          <button class="primary" type="submit" data-i18n="updatePassword">تحديث كلمة المرور</button>
+        </form>
+      </div>
+      <button id="logout-button" class="secondary" type="button" data-i18n="logout">تسجيل الخروج</button>
+    </section>
+
+    <div id="message" class="message" role="status" aria-live="polite"></div>
+    <footer><span>Offline-capable · Read-only factory boundary</span><span>v0.1.0 · M0a</span></footer>
+  </main>
+</body>
+</html>

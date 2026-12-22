@@ -1,0 +1,117 @@
+name: industrial-digital-twin-platform
+
+x-app-env: &app-env
+  IDTP_ENVIRONMENT: production
+  IDTP_DATABASE_URL: postgresql+psycopg://app_runtime:${APP_RUNTIME_PASSWORD}@db:5432/idtp
+  IDTP_SECURITY_PEPPER: ${IDTP_SECURITY_PEPPER:?Run scripts/init-env.py first}
+  IDTP_SESSION_IDLE_MINUTES: "30"
+  IDTP_SESSION_ABSOLUTE_HOURS: "12"
+  IDTP_LOGIN_FAILURE_LIMIT: "5"
+  IDTP_LOGIN_FAILURE_WINDOW_MINUTES: "15"
+  IDTP_LOGIN_LOCK_MINUTES: "15"
+  IDTP_TRUSTED_PROXY_HEADER: "true"
+  IDTP_LOG_LEVEL: INFO
+
+services:
+  db:
+    image: postgres:18.7-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: idtp
+      POSTGRES_USER: idtp_bootstrap
+      POSTGRES_PASSWORD: ${POSTGRES_BOOTSTRAP_PASSWORD:?Run scripts/init-env.py first}
+      APP_MIGRATOR_PASSWORD: ${APP_MIGRATOR_PASSWORD:?Run scripts/init-env.py first}
+      APP_RUNTIME_PASSWORD: ${APP_RUNTIME_PASSWORD:?Run scripts/init-env.py first}
+      APP_BACKUP_PASSWORD: ${APP_BACKUP_PASSWORD:?Run scripts/init-env.py first}
+      APP_MAINTENANCE_PASSWORD: ${APP_MAINTENANCE_PASSWORD:?Run scripts/init-env.py first}
+    volumes:
+      - idtp_pgdata:/var/lib/postgresql
+      - ./deploy/postgres-init/001-roles.sql:/docker-entrypoint-initdb.d/001-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U idtp_bootstrap -d idtp"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [idtp-private]
+    security_opt:
+      - no-new-privileges:true
+
+  migrate:
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+    restart: "no"
+    environment:
+      IDTP_ENVIRONMENT: production
+      IDTP_DATABASE_URL: postgresql+psycopg://app_migrator:${APP_MIGRATOR_PASSWORD:?Run scripts/init-env.py first}@db:5432/idtp
+      IDTP_SECURITY_PEPPER: ${IDTP_SECURITY_PEPPER:?Run scripts/init-env.py first}
+    command: ["alembic", "-c", "alembic.ini", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [idtp-private]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+
+  api:
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3).read()"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+      start_period: 15s
+    networks: [idtp-private]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+
+  worker:
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+    restart: unless-stopped
+    environment: *app-env
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [idtp-private]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+
+  proxy:
+    image: nginx:1.30-alpine
+    restart: unless-stopped
+    ports:
+      - "${IDTP_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/tls:/etc/nginx/tls:ro
+      - ./web:/srv/web:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    security_opt: [no-new-privileges:true]
+    networks: [idtp-private]
+
+networks:
+  idtp-private:
+    internal: true
+
+volumes:
+  idtp_pgdata:
