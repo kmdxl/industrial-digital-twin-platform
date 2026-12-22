@@ -43,6 +43,10 @@ class JobQueueDialectError(RuntimeError):
     """Raised when a PostgreSQL-only queue operation is used on another database."""
 
 
+class JobLeaseLostError(JobQueueError):
+    """Raised when a handler attempts a write after its lease is no longer current."""
+
+
 @dataclass(frozen=True, slots=True)
 class JobLease:
     id: str
@@ -243,6 +247,38 @@ def claim_next_job(
         lease_token=token,
         locked_by=worker_id,
     )
+
+
+def lock_current_job_lease(
+    db: Session,
+    *,
+    lease: JobLease,
+    lease_timeout_seconds: int = 60,
+    now: datetime | None = None,
+) -> Job:
+    """Lock and verify the current lease inside the caller's business-write transaction.
+
+    A handler must call this before writing domain rows and keep the transaction open
+    through those writes. The row lock prevents a concurrent worker from taking over
+    the lease until the handler's transaction commits or rolls back.
+    """
+    _require_postgresql(db)
+    current = _aware_utc(now)
+    job = db.scalar(
+        select(Job)
+        .where(
+            _lease_is_current(
+                lease.id,
+                lease.lease_token,
+                now=current,
+                lease_timeout_seconds=lease_timeout_seconds,
+            )
+        )
+        .with_for_update()
+    )
+    if job is None:
+        raise JobLeaseLostError("The job lease is no longer current.")
+    return job
 
 
 def heartbeat_job(
