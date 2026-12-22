@@ -36,6 +36,8 @@ from app.services.governance import (
     grant_admin_role,
     remove_admin_role,
     remove_factory_role,
+    list_factory_settings,
+    update_factory_settings,
 )
 
 router = APIRouter(prefix="/api/v1")
@@ -79,8 +81,12 @@ class LoginPayload(BaseModel):
 
 
 class FactoryPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str = Field(min_length=2, max_length=160)
     timezone: str = Field(min_length=1, max_length=80)
+    language: Literal["ar", "en"]
+    unit_system: Literal["metric", "imperial"]
 
     @field_validator("name", "timezone")
     @classmethod
@@ -108,6 +114,13 @@ class UserPayload(BaseModel):
         if not value.strip():
             raise ValueError("A non-empty name is required.")
         return value.strip()
+
+
+class FactorySettingsPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    language: Literal["ar", "en"]
+    unit_system: Literal["metric", "imperial"]
 
 
 class FactoryMembershipPayload(BaseModel):
@@ -487,6 +500,8 @@ def admin_create_factory(
             context,
             name=payload.name,
             timezone_name=payload.timezone,
+            language=payload.language,
+            unit_system=payload.unit_system,
             source_ip=source_ip(request, _settings(request)),
         )
     except IntegrityError as exc:
@@ -502,8 +517,57 @@ def admin_create_factory(
         "id": factory.id,
         "name": factory.name,
         "timezone": factory.timezone,
+        "language": factory.language,
+        "unit_system": factory.unit_system,
         "is_demo": factory.is_demo,
         "status": factory.status,
+    }
+
+
+@router.get("/admin/factories")
+def admin_list_factory_settings(
+    context: Annotated[AuthContext, Depends(get_context)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    factories = list_factory_settings(db, context)
+    return {
+        "items": [
+            {
+                "id": item.id,
+                "name": item.name,
+                "timezone": item.timezone,
+                "language": item.language,
+                "unit_system": item.unit_system,
+                "is_demo": item.is_demo,
+            }
+            for item in factories
+        ]
+    }
+
+
+@router.put("/admin/factories/{factory_id}/settings")
+def admin_update_factory_settings(
+    factory_id: str,
+    payload: FactorySettingsPayload,
+    request: Request,
+    context: Annotated[AuthContext, Depends(get_context)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    factory = update_factory_settings(
+        db,
+        context,
+        factory_id=factory_id,
+        language=payload.language,
+        unit_system=payload.unit_system,
+        source_ip=source_ip(request, _settings(request)),
+    )
+    return {
+        "id": factory.id,
+        "name": factory.name,
+        "timezone": factory.timezone,
+        "language": factory.language,
+        "unit_system": factory.unit_system,
+        "is_demo": factory.is_demo,
     }
 
 
@@ -551,6 +615,8 @@ def read_factory(
         "id": factory.id,
         "name": factory.name,
         "timezone": factory.timezone,
+        "language": factory.language,
+        "unit_system": factory.unit_system,
         "is_demo": factory.is_demo,
         "status": factory.status,
         "your_role": membership.role,
