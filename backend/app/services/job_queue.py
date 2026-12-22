@@ -144,6 +144,8 @@ def enqueue_job(
             )
         )
         if existing is not None:
+            if existing.payload != safe_payload or existing.max_attempts != max_attempts:
+                raise JobQueueError("unique_key already exists with a different job definition.")
             return existing
 
     job = Job(
