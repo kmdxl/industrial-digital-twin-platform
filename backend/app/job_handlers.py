@@ -11,6 +11,13 @@ from app.services.job_queue import JobLease
 
 @dataclass(frozen=True, slots=True)
 class JobContext:
+    """Scope all handler access to lease IDs and fence domain writes in-transaction.
+
+    Handlers must be idempotent. Before writing business rows, call
+    lock_current_job_lease() using a Session from session_factory and keep
+    that transaction open through the writes.
+    """
+
     lease: JobLease
     session_factory: sessionmaker[Session]
 
