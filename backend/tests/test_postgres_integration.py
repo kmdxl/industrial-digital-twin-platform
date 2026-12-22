@@ -41,6 +41,7 @@ from app.services.factory_model_publication import (
     snapshot_sha256,
 )
 from app.services.factory_template import apply_packaging_template
+from app.worker import run_once
 from app.services.job_queue import (
     JobLeaseLostError,
     claim_next_job,
@@ -983,7 +984,7 @@ def test_postgres_job_queue_competing_workers_claim_one_job_once():
                 job_id = job.id
 
         barrier = Barrier(2)
-        claim_time = utc_now() + timedelta(seconds=1)
+        claim_time = utc_now() + timedelta(seconds=10)
 
         def claim(worker_id: str):
             barrier.wait(timeout=10)
@@ -1020,7 +1021,7 @@ def test_postgres_job_queue_reclaims_expired_lease_and_fences_old_worker():
     runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
     try:
         organization_id, factory_id = _create_job_queue_factory(runtime_engine)
-        start = utc_now()
+        start = utc_now() + timedelta(seconds=10)
         with Session(runtime_engine) as db:
             with db.begin():
                 job = enqueue_job(
@@ -1191,6 +1192,47 @@ def test_postgres_job_queue_retries_then_marks_an_orphaned_exhausted_job_failed(
             assert stored.attempts == 2
             assert stored.last_error_code == "LEASE_EXHAUSTED"
             assert stored.lease_token is None
+    finally:
+        runtime_engine.dispose()
+
+
+def test_postgres_worker_executes_only_registered_task_handlers():
+    assert RUNTIME_URL and MIGRATOR_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        organization_id, factory_id = _create_job_queue_factory(runtime_engine)
+        with Session(runtime_engine) as db:
+            with db.begin():
+                job = enqueue_job(
+                    db,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
+                    task_type="synthetic.generate",
+                    payload={"profile": "steady", "seed": 55},
+                )
+                job_id = job.id
+
+        handled = []
+
+        def handler(context):
+            handled.append((context.lease.id, context.lease.organization_id))
+            return {"generated": True}
+
+        worked = run_once(
+            lambda: Session(runtime_engine),
+            worker_id="registered-handler-worker",
+            handlers={"synthetic.generate": handler},
+            lease_timeout_seconds=60,
+            heartbeat_seconds=15,
+        )
+        assert worked is True
+        assert handled == [(job_id, organization_id)]
+
+        with Session(runtime_engine) as db:
+            stored = db.get(Job, job_id)
+            assert stored is not None
+            assert stored.status == "succeeded"
+            assert stored.result_json == {"generated": True}
     finally:
         runtime_engine.dispose()
 
