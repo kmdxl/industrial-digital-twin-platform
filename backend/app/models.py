@@ -14,6 +14,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    Numeric,
     String,
     UniqueConstraint,
     text,
@@ -516,6 +517,237 @@ class MachineProductParameter(Base):
     effective_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     effective_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+SOURCE_KINDS = ("synthetic", "imported_historical")
+MEASUREMENT_BATCH_TYPES = ("synthetic_generation", "historical_import")
+MEASUREMENT_BATCH_STATUSES = ("queued", "succeeded", "failed", "voided")
+
+
+class ImportBatch(Base):
+    """Immutable source/provenance identity for one measurement-generation or import batch."""
+
+    __tablename__ = "import_batches"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_import_batches_factory_org",
+        ),
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id", "model_version_number"],
+            [
+                "factory_model_versions.factory_id",
+                "factory_model_versions.organization_id",
+                "factory_model_versions.version_number",
+            ],
+            ondelete="RESTRICT",
+            name="fk_import_batches_model_version_scope",
+        ),
+        ForeignKeyConstraint(
+            ["created_by_user_id", "organization_id"],
+            ["users.id", "users.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_import_batches_actor_org",
+        ),
+        UniqueConstraint(
+            "id", "factory_id", "organization_id", "source_kind",
+            name="uq_import_batches_measurement_scope",
+        ),
+        UniqueConstraint(
+            "factory_id", "organization_id", "request_key",
+            name="uq_import_batches_request_key",
+        ),
+        CheckConstraint(
+            _sql_in("source_kind", SOURCE_KINDS),
+            name="ck_import_batches_source_kind",
+        ),
+        CheckConstraint(
+            _sql_in("batch_type", MEASUREMENT_BATCH_TYPES),
+            name="ck_import_batches_type",
+        ),
+        CheckConstraint(
+            "(batch_type = 'synthetic_generation' AND source_kind = 'synthetic') OR "
+            "(batch_type = 'historical_import' AND source_kind = 'imported_historical')",
+            name="ck_import_batches_type_source",
+        ),
+        CheckConstraint(
+            _sql_in("status", MEASUREMENT_BATCH_STATUSES),
+            name="ck_import_batches_status",
+        ),
+        CheckConstraint("length(request_key) BETWEEN 1 AND 128", name="ck_import_batches_request_key"),
+        CheckConstraint("length(request_digest) = 64", name="ck_import_batches_request_digest"),
+        CheckConstraint("length(model_snapshot_digest) = 64", name="ck_import_batches_snapshot_digest"),
+        CheckConstraint("model_version_number >= 1", name="ck_import_batches_model_version"),
+        CheckConstraint("seed >= 0", name="ck_import_batches_seed"),
+        CheckConstraint("slot_minutes BETWEEN 5 AND 1440", name="ck_import_batches_slot_minutes"),
+        CheckConstraint("period_end > period_start", name="ck_import_batches_period"),
+        CheckConstraint(
+            "production_record_count >= 0 AND measurement_gap_count >= 0 AND downtime_event_count >= 0",
+            name="ck_import_batches_counts",
+        ),
+        CheckConstraint(
+            "configuration_digest IS NULL OR length(configuration_digest) = 64",
+            name="ck_import_batches_configuration_digest",
+        ),
+        Index("ix_import_batches_factory_created", "organization_id", "factory_id", "created_at"),
+        Index("ix_import_batches_status_created", "status", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    batch_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued", server_default=text("'queued'"))
+    request_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    profile: Mapped[str] = mapped_column(String(40), nullable=False)
+    seed: Mapped[Decimal] = mapped_column(Numeric(20, 0), nullable=False)
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    slot_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    model_version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    model_snapshot_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    generator_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    generator_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    configuration_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    production_record_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    measurement_gap_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    downtime_event_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    last_error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ProductionRecord(Base):
+    """Append-only production measurement with factory-scoped source provenance."""
+
+    __tablename__ = "production_records"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_production_records_factory_org",
+        ),
+        ForeignKeyConstraint(
+            ["import_batch_id", "factory_id", "organization_id", "source_kind"],
+            [
+                "import_batches.id",
+                "import_batches.factory_id",
+                "import_batches.organization_id",
+                "import_batches.source_kind",
+            ],
+            ondelete="RESTRICT",
+            name="fk_production_records_batch_source_scope",
+        ),
+        ForeignKeyConstraint(
+            ["line_asset_id", "factory_id", "organization_id"],
+            ["assets.id", "assets.factory_id", "assets.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_production_records_line_scope",
+        ),
+        ForeignKeyConstraint(
+            ["machine_asset_id", "factory_id", "organization_id"],
+            ["assets.id", "assets.factory_id", "assets.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_production_records_machine_scope",
+        ),
+        ForeignKeyConstraint(
+            ["product_id", "factory_id", "organization_id"],
+            ["products.id", "products.factory_id", "products.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_production_records_product_scope",
+        ),
+        CheckConstraint(_sql_in("source_kind", SOURCE_KINDS), name="ck_production_records_source_kind"),
+        CheckConstraint("period_end > period_start", name="ck_production_records_period"),
+        CheckConstraint(
+            "total_count >= 0 AND good_count >= 0 AND reject_count >= 0 "
+            "AND total_count = good_count + reject_count",
+            name="ck_production_records_counts",
+        ),
+        CheckConstraint("length(trim(unit)) BETWEEN 1 AND 32", name="ck_production_records_unit"),
+        UniqueConstraint(
+            "factory_id", "machine_asset_id", "product_id", "period_start", "period_end",
+            name="uq_production_records_natural_period",
+        ),
+        Index("ix_production_records_factory_period", "organization_id", "factory_id", "period_start", "period_end"),
+        Index("ix_production_records_batch", "import_batch_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    import_batch_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    source_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    line_asset_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    machine_asset_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    product_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    total_count: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    good_count: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    reject_count: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    unit: Mapped[str] = mapped_column(String(32), nullable=False)
+
+
+class DowntimeEvent(Base):
+    """Append-only downtime measurement with factory-scoped source provenance."""
+
+    __tablename__ = "downtime_events"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_downtime_events_factory_org",
+        ),
+        ForeignKeyConstraint(
+            ["import_batch_id", "factory_id", "organization_id", "source_kind"],
+            [
+                "import_batches.id",
+                "import_batches.factory_id",
+                "import_batches.organization_id",
+                "import_batches.source_kind",
+            ],
+            ondelete="RESTRICT",
+            name="fk_downtime_events_batch_source_scope",
+        ),
+        ForeignKeyConstraint(
+            ["machine_asset_id", "factory_id", "organization_id"],
+            ["assets.id", "assets.factory_id", "assets.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_downtime_events_machine_scope",
+        ),
+        CheckConstraint(_sql_in("source_kind", SOURCE_KINDS), name="ck_downtime_events_source_kind"),
+        CheckConstraint("end_time > start_time", name="ck_downtime_events_period"),
+        CheckConstraint("category IN ('planned', 'unplanned')", name="ck_downtime_events_category"),
+        CheckConstraint("length(trim(reason_code)) BETWEEN 1 AND 64", name="ck_downtime_events_reason_code"),
+        CheckConstraint("length(trim(reason_text)) BETWEEN 1 AND 500", name="ck_downtime_events_reason_text"),
+        UniqueConstraint(
+            "factory_id", "machine_asset_id", "start_time", "end_time",
+            name="uq_downtime_events_natural_period",
+        ),
+        Index("ix_downtime_events_factory_period", "organization_id", "factory_id", "start_time", "end_time"),
+        Index("ix_downtime_events_batch", "import_batch_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    import_batch_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    source_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    machine_asset_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    start_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    end_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    category: Mapped[str] = mapped_column(String(16), nullable=False)
+    reason_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    reason_text: Mapped[str] = mapped_column(String(500), nullable=False)
 
 
 class FlowLink(Base):
