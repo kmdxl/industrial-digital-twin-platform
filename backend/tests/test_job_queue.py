@@ -146,12 +146,11 @@ def test_only_queued_jobs_can_be_cancelled(system):
             )
 
     with system.session_factory() as db:
-        cancelled = db.get(Job, queued_id)
-        assert cancelled is not None
-        assert cancelled.status == "cancelled"
-        assert cancelled.completed_at is not None
-
         with db.begin():
+            cancelled = db.get(Job, queued_id)
+            assert cancelled is not None
+            assert cancelled.status == "cancelled"
+            assert cancelled.completed_at is not None
             assert not cancel_queued_job(
                 db,
                 job_id=queued_id,
