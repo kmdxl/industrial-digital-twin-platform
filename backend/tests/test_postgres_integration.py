@@ -1039,9 +1039,9 @@ def test_postgres_job_queue_distributes_many_jobs_across_concurrent_workers():
 
         def consume(worker_number: int):
             worker_id = f"parallel-worker-{worker_number}"
-            barrier.wait(timeout=10)
             processed = []
             while True:
+                barrier.wait(timeout=10)
                 with Session(runtime_engine) as db:
                     with db.begin():
                         lease = claim_next_job(
@@ -1072,6 +1072,7 @@ def test_postgres_job_queue_distributes_many_jobs_across_concurrent_workers():
         assert len(processed_ids) == 24
         assert len(set(processed_ids)) == 24
         assert set(processed_ids) == expected_ids
+        assert all(len(worker_results) == 4 for worker_results in results)
 
         with Session(runtime_engine) as db:
             assert db.scalar(
