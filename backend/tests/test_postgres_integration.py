@@ -337,7 +337,7 @@ def test_postgres_m1_catalogue_privileges_and_physical_schema():
         with migrator_engine.connect() as connection:
             connection.exec_driver_sql("SET ROLE app_owner")
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0009_m1_asset_attrs"
+                "0010_m2_job_queue"
             )
             assert connection.scalar(text(
                 "SELECT EXISTS (SELECT 1 FROM pg_constraint "
@@ -1230,7 +1230,7 @@ def test_postgres_job_queue_retries_then_marks_an_orphaned_exhausted_job_failed(
     runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
     try:
         organization_id, factory_id = _create_job_queue_factory(runtime_engine)
-        start = utc_now()
+        start = utc_now() + timedelta(seconds=10)
         with Session(runtime_engine) as db:
             with db.begin():
                 job = enqueue_job(
@@ -1375,9 +1375,5 @@ def test_postgres_job_queue_role_privileges_are_minimal():
             assert connection.scalar(text(
                 "SELECT has_table_privilege('app_maintenance', 'jobs', 'SELECT')"
             )) is False
-        with runtime_engine.connect() as connection:
-            assert connection.scalar(text(
-                "SELECT version_num FROM alembic_version"
-            )) == "0010_m2_job_queue"
     finally:
         runtime_engine.dispose()
