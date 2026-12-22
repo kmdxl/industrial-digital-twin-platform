@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import signal
 import socket
 import threading
@@ -153,7 +154,7 @@ def main() -> None:
 
     engine = build_engine(settings.database_url)
     session_factory = build_session_factory(engine)
-    worker_id = f"{socket.gethostname()}:{__import__('os').getpid()}"[:128]
+    worker_id = f"{socket.gethostname()}:{os.getpid()}"[:128]
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
