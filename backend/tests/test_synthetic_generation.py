@@ -66,7 +66,7 @@ def _add_product_and_parameters(system, factory_id: str, csrf: str) -> tuple[str
                 "product_id": product_id,
                 "ideal_cycle_time": "1.25",
                 "cycle_time_unit": "s",
-                "effective_from": "2026-11-01T00:00:00+00:00",
+                "effective_from": "2026-11-01T00:00:00+03:00",
                 "effective_to": None,
             },
         )
@@ -96,6 +96,7 @@ def test_demo_factory_synthetic_generation_is_queued_idempotently_and_scoped(sys
     first_batch = first.json()
     assert first_batch["status"] == "queued"
     assert first_batch["source_kind"] == "synthetic"
+    assert len(first_batch["catalog_digest"]) == 64
     assert first_batch["batch_type"] == "synthetic_generation"
     assert first_batch["model_version_number"] == model_version["version_number"]
     assert first_batch["model_snapshot_digest"] == model_version["snapshot_digest"]
