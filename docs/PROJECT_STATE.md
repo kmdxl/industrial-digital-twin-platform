@@ -19,7 +19,7 @@
 - **Grype (تفاصيل Run #283 التاريخية):** تقرير فقط لا بوابة فشل. سجّل آنذاك عبر الصور الخمس 1,351 مطابقة حزم/تنبيه، و229 معرّف CVE فريداً، و587 نتيجة فريدة على مستوى الحزمة والإصدار؛ التوزيع 5 Critical و44 High و102 Medium و18 Low و60 Negligible، مع 30 مطابقة CPE fallback. هذه مطابقات للفحص والتقصّي وليست إثباتاً مستقلاً لقابلية الاستغلال. تقارير Run #285 مرفوعة كـartifact مستقل دون نقل هذه الأرقام إليها.
 - **Artifacts:** Run #285: SBOM `17552265134` وتقارير الثغرات `17550838459`. ويظل دليل FR-MOD-06 التفصيلي في Run #283.
 - **قرار المالك:** قُبلت M1 صراحةً في 2026-12-22؛ سجل القرار `docs/reviews/M1-owner-acceptance-2026-12-22.md`. القبول يغلق بوابة M1 على الأدلة والحدود المسجلة ولا يغيّر حالة ADRs المقترحة تلقائياً.
-- **M2:** الخطة التفصيلية في `docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md` معتمدة من المالك. اكتمل M2-B1 (الطابور والعامل) في Run #292؛ M2-C وما بعدها لم تبدأ. لا توجد handlers أعمال مسجلة بعد، ولم تُفتح مسارات الاستيراد أو البيانات الحقيقية.
+- **M2:** الخطة التفصيلية في `docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md` معتمدة من المالك. اكتمل M2-B1 (الطابور والعامل) وتأكدت اختبارات الإيقاف وكتابة الأعمال في Run #293؛ M2-C وما بعدها لم تبدأ. لا توجد handlers أعمال مسجلة بعد، ولم تُفتح مسارات الاستيراد أو البيانات الحقيقية.
 - **الحدود المرحّلة:** ربط كل simulation run بنسخة نموذج ثابتة وبوابة المحاكاة للطوبولوجيا/الفترات تبقيان M4؛ استهلاك تقويم المصنع في KPIs يبقى M3. لا يُنشأ جدول تشغيل مؤقت ضمن M1.
 - **حالات مستقلة:** قبول M0a النهائي ما زال بيد المالك. ADR-0002 Accepted بعد Run #292؛ تفاصيل ADR-0006 التنفيذية وADR-0018 تبقيان Proposed، كما تبقى ADR-0003/0004/0008/0022/0023 على حالاتها المسجلة إلى أن تُراجع كل على حدة.
 
@@ -27,13 +27,14 @@
 
 - **الخطة:** `docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`، اعتمدها المالك في 2026-12-22.
 - **الحالة:** M2 In Progress؛ **M2-B1 Implemented + CI-Verified**. M2-C/M2-D/M2-E/M2-F لم تبدأ.
-- **Run #292:** [GitHub Actions](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51086156326) على code commit `6e1dfa353e8ea38a136dfd2f1d3e51a35ad765ce`; الوظائف الأربع نجحت.
-- **التحقق:** 168 Python tests، و21 PostgreSQL integration tests على PostgreSQL 18، و15 Node tests؛ Ruff وFastAPI security floor وتدقيقات PyPA/OSV نجحت. Compose/HTTPS والعزل وإعادة تثبيت الصور Offline وSyft/Grype والتقارير/التنظيف نجحت.
+- **Run #293:** [GitHub Actions](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51089644463) على commit `1ae77d1035a611050b99eed9cea0a5e9135bb8b3`; الوظائف الأربع نجحت.
+- **التحقق:** 170 Python tests، و21 PostgreSQL integration tests على PostgreSQL 18، و15 Node tests؛ Ruff وFastAPI security floor وتدقيقات PyPA/OSV نجحت. اختبارات جديدة تثبت إيقاف Worker عند SIGTERM/SIGINT وقفل lease الحالي داخل معاملة كتابة بيانات الأعمال. Compose/HTTPS والعزل وإعادة تثبيت الصور Offline وSyft/Grype والتقارير/التنظيف نجحت.
 - **Migration 0010:** جدول `jobs`، scope مركب للمنظمة/المصنع، task/status/lease constraints، وفهارس الطابور. التطبيق `app_runtime` SELECT/INSERT/UPDATE فقط، النسخ `app_backup` SELECT فقط، وPUBLIC/maintenance بلا صلاحيات.
-- **Queue contract:** SKIP LOCKED، lease/heartbeat/Fencing، idempotent enqueue، backoff/max attempts، orphan recovery، explicit task registry، ورفض payload/result غير الآمن. اختبارات PostgreSQL غطت 24 مهمة/6 عمال ومنع العامل القديم.
-- **حد التحقق:** اختبارات تنافس تكاملية محدودة وليست اختبار حمل مستدام أو SLO إنتاجي. كما أن `JOB_HANDLERS` فارغة حالياً، لذلك لا توجد مهام استيراد/توليد أعمال نشطة.
+- **Queue contract:** SKIP LOCKED، lease/heartbeat/Fencing، idempotent enqueue، backoff/max attempts، orphan recovery، explicit task registry، ورفض payload/result غير الآمن. اختبارات PostgreSQL غطت 24 مهمة/6 عمال ومنع العامل القديم، وأثبتت قفل lease داخل معاملة كتابة المجال.
+- **Artifacts Run #293:** SBOM `17560945402` وتقارير Grype `17560423044`. Grype report-only؛ 1,351 package/advisory matches، و229 CVE IDs، و587 package findings؛ 5 Critical و44 High و102 Medium و18 Low و60 Negligible، مع 30 CPE fallback. هذه نتائج فرز وليست دليلاً على قابلية الاستغلال.
+- **حد التحقق:** اختبارات التنافس تكاملية ومحدودة وليست اختبار حمل مستدام أو SLO إنتاجي. كما أن `JOB_HANDLERS` فارغة حالياً، لذلك لا توجد مهام استيراد/توليد أعمال نشطة.
 - **M0a:** قبولها النهائي ما زال مستقلاً وبيد المالك. **M0b:** لم تبدأ/لم تُقبل؛ بيانات العملاء الحقيقية تظل مغلقة خادمياً.
-- **ADR-0002:** Accepted بموافقة المالك بعد Run #292. تفاصيل ADR-0006 التنفيذية وADR-0018 تبقيان Proposed. تخزين/احتفاظ الملفات وتجربة XLSX ما زالا مطلوبين قبل الاستيراد.
+- **ADR-0002:** Accepted بموافقة المالك بعد Run #292، وأعيد تعزيز أدلة التحقق في Run #293. تفاصيل ADR-0006 التنفيذية وADR-0018 تبقيان Proposed. تخزين/احتفاظ الملفات وتجربة XLSX ما زالا مطلوبين قبل الاستيراد.
 ---
 
 ## 0.1 سجل M0a الأمني التاريخي (2026-12-19)
