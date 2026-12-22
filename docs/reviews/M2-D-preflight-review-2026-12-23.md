@@ -1,8 +1,8 @@
 # M2-D Preflight Review — 2026-12-23
 
-**Status:** Preflight review updated 2026-12-23. The owner accepted the original-file retention lifecycle in ADR-0024 / DEC-OPS-04; the numeric period remains open as DEC-OPS-05. ADR-0018 remains Proposed. No authorization for historical customer-data ingestion is implied.
+**Status:** Updated 2026-12-23. The owner accepted ADR-0018 v0.4 / DEC-ING-01 and the original-file retention lifecycle / DEC-OPS-04. The numeric retention period remains open as DEC-OPS-05. No authorization for historical customer-data ingestion is implied.
 **Branch:** `feature/mvp-demo-slice`
-**Latest CI baseline:** [Run #373](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51181121653) on `216173ae1a844d20ab341f4c4ed2775eb0934d10`, all four jobs successful: 190 Python, 30 PostgreSQL 18, 15 Node.
+**Latest CI baseline:** [Run #375](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51184447439) on `9bba13962e014020a95464d19e988c678740ecf2`, all four jobs successful: 190 Python, 30 PostgreSQL 18, 15 Node.
 
 ## 1. Current implementation boundary
 
@@ -16,14 +16,17 @@ The core safety rule should remain unchanged: production and downtime coverage a
 
 The proposed states `valid`, `invalid_rejected_rows`, `confirmed_after_review`, and `voided`, and the rule that partial-row rejection blocks coverage until an explicit Factory Manager review, are directionally sound.
 
-### Clarifications needed before acceptance
+### Owner-approved semantics (ADR-0018 v0.4 / DEC-ING-01)
 
-1. **Intersection is not necessarily complete coverage.** The current production rule asks for at least one record intersecting each planned production interval. If records may cover only part of a planned interval, a small overlap could satisfy the test while leaving a time gap. Define whether rows are required to match declared slots exactly, or whether the union of accepted record intervals must cover the full planned interval without gaps. Explicit `total_count = 0` remains a real, accepted record, not a missing record.
-2. **Freeze the interpretation context.** Specify which published factory-model version and calendar revision define the machine scope and planned production intervals for each imported period. If coverage is deliberately re-evaluated against the current calendar, record that behavior and its effect on historical KPI reproducibility.
-3. **Specify boundaries and partial overlaps.** Use half-open intervals `[start, end)`; state whether a row crossing the declared coverage boundary is rejected rather than clipped. Keep factory timezone and UTC normalization rules aligned with `docs/import-templates.md`.
-4. **Void and concurrency.** Recompute only the same coverage type from non-voided, accepted batches. Define the transactional lock/serialization rule so two concurrent void/confirm operations cannot publish inconsistent coverage. Do not delete measurement or audit history as a side effect of voiding.
+The owner approved the following rules on 2026-12-23:
 
-**Recommendation:** retain the two-axis design and the conservative meaning of missing data, but resolve these clarifications in ADR-0018 before creating a coverage table or enabling M2-D.
+1. **Complete interval coverage:** a mere intersection is insufficient. The union of accepted, non-voided production-record intervals must cover every scheduled-work instant for each in-scope machine inside the declared coverage window, with no gaps. A `total_count = 0` record covers its complete interval.
+2. **Pinned interpretation context:** each coverage evaluation is bound to the published factory-model version/digest and the production-line calendar identifier, revision, and reproducible snapshot/digest. A historical import must not be silently reinterpreted against a later calendar revision.
+3. **Time boundaries:** intervals are half-open `[start, end)` and normalized to UTC. Records crossing the declared coverage boundary are rejected, not silently clipped. Imported downtime events do not reduce production-coverage requirements.
+4. **Independent axes:** production and downtime coverage remain independent. A production import cannot establish that no downtime occurred.
+5. **Review and Void:** rejected-row coverage remains invalid until an authorized, audited Factory Manager confirmation. Confirmation does not restore rejected rows. Void/confirmation/recalculation are serialized by scope and coverage type and published atomically.
+
+The accepted semantic contract is not an implementation claim. Coverage tables, API/service logic, transaction locking, and concurrency tests remain unimplemented and must be delivered and verified within M2-D.
 
 ## 3. Private file-storage proposal
 
@@ -74,4 +77,6 @@ Write to a temporary file with restrictive permissions, calculate the digest whi
 
 ## 6. Scope and next gate
 
-No import endpoint, production parser dependency, upload volume, coverage table, or historical-data write path is introduced by this review. M0b remains closed. The retention lifecycle principle is accepted in ADR-0024, but DEC-OPS-05 (numeric duration), ADR-0018, the private-volume implementation, and the remaining XLSX ZIP/XML/resource-limit tests must be completed before production ingestion or the M2-D design is frozen.
+## 6. Scope and next gate
+
+No import endpoint, production parser dependency, upload volume, coverage table, or historical-data write path is introduced by this review. ADR-0018 semantics are owner-accepted, but coverage implementation and concurrency tests remain open. M0b remains closed. DEC-OPS-05 (numeric retention duration), private-volume/metadata implementation, and the remaining XLSX ZIP/XML/resource-limit tests must be completed before production ingestion or the M2-D design is frozen.

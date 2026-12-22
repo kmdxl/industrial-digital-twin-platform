@@ -4,7 +4,7 @@
 **Working branch:** `feature/mvp-demo-slice`  
 **Plan date:** 2026-12-23  
 **Plan status:** **Owner-approved (2026-12-22)**; implementation breakdown is the active M2 reference  
-**Implementation status:** **In progress** — M2-B1, M2-C1, M2-C2 and M2-C3 implemented and CI-verified (latest full verification: Run #373, commit `216173ae`). XLSX spike baseline CI-verified; M2-D through M2-F have not started  
+**Implementation status:** **In progress** — M2-B1, M2-C1, M2-C2 and M2-C3 implemented and CI-verified (latest full verification: Run #375, commit `9bba139`). ADR-0018 / DEC-ING-01 and ADR-0024 / DEC-OPS-04 owner-accepted; XLSX baseline spike CI-verified; M2-D through M2-F have not started  
 **Entry condition:** M1 accepted by the Project Owner on 2026-12-22. M0a acceptance remains a separate, pending gate.
 
 > هذه الوثيقة خطة تنفيذ تفصيلية وليست تفويضاً تلقائياً لتغيير حالات ADR أو تجاوز بوابات M0a/M0b. لا تُعد أي مرحلة من M2 منفذة لمجرد وجود خطة أو واجهة.
@@ -20,7 +20,7 @@
 ## 2. بوابات وحالة المشروع
 
 - **M1:** Accepted بموافقة المالك بتاريخ 2026-12-22. سجل القبول: `docs/reviews/M1-owner-acceptance-2026-12-22.md`.
-- **M2:** قيد التنفيذ؛ M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. Run #368 يثبت مسار C3؛ وRun #373 نجح 4/4 على commit `216173ae` مع 190 Python و30 PostgreSQL 18 و15 Node، بما فيها اختبار XLSX spike. مبدأ احتفاظ ملف المصدر معتمد في ADR-0024؛ المدة الرقمية مفتوحة في DEC-OPS-05. M2-D/M2-E/M2-F لم تبدأ؛ ADR-0018 والمخزن الخاص وفحوص ZIP/XML/حدود الموارد باقية.
+- **M2:** قيد التنفيذ؛ M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. Run #375 نجح 4/4 على commit `9bba139` مع 190 Python و30 PostgreSQL 18 و15 Node. ADR-0018/DEC-ING-01 وADR-0024/DEC-OPS-04 معتمدان؛ المدة الرقمية مفتوحة في DEC-OPS-05. M2-D/M2-E/M2-F لم تبدأ؛ المخزن الخاص وفحوص ZIP/XML وحدود الموارد باقية.
 - **M0a:** ما زالت In Progress وقبولها النهائي مستقل. لا تسجل هذه الخطة قبولاً لها.
 - **M0b:** لم تبدأ/لم تُقبل. يجب أن تبقى بيانات العملاء الحقيقية مغلقة خلف بوابة خادمية حتى تُستوفى متطلبات M0b وتُقبل مرحلتها.
 - **M3:** استهلاك التغطية والتقويم في KPIs واللوحات، وحساب OEE، وجودة البيانات على مستوى المؤشرات.
@@ -69,7 +69,7 @@
 | Compose | Worker يستخدم صورة Backend وحساب `app_runtime`، مع polling/lease/heartbeat؛ لا Redis ولا خدمة إضافية | لا نضيف خدمة تشغيل دائمة جديدة |
 | ORM | Migrations 0010–0012 تضيف `jobs` و`products` و`machine_product_parameters` و`import_batches` و`production_records` و`downtime_events`؛ لا توجد بعد جداول `data_sources` أو `coverage` | البنية الدائمة للتوليد الاصطناعي موجودة؛ مخطط الاستيراد والتغطية ينتظر قرارات M2-A ثم شرائح M2-D/E |
 | الاستيراد | العقود التفصيلية موجودة في `docs/import-templates.md` فقط | ننفذ parser/domain/persistence على مراحل، لا endpoint يكتب مباشرة |
-| التغطية | ADR-0018 يحدد سلوكها، لكنه Proposed | يلزم اعتماد الدلالات قبل migration |
+| التغطية | دلالات ADR-0018 معتمدة (DEC-ING-01)، ولا توجد بعد جداول تغطية | يلزم تنفيذ schema والخدمات والقيود واختبارات التزامن ضمن M2-D |
 | المصدر | قيود `source_kind` ودفعات القياس وحواجز PostgreSQL/SQLite منفذة في Migration 0012؛ `imported_historical` مرفوض خادمياً بسبب M0b | فصل synthetic/demo محقق؛ مسار البيانات التاريخية يبقى مغلقاً حتى قبول M0b |
 | الواجهة | واجهة ثابتة HTML/CSS/Vanilla JS وقاموسا العربية والإنجليزية | نضيف مسارات M2 مع الحفاظ على البنية الحالية، دون React أو إطار جديد |
 
@@ -92,14 +92,14 @@
 
 ### M2-A: حسم العقود والقرارات
 
-**الحالة:** جزئي. اعتمد المالك ADR-0002 (Run #292) وتفاصيل ADR-0006 التنفيذية صراحةً في 2026-12-22 (DEC-DATA-01)، واكتمل M2-C3 وتحقق في Run #368. ما زالت ADR-0018 وسياسة تخزين/احتفاظ/تنظيف الملفات وتجربة قارئ XLSX مفتوحة؛ لا يبدأ تنفيذ M2-D قبل حسم هذه المتطلبات.
+**الحالة:** جزئي. اعتمد المالك ADR-0002 (Run #292) وتفاصيل ADR-0006 التنفيذية (DEC-DATA-01)، ودلالات ADR-0018 (DEC-ING-01)، ومبدأ الاحتفاظ في ADR-0024 (DEC-OPS-04). اكتمل M2-C3 وتحقق في Run #368. ما زالت مدة الاحتفاظ الرقمية DEC-OPS-05، وتنفيذ التخزين الخاص والتنظيف، واختبارات XLSX الأمنية الموسعة مفتوحة؛ لا يبدأ ingestion الإنتاجي قبل إغلاق البوابات.
 
 **الهدف:** إغلاق القرارات التي تؤثر في مخطط بيانات الاستيراد وحدود الأمان قبل أول migration خاص بالاستيراد.
 
 **المخرجات:**
 - **مكتمل:** اعتماد ADR-0002 (طابور PostgreSQL وFencing)؛ سجل القرار في `docs/decisions/ADR-0002-postgres-backed-job-queue.md`.
 - مراجعة واعتماد أو تعديل تفاصيل ADR-0006 (الفصل بين `source_kind` و`result_kind`، وقيم CHECK، وقواعد `is_demo`).
-- مراجعة واعتماد أو تعديل ADR-0018 (تغطية الإنتاج/التوقف، الحالات، التأكيد بعد المراجعة، Void).
+- **مكتمل بقرار المالك:** اعتماد ADR-0018 / DEC-ING-01 (تغطية الإنتاج/التوقف، الحالات، التأكيد بعد المراجعة، Void).
 - قرار تخزين الملفات الأصلية مؤقتاً/دائماً، سياسة الاحتفاظ والتنظيف والنسخ الاحتياطي، وأذونات volume.
 - تجربة تقنية موثقة لاختيار قارئ XLSX قبل إضافة dependency إنتاجية.
 - اعتماد state machine للدفعة والطابور، ورموز الأخطاء العامة.
@@ -187,7 +187,7 @@
 - **نتائج التشغيل الفعلية:** [Run #368](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51177787598) على commit `2e1269362191cb6ad7cf6f67badb1d287895dd5f` نجح في الوظائف الأربع: `python-quality-security` و`postgres-integration` و`web-quality` و`compose-smoke`. اجتاز 187 اختبار Python، و30 اختبار PostgreSQL 18، و15 اختبار Node؛ كما نجح Ruff وفحص FastAPI security floor وتدقيقات PyPA/OSV الأربعة. اجتازت Compose جميع فحوص البناء والتشغيل والعزل وHTTPS والحزمة غير المتصلة وSBOM/Grype والرفع والتنظيف. Artifacts: SBOM `17597227181` وتقارير Grype `17597362116`. Grype report-only: 1,351 matches، و229 CVE IDs، و587 package findings، و30 CPE fallback؛ ليست هذه الأرقام إثباتاً لقابلية الاستغلال.
 - **الحدود:** لا UI لتشغيل التوليد أو عرض القياسات بعد، ولا data coverage، ولا CSV/XLSX intake، ولا imported historical handler. القياسات الاصطناعية توضيحية وليست KPI أو محاكاة أو قياسات صناعية حقيقية.
 
-**الخطوة التالية:** M2-C3 أصبحت CI-Verified في Run #368؛ لا يُسجل قبول M2 كاملاً بعد. قبل تنفيذ M2-D، يجب حسم ADR-0018 (تغطية الإنتاج/التوقف وحالاتها وVoid)، وسياسة تخزين الملفات المحلية الخاصة خارج web root والاحتفاظ/التنظيف/النسخ الاحتياطي، وإثبات XLSX formula-cell detection وحدود ZIP/XML والذاكرة وتوافق Python 3.13 وwheel/الترخيص. تبقى بوابة M0b مغلقة.
+**الخطوة التالية:** M2-C3 أصبحت CI-Verified في Run #368، ودلالات ADR-0018 معتمدة في DEC-ING-01؛ لا يُسجل قبول M2 كاملاً بعد. قبل تنفيذ M2-D، يجب تعيين مدة احتفاظ الملف (DEC-OPS-05)، وتنفيذ التخزين الخاص خارج web root وسياسة التنظيف/النسخ الاحتياطي، واستكمال إثبات ZIP/XML والذاكرة/الصفوف/الأعمدة/الوقت وتوافق Python 3.13 والعجلات والترخيص. تبقى بوابة M0b مغلقة.
 
 ### M2-D: استقبال الملف والتحليل والتحقق
 
@@ -348,7 +348,7 @@
 |---|---|---|
 | ADR-0002: الطابور | طابور داخلي على PostgreSQL مع `SKIP LOCKED` وlease/heartbeat/Fencing، بلا Redis | **Accepted by owner 2026-12-22؛ Run #292 verified**. لا اختبار حمل مستدام أو SLO مقاس |
 | ADR-0006: مصدر البيانات | اعتماد الفصل بين `source_kind` للقياسات و`result_kind` للنتائج المستقبلية، وقيد DB يسمح فقط بـ `imported_historical` و`synthetic` في MVP، ومنع خلط المصنع | **Accepted by owner 2026-12-22 (DEC-DATA-01)**؛ نُفذت الحواجز في M2-C3 ونجحت في Run #368 |
-| ADR-0018: التغطية | اعتماد التغطية المستقلة للإنتاج/التوقف وحالاتها والتأكيد بعد المراجعة وVoid على مستوى الدفعة | Proposed |
+| ADR-0018: التغطية | اعتماد التغطية المستقلة للإنتاج/التوقف وحالاتها والتأكيد بعد المراجعة وVoid على مستوى الدفعة | Accepted by owner (DEC-ING-01); implementation not started |
 | تخزين الملفات | Volume محلي خاص خارج web root، مفتاح opaque من الخادم، SHA-256 metadata، وعدم تخزين الملف داخل job payload؛ يحتفظ بالملف طوال مدة الدفعة ولا ينظف قبل expiry + نسخة احتياطية متحققة (ADR-0024) | مبدأ الاحتفاظ معتمد؛ DEC-OPS-05 للمدة الرقمية؛ volume/metadata/cleanup لم تنفذ |
 | XLSX | `openpyxl` + `defusedxml` كشفا الصيغ ونجحا في الاختبارات الثلاثة على Python 3.13 ضمن Run #373؛ Calamine لا يكشفها عبر واجهة Python الحالية | spike الأساسي CI-Verified؛ ZIP/XML/resource limits والترخيص النهائي واعتماد runtime dependency ما زالت مفتوحة |
 | بوابة بيانات حقيقية | إبقاء `imported_historical` مغلقاً خادمياً حتى شروط M0b وقبول المالك | متطلب مرحّل قائم |
@@ -357,7 +357,7 @@
 
 وافق المالك على خطة M2 في 2026-12-22، وقُبلت تفاصيل ADR-0006، واعتمد المالك مبدأ احتفاظ ملفات المصدر في ADR-0024 بتاريخ 2026-12-23. **M2-B1 وM2-C1 وM2-C2 وM2-C3 مكتملة من ناحية التنفيذ ومتحققة عبر CI**؛ Run #368 يثبت C3، وRun #373 يثبت خط الأساس واختبارات XLSX spike الثلاثة (190 Python، 30 PostgreSQL 18، 15 Node، 4/4 وظائف).
 
-قبل بدء M2-D، يلزم: مراجعة/اعتماد ADR-0018 ودلالات التغطية؛ اختيار قيمة DEC-OPS-05 الرقمية لاحتفاظ ملف المصدر؛ تصميم وتنفيذ volume خاص ومفاتيح opaque وسجل metadata؛ إكمال فحوص ZIP/XML وlimits للذاكرة/الصفوف/الأعمدة/الوقت؛ وتحديد آلية cleanup المقفلة مع backup وWorker leases وفق ADR-0024. بعد ذلك يبدأ M2-D باستقبال الملف والتحليل الأولي وتقرير التحقق دون كتابة قياسات. تبقى بوابة M0b مغلقة ولا تُفتح البيانات التاريخية قبل قبول المالك.
+قبل بدء M2-D، يلزم: اختيار قيمة DEC-OPS-05 الرقمية لاحتفاظ ملف المصدر؛ تصميم وتنفيذ volume خاص ومفاتيح opaque وسجل metadata؛ إكمال فحوص ZIP/XML وlimits للذاكرة/الصفوف/الأعمدة/الوقت؛ وتحديد آلية cleanup المقفلة مع backup وWorker leases وفق ADR-0024. دلالات ADR-0018 معتمدة بالفعل (DEC-ING-01)، لكن جدول التغطية وخدماته واختبارات التزامنه لم تنفذ بعد. بعد ذلك يبدأ M2-D باستقبال الملف والتحليل الأولي وتقرير التحقق دون كتابة قياسات. تبقى بوابة M0b مغلقة ولا تُفتح البيانات التاريخية قبل قبول المالك.
 
 ## 10. حدود صريحة
 
@@ -370,4 +370,4 @@
 
 ---
 
-**M2 implementation status: In Progress. M2-B1 through M2-C3 are implemented and CI-verified (latest full CI: [Run #373](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51181121653) on `216173ae1a844d20ab341f4c4ed2775eb0934d10`, 4/4 jobs successful). The initial XLSX spike passed (190 Python, 30 PostgreSQL 18, 15 Node). ADR-0024 / DEC-OPS-04 owner-approves the original-file retention lifecycle; DEC-OPS-05 numeric duration remains open. ADR-0018, private upload-volume/metadata implementation, ZIP/XML/resource hardening, and retention cleanup implementation remain prerequisites for production M2-D. M0b remains closed.**
+**M2 implementation status: In Progress. M2-B1 through M2-C3 are implemented and CI-verified (latest full CI: [Run #375](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51184447439) on `9bba13962e014020a95464d19e988c678740ecf2`, 4/4 jobs successful). The XLSX reader spike baseline passed (190 Python, 30 PostgreSQL 18, 15 Node). ADR-0018 / DEC-ING-01 coverage semantics and ADR-0024 / DEC-OPS-04 source retention lifecycle are owner-accepted. DEC-OPS-05 numeric duration, private upload-volume/metadata implementation, ZIP/XML/resource hardening, coverage schema/services/concurrency tests, and retention cleanup implementation remain prerequisites for production M2-D. M0b remains closed.**
