@@ -43,3 +43,8 @@ The implementation must test:
 - overnight intervals, unions, overlap conflicts, and non-double-subtracted planned stops.
 
 This ADR records the accepted semantic contract; it does not by itself claim that implementation or CI verification has passed.
+
+
+## Implementation verification (2026-12-22)
+
+The semantics above are implemented in the M1-D calendar domain, API, persistence layer, and bilingual UI. Run #272 passed all four CI jobs on commit `e810469f860f6f6a4ddaf4a7fa57970c5f428b4f`: 131 Python tests, 8 PostgreSQL integration tests, 13 Node tests, dependency audits, Ruff, and Compose/SBOM/Grype/report-upload/cleanup. Thirty-one Python tests specifically cover calendar behavior and access/API contracts. Downstream use in M3 KPIs and M4 simulation remains outside this ADR's M1 verification boundary.

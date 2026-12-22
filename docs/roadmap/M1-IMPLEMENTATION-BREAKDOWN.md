@@ -1,9 +1,9 @@
 # M1 Implementation Breakdown and Engineering Gates
 
 **Project:** Industrial Digital Twin Platform  
-**Updated:** 2026-12-21  
-**Status:** M1-A1/A2/A3, M1-B publication/versioning and entry/reachability semantics, and M1-C bilingual 2D board are implemented and CI-verified on code commit `42fce6050f23559c3ee4bf6b7d76d9fe0a817b8a` (Run #226). M1 remains In Progress: M1-D factory calendar with IANA/DST semantics is outstanding; runtime capability refusal remains in M4.
-**Working branch:** `feature/mvp-demo-slice`; current branch head is docs-only commit `7d5b5642485af29d3fcd7ab79f8ac7153343b94f`.
+**Updated:** 2026-12-22  
+**Status:** M1-A1/A2/A3, M1-B, M1-C, and the M1-D calendar core are implemented and CI-verified. Latest code/test checkpoint: `e810469f860f6f6a4ddaf4a7fa57970c5f428b4f` (Run #272, all four jobs passed). M1 remains In Progress for remaining FR-ORG-01 factory language/units; KPI and simulation calendar enforcement remain in M3/M4.
+**Working branch:** `feature/mvp-demo-slice`; latest verified code/test checkpoint is `e810469f860f6f6a4ddaf4a7fa57970c5f428b4f`.
 **Continuity parent:** `a35d468212341e61cbc17eb3464a36d337dd6a8a`
 
 This document translates the existing requirements and architecture into reviewable M1 implementation increments. It does not replace the approved requirements, permission matrix, ADRs, or simulation semantics. An implementation is not considered complete until its acceptance tests and CI checks pass.
@@ -179,9 +179,19 @@ Implement `FR-CAL-01` and the relevant rules in `import-templates.md` §3.4:
 - Test overnight shifts, DST forward/backward transitions, overlapping intervals, duplicate exceptions, conflict cases, explicit offsets, and affected/unaffected ranges.
 - Keep all time values unambiguous; no server-local timezone assumptions.
 
+**Implementation status: Complete at the M1-D calendar module boundary; CI-verified in Run #272.**
+- Migration 0007 adds `ProductionLineCalendar` and `ProductionLineCalendarRow` storage, scoped by organization/factory/line composite keys. It is forward-only and preserves historical migrations.
+- The API exposes authenticated calendar GET/PUT and period evaluation endpoints. GET uses a shared row lock while reading the aggregate; writes use strong ETags, `If-Match`, conditional revision updates, atomic row replacement, and audit events.
+- Permission contract: Factory Manager and Process Engineer / Analyst can edit via `edit_model`; Viewer can read/evaluate via `view_analytics`; organization Admin has no implicit factory access.
+- The pure calendar domain expands local IANA schedules into UTC half-open intervals and computes `T_sched` and `T_plan`. It covers overnight windows, weekly validity, extra/non-working exceptions, planned-stop unions, conflict detection, explicit offset semantics, DST gaps/overlaps, and millisecond precision.
+- The bilingual HTML/CSS/Vanilla JS editor supports shift, exception, and planned-stop rows; validity ranges; note/reason; explicit offsets; server-side evaluation; reload/save; and stale-write handling. No runtime dependency was added.
+- Thirty-one calendar-focused tests; Run #272 totals: 131 Python tests, 8 PostgreSQL integration tests, 13 Node tests, all four CI jobs successful.
+- Run #272: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50907481917.
+- Downstream limits: M3 must consume calendar availability for KPI periods; M4 must refuse simulation periods affected by unresolved calendar boundaries. This does not mark M1 as a whole complete.
+
 ---
 
-## 4. Critical migration hazard to solve before coding
+## 4. Migration hazard inherited from 0001 (M1-D dual-path handling implemented)
 
 `backend/migrations/versions/0001_m0a_identity_security.py` imports `app.models` and calls `Base.metadata.create_all(bind=bind)`.
 
@@ -189,7 +199,9 @@ When future M1 ORM classes are added to `Base.metadata`, a **fresh** install run
 
 Therefore a naïve M1 migration with unconditional `op.create_table` can fail on fresh installs as “table already exists”, while skipping DDL entirely can fail on upgrades.
 
-The implementation must support both paths:
+**M1-D result:** Migration 0007 checks whether both calendar tables were pre-created by the fresh-install metadata path. It fails closed on a partial state, verifies the expected columns/nullability/unique constraints when both exist, and creates both tables when upgrading a database at 0006 where they are absent. PostgreSQL Run #272 verified the resulting schema, scoped foreign keys, role grants, and head revision. The migration does not rewrite historical migration 0001.
+
+The implementation supports both paths:
 1. fresh empty database upgrading directly to head;
 2. existing database already at `0001_m0a_identity` upgrading to head.
 
@@ -226,7 +238,7 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
 
 ---
 
-## 7. Current state (verified 2026-12-21; CI Run #220)
+## 7. Current state (verified 2026-12-22; CI Run #272)
 
 - M0a backend image hardening remains CI-validated by Run #159; final M0a owner acceptance is still pending.
 - M1-A1 core schema/Migration 0002 is implemented: generic asset catalogue, tenant/factory-scoped assets, material-flow links, dual fresh/upgrade path, SQLite constraints, PostgreSQL role/FK/index checks.
@@ -245,7 +257,7 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
 - Run #220: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50889558596
 - Grype is report-only, not a blocking vulnerability gate. Run #220's five image reports contained 230 unique vulnerability identifiers (5 critical, 45 high, 93 medium, 18 low, 60 negligible, 9 unknown; 1,352 package/advisory matches). These are scanner matches requiring triage, not proof that each issue is exploitable; reports and SBOMs are available as run artifacts.
 - Migration 0004 and the Packaging sample remain unchanged. M2 must still enforce source-kind/data-boundary rules so real historical data cannot be mixed into a demo factory.
-- Remaining M1 work: M1-D factory calendar with IANA/DST rules. Runtime capability refusal remains M4.
+- M1-D calendar core is implemented and CI-verified in Run #272. Remaining M1 closure work is FR-ORG-01 factory language/units. Runtime refusal for affected simulation periods remains M4; KPI calendar integration remains M3.
 - FR-ORG-01 language/units and visible demo badges in the full UI remain outstanding. FR-SYN-02 screen-level labels and ingestion-time no-mixing guards remain required in M2/M3.
 - M1 overall remains In Progress; M0a owner acceptance remains pending. ADR-0003 and ADR-0008 remain Proposed. This backend increment is not full M1 acceptance and is not an industrially validated Digital Twin.
 
@@ -297,3 +309,16 @@ This section records the implemented M1-A3 contract and acceptance boundary. The
 - API endpoint: `POST /api/v1/factories/{factory_id}/templates/packaging`, restricted to the existing `edit_model` permission and explicit factory membership.
 - Run #209 passed all jobs on Commit `eddbc4db2d497891585694496361305b3cca1359`: 84 SQLite/application tests; 6 PostgreSQL integration tests including concurrent duplicate application and empty identity rejection; four dependency audits; Ruff; Compose/HTTPS; offline image bundle; SPDX/Syft SBOM; Grype scan/report upload; cleanup.
 - Run #209: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50861094390
+
+
+## 10. M1-D delivery evidence (2026-12-22)
+
+- Current branch: `feature/mvp-demo-slice`.
+- Verified code/test commit: `e810469f860f6f6a4ddaf4a7fa57970c5f428b4f`.
+- Run #272: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50907481917; all four jobs passed.
+- Python Quality/Security: 131 tests passed, FastAPI security floor passed, four PyPA/OSV audits passed, Ruff passed.
+- PostgreSQL Integration: 8 tests passed, including Migration 0007, tenant/factory-scope calendar foreign keys, role grants and read/write behavior.
+- Web Quality: 13 Node tests passed; browser module syntax checks passed.
+- Compose Smoke: container hardening, HTTPS/readiness, frontend MIME, offline image install, SPDX/Syft SBOMs, five Grype reports, uploads and cleanup passed.
+- Thirty-one tests in `test_factory_calendar.py` specifically cover the M1-D domain and API contract.
+- The calendar module is implemented; M3 KPI integration and M4 simulation gating are not claimed complete. M1 overall remains In Progress because FR-ORG-01 language/units remain open.
