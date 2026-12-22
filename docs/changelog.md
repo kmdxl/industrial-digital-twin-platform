@@ -1,3 +1,15 @@
+## تحديث 2026-12-22: قراءة اللقطات التاريخية وحماية بصمة المصدر (FR-MOD-06)
+
+- أضيفت طبقة نقية بلا dependency جديدة `backend/app/services/snapshot_upcasting.py` مع registry صريح لإصدارات اللقطات المدعومة. التحقق صارم: إصدار قاعدة البيانات والإصدار المضمّن، شكل الجذر والأصول والروابط، أنواع JSON المعيارية، نطاق المصنع، وبصمة SHA-256.
+- أضيف upcaster v1→v2؛ لأن Migration 0006 ملأت `is_line_entry=false` للأصول القديمة، يضيف القارئ القيمة نفسها إلى deep copy فقط. لا يحدث أي UPDATE للصف المنشور أو `snapshot_schema_version` أو `snapshot_digest`.
+- يدعم API قراءة النسخة بصيغتي `representation=current` و`representation=stored`. يحتفظ الرد بإصدار وبصمة المصدر، ويفصل عنهما إصدار وبصمة التمثيل المعاد.
+- أضيف fixture تاريخي ثابت `backend/tests/fixtures/snapshots/schema_v1_minimal.json` ببصمة ذهبية، واختبارات للترقية دون تغيير المصدر، ورفض الإصدار المجهول/المخالف، والحقول الزائدة، والقيم العشرية float، واختلاف digest. يختبر PostgreSQL 18 السلوك فوق JSONB.
+- **Run #283** على commit `c2ff6c740cc1116ddcb5dd61b4db7a098f5f64ea` نجح في الوظائف الأربع: 153 Python، و10 PostgreSQL، و14 Node، وجميع تدقيقات PyPA/OSV، وRuff، وCompose، والتثبيت غير المتصل، وSyft/Grype ورفع التقارير والتنظيف.
+- Grype report-only: 1,351 package/advisory matches؛ 229 CVE IDs فريدة؛ 587 package/version findings؛ 5 Critical و44 High و102 Medium و18 Low و60 Negligible؛ و30 CPE fallback. هذه نتائج فحص للتقصّي ولا تثبت قابلية الاستغلال.
+- FR-MOD-06: مسار snapshot history/upcasting أصبح متحققاً؛ ربط كل simulation run بنسخة النموذج سيضاف في M4 عند إدخال run aggregate. ADR-0003 يبقى Proposed بانتظار مراجعة واعتماد المالك. M1 لم يُعلن مقبولاً تلقائياً.
+
+---
+
 ## تحديث 2026-12-22: مخططات خصائص الأصول المرتبطة بإصدار القالب (FR-MOD-03)
 
 - أضيفت Migration `0009_m1_asset_attrs` وجدول `asset_type_template_schemas` لتسجيل مخططات JSON Schema المملوكة للنظام والمربوطة بـ`template_key` و`template_version` و`kind`. هُيئت مخططات Packaging `1.1.0` للأنواع الخمسة.

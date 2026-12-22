@@ -22,3 +22,19 @@
 - **القراءة:** لكل إصدار مخطط قارئ (Upcaster) يحوّل اللقطة القديمة عند القراءة إلى التمثيل الحالي. اللقطة المخزنة لا تُعدَّل أبداً.
 - **الاختبار:** لقطات ثابتة (Fixtures) لكل إصدار مخطط سابق، تُقرأ في كل تشغيل للاختبارات.
 - بيانات العرض (إحداثيات الرسم) ليست جزءاً من المدخلات التي تؤثر في البصمة.
+
+
+## سجل التنفيذ والتحقق (2026-12-22)
+
+**الحالة تبقى Proposed:** التنفيذ أدناه CI-verified، لكنه لا يحوّل التفاصيل المقترحة إلى قرار مقبول من المالك تلقائياً.
+
+- **إصدارات المصدر المدعومة حالياً:** Snapshot schema v1 وv2. تُسجل الإصدارات في `backend/app/services/snapshot_upcasting.py` ضمن registry صريح؛ لا يوجد تخمين لإصدار مفقود أو تحويل عكسي.
+- **الترقية v1→v2:** لم يكن v1 يعرف `is_line_entry`. Migration 0006 أعطت الأصول القديمة القيمة `false`؛ لذلك يضيف upcaster القيمة نفسها لكل أصل في نسخة عميقة من اللقطة ثم يغيّر إصدار التمثيل إلى v2. لا يكتب على الصف الأصلي.
+- **سلامة المصدر:** قبل التحويل يُتحقق من إصدار المخطط في قاعدة البيانات وفي JSON، وشكل الجذر والأصول والروابط، والقيم JSON المعيارية، ومعرّف المصنع، ثم يعاد حساب SHA-256 ويقارن ببصمة المصدر. الإصدار المجهول أو الشكل المخالف أو اختلاف النطاق أو البصمة يُرفض.
+- **واجهة القراءة:** `representation=current` (الافتراضي) يعيد أحدث تمثيل مدعوم؛ `representation=stored` يعيد نسخة مطابقة للمخطط المخزن. حقلا `snapshot_schema_version` و`snapshot_digest` يصفان المصدر غير القابل للتعديل؛ حقلا `snapshot_representation_schema_version` و`snapshot_representation_digest` يصفان ناتج القراءة.
+- **Fixtures والاختبارات:** الملف الثابت `backend/tests/fixtures/snapshots/schema_v1_minimal.json` له SHA-256 ذهبي. الاختبارات تغطي عدم تغيير المصدر، current/stored، قراءة v2، المجهول وعدم تطابق الإصدار، الحقول الزائدة، floats غير المعيارية، اختلاف digest، ومسار JSONB على PostgreSQL 18.
+- **Run #283:** [GitHub Actions](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51065512282) على commit `c2ff6c740cc1116ddcb5dd61b4db7a098f5f64ea` نجح بجميع الوظائف الأربع: 153 Python، و10 PostgreSQL، و14 Node، وRuff، وتدقيقات PyPA/OSV، وCompose/HTTPS، وoffline image installation، وSyft/Grype ورفع التقارير والتنظيف.
+- **مرجع التشغيل:** عندما يُنشأ كيان simulation run في M4، يجب أن يحتفظ كل تشغيل بمرجع ثابت لنسخة `factory_model_version` محددة. لم يُنشأ جدول تشغيل مؤقت ضمن M1.
+- Grype يبقى report-only. سجلت الصور الخمس 1,351 package/advisory matches و229 CVE IDs فريدة و587 package/version findings (5 Critical و44 High و102 Medium و18 Low و60 Negligible، و30 CPE fallback). هذه نتائج scanner للتقصّي وليست إثباتاً لقابلية الاستغلال.
+
+**قرار المالك المطلوب:** مراجعة وقبول أو تعديل صياغة canonical JSON والكسور العشرية النصية وعقد القراءة/upcasting. لا تتغير حالة ADR إلى Accepted قبل هذه الموافقة.
