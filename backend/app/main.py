@@ -13,6 +13,7 @@ from app.api.factory_calendars import router as factory_calendars_router
 from app.api.factory_model_versions import router as factory_model_versions_router
 from app.api.factory_models import router as factory_model_router
 from app.api.factory_products import router as factory_products_router
+from app.api.factory_synthetic import router as factory_synthetic_router
 from app.api.factory_templates import router as factory_template_router
 from app.api.routes import router
 from app.config import Settings, get_settings
@@ -68,6 +69,7 @@ def create_app(settings: Settings | None = None, engine_override: Engine | None 
     app.include_router(router)
     app.include_router(factory_model_router)
     app.include_router(factory_products_router)
+    app.include_router(factory_synthetic_router)
     app.include_router(factory_template_router)
     app.include_router(factory_model_versions_router)
     app.include_router(factory_calendars_router)
