@@ -16,14 +16,14 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     ),
     "Factory Manager": frozenset(
         {
-            "edit_model", "publish_model", "import_data", "view_import_results",
+            "edit_model", "publish_model", "import_data", "generate_synthetic_data", "view_import_results",
             "void_import", "run_simulation", "view_analytics", "export_data",
             "view_report", "view_audit_factory",
         }
     ),
     "Process Engineer / Analyst": frozenset(
         {
-            "edit_model", "import_data", "view_import_results", "run_simulation",
+            "edit_model", "import_data", "generate_synthetic_data", "view_import_results", "run_simulation",
             "view_analytics", "export_data", "view_report",
         }
     ),
