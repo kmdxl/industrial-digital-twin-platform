@@ -63,10 +63,18 @@ def run_once(
     handlers: Mapping[str, JobHandler],
     lease_timeout_seconds: int = 60,
     heartbeat_seconds: int = 15,
+    organization_id: str | None = None,
+    factory_id: str | None = None,
     logger: logging.Logger | None = None,
 ) -> bool:
     """Claim and execute at most one registered task. Returns whether work was claimed."""
     log = logger or logging.getLogger("idtp.worker")
+    if not 5 <= lease_timeout_seconds <= 3600:
+        raise ValueError("lease_timeout_seconds must be between 5 and 3600.")
+    if not 1 <= heartbeat_seconds <= 120 or heartbeat_seconds * 2 >= lease_timeout_seconds:
+        raise ValueError("heartbeat_seconds must be positive and less than half the lease timeout.")
+    if (organization_id is None) != (factory_id is None):
+        raise ValueError("organization_id and factory_id must be provided together.")
     if not handlers:
         return False
 
@@ -77,6 +85,8 @@ def run_once(
                 worker_id=worker_id,
                 lease_timeout_seconds=lease_timeout_seconds,
                 allowed_task_types=tuple(handlers),
+                organization_id=organization_id,
+                factory_id=factory_id,
             )
     if lease is None:
         return False
