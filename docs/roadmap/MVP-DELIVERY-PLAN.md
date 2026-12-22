@@ -57,7 +57,7 @@ As of 2026-12-22 (live GitHub checkpoint):
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | **Accepted by Project Owner (2026-12-22)** on Run #285 and the linked M1 checkpoints. M2 plan is owner-approved; **M2-B1 queue foundation implemented and CI-verified in Run #293**. M2-C onward not started. KPI/calendar consumption remains M3; simulation gating/run-to-model-version remains M4 |
+| M1 | **Accepted by Project Owner (2026-12-22)** on Run #285 and the linked M1 checkpoints. M2 plan is owner-approved; **M2-B1 and M2-C1 implemented and CI-verified** in Runs #293/#305. M2-C2 generator is next; M2-D onward not started. KPI/calendar consumption remains M3; simulation gating/run-to-model-version remains M4 |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -135,7 +135,9 @@ Implement a complete, demonstrable first workflow rather than a collection of di
 
 **M2-B1 is implemented and CI-verified** in [Run #293](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51089644463) on `1ae77d1035a611050b99eed9cea0a5e9135bb8b3`: Migration 0010 adds the PostgreSQL `jobs` table; service/Worker implement explicit task allowlisting, claim/lease/heartbeat/Fencing, idempotent enqueue, backoff/orphan recovery, and safe queued cancellation. CI passed 170 Python, 21 PostgreSQL and 15 Node tests; Ruff/PyPA/OSV; PostgreSQL verifies business writes under the current lease; Python verifies SIGTERM/SIGINT shutdown; Compose/HTTPS/offline image install/SBOM/Grype.
 
-**Important limit:** `JOB_HANDLERS` is intentionally empty. The queue foundation is working, but no synthetic generation or import task handler/API is active yet. M2-C is next (products, parameters, deterministic synthetic generator). M2-D/E/F remain not started.
+**M2-C1 is implemented and CI-verified** in [Run #305](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51099697095) on `47ccaec792281bf9e7ebc82a71b3b1262f578b37`: Migration 0011 adds factory-scoped `products` and `machine_product_parameters`; typed cycle milliseconds; exact Decimal conversion; factory IANA date/time parsing; active-machine/product scope validation; PostgreSQL trigger blocks overlapping half-open periods under concurrent inserts; API supports create/list with `edit_model` authorization and audit events. Run #305 passed 175 Python, 24 PostgreSQL 18 and 15 Node tests; Ruff/PyPA/OSV/FastAPI checks; Compose/HTTPS/isolation/offline image installation and SBOM/Grype.
+
+**Important limits:** This is API/domain only, not the product catalog UI. It has create/list endpoints only; no update/delete workflow. KPI use of the parameters (including `PARAMETER_MISSING` and `PARAMETER_BOUNDARY_CROSSED`) remains M3. `JOB_HANDLERS` remains empty. No synthetic measurements, source_kind persistence, or import API is active. M2-C2 deterministic generator is next; M2-D/E/F remain not started.
 
 ADR-0002 is Accepted after the Run #292 reliability tests and re-verified with the additional shutdown and transaction-bound fencing tests in Run #293. Implementation details of ADR-0006 and ADR-0018, private file storage/retention, and the XLSX parser spike remain open before import migrations. No CSV/XLSX import routes have been opened.
 
@@ -176,7 +178,7 @@ ADR-0002 is Accepted after the Run #292 reliability tests and re-verified with t
 
 ## 6. Immediate status and next action
 
-**Current state (owner-reviewed 2026-12-22):** M1 was explicitly accepted by the Project Owner; see `docs/reviews/M1-owner-acceptance-2026-12-22.md`. M2 plan was approved and M2-B1 is implemented/verified by Run #293 on `1ae77d1035a611050b99eed9cea0a5e9135bb8b3`: 170 Python, 21 PostgreSQL, 15 Node; Ruff and PyPA/OSV; SIGTERM/SIGINT shutdown and transaction-bound Fencing tests; Compose/offline image install; SBOM/Grype artifacts. M2-C is next; M2-D/E/F remain not started. M0a acceptance remains separate and pending; real customer data is blocked by M0b. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
+**Current state (owner-reviewed 2026-12-22):** M1 is accepted; see `docs/reviews/M1-owner-acceptance-2026-12-22.md`. M2-B1 was verified in Run #293, and M2-C1 product catalogue/time-effective machine parameters was verified in [Run #305](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51099697095) on `47ccaec792281bf9e7ebc82a71b3b1262f578b37`: 175 Python, 24 PostgreSQL 18, 15 Node; Ruff and PyPA/OSV; Compose/offline image install; SBOM/Grype artifacts. M2-C2 deterministic generator is next; M2-D/E/F remain not started. M0a acceptance remains separate and pending; real customer data is blocked by M0b. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
 
 **Run #220 completed successfully on the current checkpoint (`67f171b`):**
 - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.

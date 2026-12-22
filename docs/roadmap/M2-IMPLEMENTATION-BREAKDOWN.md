@@ -4,7 +4,7 @@
 **Working branch:** `feature/mvp-demo-slice`  
 **Plan date:** 2026-12-22  
 **Plan status:** **Owner-approved (2026-12-22)**; implementation breakdown is the active M2 reference  
-**Implementation status:** **In progress** — M2-B1 PostgreSQL queue foundation implemented and CI-verified in Run #293; M2-C through M2-F not started  
+**Implementation status:** **In progress** — M2-B1 queue foundation and M2-C1 product catalogue/time-effective machine parameters implemented and CI-verified (Run #305); M2-C2 synthetic generator and M2-D through M2-F not started  
 **Entry condition:** M1 accepted by the Project Owner on 2026-12-22. M0a acceptance remains a separate, pending gate.
 
 > هذه الوثيقة خطة تنفيذ تفصيلية وليست تفويضاً تلقائياً لتغيير حالات ADR أو تجاوز بوابات M0a/M0b. لا تُعد أي مرحلة من M2 منفذة لمجرد وجود خطة أو واجهة.
@@ -20,7 +20,7 @@
 ## 2. بوابات وحالة المشروع
 
 - **M1:** Accepted بموافقة المالك بتاريخ 2026-12-22. سجل القبول: `docs/reviews/M1-owner-acceptance-2026-12-22.md`.
-- **M2:** قيد التنفيذ؛ اكتمل M2-B1 (طابور PostgreSQL وWorker foundation) والتحقق المعزز في Run #293. M2-C/M2-D/M2-E/M2-F لم تبدأ.
+- **M2:** قيد التنفيذ؛ اكتمل M2-B1 (طابور PostgreSQL وWorker foundation) وM2-C1 (كتالوج المنتجات ومعاملات الآلات الزمنية) وتحققا في Run #293 وRun #305. التالي M2-C2 للمولد الاصطناعي؛ M2-D/M2-E/M2-F لم تبدأ.
 - **M0a:** ما زالت In Progress وقبولها النهائي مستقل. لا تسجل هذه الخطة قبولاً لها.
 - **M0b:** لم تبدأ/لم تُقبل. يجب أن تبقى بيانات العملاء الحقيقية مغلقة خلف بوابة خادمية حتى تُستوفى متطلبات M0b وتُقبل مرحلتها.
 - **M3:** استهلاك التغطية والتقويم في KPIs واللوحات، وحساب OEE، وجودة البيانات على مستوى المؤشرات.
@@ -127,6 +127,27 @@
 **بوابة الخروج:** اجتازت اختبارات PostgreSQL وFencing المذكورة. M2-B1 مغلقة؛ M2-B لا تشمل بعد توصيل استيراد أو مولد بيانات بها.
 
 ### M2-C: كتالوج المنتجات والمولد الاصطناعي
+
+#### M2-C1: كتالوج المنتجات ومعاملات الآلات (Implemented + CI-Verified)
+
+**Run #305** على commit `47ccaec792281bf9e7ebc82a71b3b1262f578b37` نجح في الوظائف الأربع: [GitHub Actions](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51099697095).
+
+- Migration `0011_m2_products_parameters` أضافت `products` و`machine_product_parameters` مع مفاتيح وفهارس وقيود نطاق المنظمة/المصنع.
+- API ثنائية التحقق والصلاحيات: إنشاء/عرض المنتجات، وإنشاء/عرض معاملات زمن الدورة المثالي لكل آلة/منتج، وتتطلب `edit_model`. Data Entry لا يستطيع تعديل الكتالوج.
+- الآلة يجب أن تكون من نوع Machine ونشطة وفي المصنع نفسه؛ والمنتج يجب أن ينتمي إلى المصنع نفسه. Trigger في PostgreSQL يحمي هذه الشروط ويمنع تداخل فترات السريان حتى في الإدخالات المتزامنة؛ الفترات نصف مفتوحة وتقبل التجاور عند نهاية حصرية.
+- التحويل يستخدم Decimal إلى integer milliseconds دون float أو تقريب؛ `0.0005` ثانية تُرفض و`0.001` ثانية تُقبل. التاريخ وحده يعني منتصف الليل المحلي في منطقة المصنع؛ الأوقات المحلية الملتبسة/غير الموجودة تُرفض دون تخمين، والإزاحة الصريحة تحدد اللحظة.
+- سجلات إنشاء المنتج والمعاملات تكتب أحداث تدقيق. واجهة المستخدم ليست ضمن M2-C1 بعد؛ API فقط. واجهات التعديل والحذف غير موجودة، وامتياز `app_runtime` لهذه الجداول محدود بـ SELECT/INSERT. أي مسار تصحيح/تعديل تاريخي يحتاج قراراً وتصميماً منفصلين.
+- **Run #305:** 175 Python tests، و24 PostgreSQL integration tests على PostgreSQL 18، و15 Node tests؛ Ruff وFastAPI security floor وPyPA/OSV audits نجحت. Compose/HTTPS/isolation/offline image install/Syft SBOM/Grype report/cleanup نجحت. Artifacts: SBOM `17565975028`، Grype reports `17563842660`.
+- Grype يظل report-only: 1,351 package/advisory matches عبر خمس صور. هذا ليس إثباتاً لقابلية الاستغلال ولا شهادة خلو من الثغرات.
+
+**حدود C1:** لم تُنفذ حسابات KPI التي تستهلك هذه المعاملات، ولم يتم بعد تطبيق `PARAMETER_MISSING` أو `PARAMETER_BOUNDARY_CROSSED` على سجل الإنتاج داخل محرك الحساب؛ هذه دلالات لاحقة في M3. لم يُنفذ المولد الاصطناعي أو أي كتابة في جداول القياسات، ولم تُسجل handlers أعمال في Worker.
+
+#### M2-C2: المولد الاصطناعي (التالي، Not Started)
+
+- بناء مولد حتمي مستقل في `synthetic` لا يستورد `simulation`، ويغطي الملفات الأربعة `steady` و`frequent_downtime` و`high_waste` و`bottleneck_station`.
+- نفس إصدار المولد + profile + seed + configuration digest ينتج نفس المخرجات وبالترتيب نفسه.
+- يمكن تطوير النواة واختبارها كمكوّن pure بلا إدخال قياسات في قاعدة البيانات. لا يُسجل handler دائم ولا تُكتب بيانات `source_kind` قبل اعتماد تفاصيل ADR-0006 وتنفيذ حواجز `is_demo` وعدم الخلط.
+- لا تُفتح بيانات العملاء الحقيقية؛ مسار `imported_historical` يظل محجوباً حتى بوابة M0b وقبولها.
 
 **أولاً: FR-MOD-05**
 - إنشاء نموذج منتج مستقل مرتبط بالمصنع/المنظمة وبكود فريد في النطاق المعتمد.
@@ -310,9 +331,9 @@
 | XLSX | عدم قفل dependency قبل تجربة formula detection والأمان وتوافق Python 3.13 وoffline packaging | يلزم تجربة ثم قرار |
 | بوابة بيانات حقيقية | إبقاء `imported_historical` مغلقاً خادمياً حتى شروط M0b وقبول المالك | متطلب مرحّل قائم |
 
-### الخطوة التالية بعد إغلاق M2-B1
+### الخطوة التالية بعد إغلاق M2-C1
 
-وافق المالك على خطة M2 في 2026-12-22. **M2-B1 مكتملة ومتحققة في Run #293**؛ الخطوة التالية هي M2-C (كتالوج المنتجات ومعاملات الآلات ثم المولد الاصطناعي) داخل المصانع التجريبية فقط. قبل M2-D/E يجب حسم التفاصيل التنفيذية لـ ADR-0006 وADR-0018، وسياسة تخزين/احتفاظ الملفات، وتجربة قارئ XLSX. لا تُفتح بيانات العملاء الحقيقية قبل قبول M0b.
+وافق المالك على خطة M2 في 2026-12-22. **M2-B1 وM2-C1 مكتملتان ومتحقق منهما** في Run #293 وRun #305. الخطوة التالية هي M2-C2: بناء واختبار المولد الاصطناعي الحتمي كمكوّن مستقل عن المحاكاة. قبل أي persistence لقياسات اصطناعية يجب اعتماد تفاصيل ADR-0006 وتنفيذ الفصل الخادمي بين المصانع التجريبية والحقيقية. وقبل M2-D/E يجب حسم ADR-0018، وسياسة تخزين/احتفاظ الملفات، وتجربة قارئ XLSX. لا تُفتح بيانات العملاء الحقيقية قبل قبول M0b.
 
 ## 10. حدود صريحة
 
@@ -325,4 +346,4 @@
 
 ---
 
-**M2 implementation status: In Progress. M2-B1 is implemented and CI-verified; M2-C through M2-F remain Not Started.**
+**M2 implementation status: In Progress. M2-B1 and M2-C1 are implemented and CI-verified (Runs #293 and #305). M2-C2 and M2-D through M2-F remain Not Started.**

@@ -1,3 +1,15 @@
+## M2-C1 2026-12-22: factory-scoped product catalogue and machine cycle parameters
+
+- أضيفت Migration `0011_m2_products_parameters` بجداول `products` و`machine_product_parameters` مع FKs مركبة للمنظمة/المصنع، قيود المجال والفهارس. machine parameters ترتبط بآلة نشطة من نوع Machine وبمنتج من المصنع نفسه.
+- أضيفت طبقة domain لتحويل cycle time باستخدام Decimal إلى integer milliseconds دون float أو rounding، وقراءة التاريخ المحلي عند منتصف الليل ضمن IANA timezone للمصنع، ورفض الوقت المحلي الملتبس/غير الموجود، ورفض دقة أعلى من millisecond.
+- أضيفت خدمة وAPI create/list للمنتجات والمعاملات الزمنية. الصلاحية `edit_model`، وتُسجل أحداث الإنشاء في `audit_log`. لا توجد بعد endpoints أو صلاحيات update/delete أو واجهة UI.
+- PostgreSQL trigger يمنع تداخل فترات الآلة/المنتج ويثبت رفض التداخلات المتزامنة؛ الفترات نصف مفتوحة وتسمح بالتجاور عند الحد الحصري. اختبارات SQLite وPostgreSQL تغطي الدقة والتوقيت ونطاق المصنع والآلة والتداخل والتزامن.
+- **Run #305** على commit `47ccaec792281bf9e7ebc82a71b3b1262f578b37` نجح 4/4: 175 Python tests، 24 PostgreSQL 18 integration tests، و15 Node tests؛ Ruff وFastAPI security floor وPyPA/OSV نجحت. Compose تحقق من البناء وHTTPS والعزل والتثبيت offline وSBOM/Grype والتقارير والتنظيف.
+- Artifacts: SBOM `17565975028`؛ Grype reports `17563842660`. Grype report-only: 1,351 package/advisory matches عبر خمس صور، ولا تُفسر هذه المطابقات بمفردها كدليل قابلية استغلال.
+- **الحدود:** لم يُنفذ بعد KPI consumption لهذه المعاملات، ولا المولد الاصطناعي، ولا جداول قياسات `source_kind` أو handlers أعمال. M2-C2 هو التالي. تفاصيل ADR-0006 التنفيذية وADR-0018 تبقيان Proposed؛ بيانات العملاء الحقيقية مغلقة حتى بوابة M0b وقبولها.
+
+---
+
 ## M2-B1 verification hardening 2026-12-22: signal shutdown and transactional Fencing (Run #293)
 
 - أضيف اختبار Python لمعالجة إشارات `SIGTERM` و`SIGINT` والتحقق من خروج Worker وتنظيف Engine.

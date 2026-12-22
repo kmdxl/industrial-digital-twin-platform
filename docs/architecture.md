@@ -2,7 +2,7 @@
 
 **الإصدار:** 0.9 · **التاريخ:** 2026-12-22 · **آخر تحديث:** 2026-12-22
 **المرجع:** `requirements.md`، `simulation-semantics.md`، `import-templates.md`، `industrial-constraints-and-assumptions.md`، `security-and-permissions.md`، `runbooks/backup-and-restore.md`، وقرارات `docs/decisions/`.
-**الحالة:** قبول M0a النهائي ما زال بيد المالك بصورة مستقلة. قُبلت M1 صراحةً في 2026-12-22 على أدلة Run #285. دخل M2 التنفيذ؛ M2-B1 (طابور PostgreSQL والعامل) منفذ ومتحقق في Run #293 على commit `1ae77d1035a611050b99eed9cea0a5e9135bb8b3` (170 Python، 21 PostgreSQL، 15 Node؛ الوظائف الأربع ناجحة). جدول `jobs` منفذ، بينما جداول الاستيراد والقياسات والتغطية والمنتجات/المعاملات ما زالت مستقبلية. M2-C هي التالية؛ M2-D/E/F لم تبدأ. تكامل التقويم مع KPIs يبقى M3، وبوابة المحاكاة وربط التشغيل بنسخة النموذج يبقيان M4. تفاصيل الإصدارات والتراخيص في `dependencies.md`؛ Grype تقرير فقط ويتطلب فرز النتائج.
+**الحالة:** قبول M0a النهائي ما زال بيد المالك بصورة مستقلة. قُبلت M1 في 2026-12-22 على أدلة Run #285. M2-B1 طابور PostgreSQL منفذ ومتحقق في Run #293. كما نُفذت M2-C1 في [Run #305](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51099697095) على `47ccaec792281bf9e7ebc82a71b3b1262f578b37`: Migration 0011 أضافت `products` و`machine_product_parameters`، مع typed cycle milliseconds، Decimal precision، time-effective intervals وقيود scope/overlap. الاختبارات: 175 Python، 24 PostgreSQL 18، 15 Node؛ جميع الوظائف الأربع ناجحة. جداول الاستيراد والقياسات والتغطية والمولد الاصطناعي ما زالت غير منفذة. M2-C2 المولد الحتمي هو التالي؛ M2-D/E/F لم تبدأ. استهلاك المعاملات داخل KPIs يبقى M3، والمحاكاة M4. M0a acceptance remains pending. Grype تقرير فقط ويتطلب فرز النتائج.
 
 ---
 
