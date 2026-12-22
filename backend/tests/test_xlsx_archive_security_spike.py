@@ -182,7 +182,10 @@ def test_macro_external_link_and_embedded_active_content_are_rejected(member: st
         additions=[(member, b"active-content", zipfile.ZIP_STORED, None)],
     )
 
-    with pytest.raises(XlsxArchiveError, match="XLSX_ACTIVE_OR_EXTERNAL_CONTENT_UNSUPPORTED|XLSX_MACRO_CONTENT_UNSUPPORTED"):
+    with pytest.raises(
+        XlsxArchiveError,
+        match="XLSX_ACTIVE_OR_EXTERNAL_CONTENT_UNSUPPORTED|XLSX_MACRO_CONTENT_UNSUPPORTED",
+    ):
         preflight_xlsx_archive(io.BytesIO(archive))
 
 
@@ -217,10 +220,12 @@ def test_relationship_target_mode_external_is_rejected() -> None:
     source = _valid_xlsx_bytes()
     with zipfile.ZipFile(io.BytesIO(source), "r") as original:
         rels = original.read("_rels/.rels")
-    root = rels.replace(
-        b"</Relationships>",
-        b'<Relationship Id="rIdExternal" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="https://example.invalid/book.xlsx" TargetMode="External"/></Relationships>',
+    external_relationship = (
+        b'<Relationship Id="rIdExternal" '
+        b'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+        b'Target="https://example.invalid/book.xlsx" TargetMode="External"/>'
     )
+    root = rels.replace(b"</Relationships>", external_relationship + b"</Relationships>")
     archive = _rewrite_zip(source, replacements={"_rels/.rels": root})
 
     with pytest.raises(XlsxArchiveError, match="XLSX_EXTERNAL_RELATIONSHIP_UNSUPPORTED"):

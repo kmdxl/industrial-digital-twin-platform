@@ -190,7 +190,7 @@ def _validate_xml_part(name: str, payload: bytes, member_names: set[str]) -> Non
 def preflight_xlsx_archive(
     source: BinaryIO,
     *,
-    limits: XlsxArchiveLimits = XlsxArchiveLimits(),
+    limits: XlsxArchiveLimits | None = None,
 ) -> XlsxArchiveSummary:
     """Bound and inspect an XLSX ZIP package without extracting filesystem paths.
 
@@ -201,6 +201,8 @@ def preflight_xlsx_archive(
     """
     if not callable(getattr(source, "read", None)):
         raise TypeError("source must provide a binary read(size) method.")
+    if limits is None:
+        limits = XlsxArchiveLimits()
 
     compressed_bytes = 0
     total_uncompressed_bytes = 0
