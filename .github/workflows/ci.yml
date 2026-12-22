@@ -46,6 +46,7 @@ jobs:
           tests/test_job_queue.py
           tests/test_worker.py
           tests/test_xlsx_reader_spike.py
+          tests/test_xlsx_archive_security_spike.py
           tests/test_private_file_storage.py
           tests/test_data_sources.py
       - name: Enforce minimum patched FastAPI security version

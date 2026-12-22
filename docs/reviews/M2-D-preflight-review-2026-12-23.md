@@ -67,6 +67,12 @@ The implemented `PrivateFileStorage` accepts a binary stream and an explicit pos
 
 **Recommendation:** retain `openpyxl` + `defusedxml` as the leading reader candidate because formula-cell detection is a hard acceptance criterion. Keep both libraries in the development-only spike for now; do not add either to the production runtime image until the remaining ZIP/XML/resource-limit tests pass and the dependency/license review is completed.
 
+## 5. XLSX ZIP/XML security spike (development-only; awaiting CI)
+
+A standard-library-only archive preflight prototype and tests have been added under `backend/tests/xlsx_archive_security_spike.py` and `test_xlsx_archive_security_spike.py`. The provisional budgets are 8 MiB compressed input, 512 archive entries, 16 MiB per expanded member, 64 MiB total expanded content, and 100:1 maximum compression ratio. These are test budgets only, not owner-approved production limits; they must be calibrated against representative workbooks.
+
+The spike checks member path safety, duplicate names, encryption flags, symlink entries, supported compression methods, macro/external/embedded active content, required workbook parts, relationship targets, bounded decompression with CRC/actual-size verification, and XML parsing through `defusedxml`. It deliberately does not extract archive members and is not imported by the production application. CI execution is pending.
+
 ## 5. Spike acceptance checklist
 
 - Formula cell is rejected even when its cached result is missing; literal text beginning with `=` remains ordinary text unless the XLSX cell is actually a formula.

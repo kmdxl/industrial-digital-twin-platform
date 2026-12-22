@@ -4,7 +4,7 @@
 **Working branch:** `feature/mvp-demo-slice`  
 **Plan date:** 2026-12-23  
 **Plan status:** **Owner-approved (2026-12-22)**; implementation breakdown is the active M2 reference  
-**Implementation status:** **In progress** — M2-B1, M2-C1, M2-C2, M2-C3, and M2-D0/D1 implemented and CI-verified (latest full verification: [Run #387](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51192721605), commit `2cc3291ef97cb8885975afe982d82ebb90bc6420`). ADR-0018 / DEC-ING-01 and ADR-0024 / DEC-OPS-04/05 owner-accepted; upload API/parser, M2-E and M2-F have not started  
+**Implementation status:** **In progress** — M2-B1, M2-C1, M2-C2, M2-C3, and M2-D0/D1 implemented and CI-verified (latest full verification: [Run #387](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51192721605), commit `2cc3291ef97cb8885975afe982d82ebb90bc6420`). ADR-0018 / DEC-ING-01 and ADR-0024 / DEC-OPS-04/05 owner-accepted; an isolated XLSX ZIP/XML security spike is added and awaiting CI; upload API/parser, M2-E and M2-F have not started  
 **Entry condition:** M1 accepted by the Project Owner on 2026-12-22. M0a acceptance remains a separate, pending gate.
 
 > هذه الوثيقة خطة تنفيذ تفصيلية وليست تفويضاً تلقائياً لتغيير حالات ADR أو تجاوز بوابات M0a/M0b. لا تُعد أي مرحلة من M2 منفذة لمجرد وجود خطة أو واجهة.
