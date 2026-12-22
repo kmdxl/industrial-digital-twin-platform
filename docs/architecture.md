@@ -1,8 +1,8 @@
 # وثيقة المعمارية: Industrial Digital Twin Platform
 
-**الإصدار:** 0.9 · **التاريخ:** 2026-12-22 · **آخر تحديث:** 2026-12-22
+**الإصدار:** 1.0 · **التاريخ:** 2026-12-23 · **آخر تحديث:** 2026-12-23
 **المرجع:** `requirements.md`، `simulation-semantics.md`، `import-templates.md`، `industrial-constraints-and-assumptions.md`، `security-and-permissions.md`، `runbooks/backup-and-restore.md`، وقرارات `docs/decisions/`.
-**الحالة:** قبول M0a النهائي ما زال بيد المالك بصورة مستقلة. قُبلت M1 في 2026-12-22 على أدلة Run #285. M2-B1 طابور PostgreSQL منفذ ومتحقق في Run #293؛ M2-C1 منتجات ومعاملات الآلات منفذة ومتحققة في Run #305. نواة M2-C2 للمعاينة الاصطناعية الحتمية منفذة ومتحققة في [Run #307](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51104859544) على `03071cf276d4cb26cc00939731ccf1add4246f86`: 182 Python، 24 PostgreSQL 18، 15 Node؛ جميع وظائف CI الأربع ناجحة. المكون pure preview-only ولا يستورد simulation/ORM/services ولا يكتب إلى قاعدة البيانات. لا تزال جداول القياسات ومصدر source_kind والتغطية والاستيراد غير منفذة؛ لا Worker handler أو API/UI للمولد. يلزم اعتماد تفاصيل ADR-0006 قبل persistence. M2-D/E/F لم تبدأ. استهلاك المعاملات داخل KPIs يبقى M3، والمحاكاة M4. M0a acceptance remains pending. Grype تقرير فقط ويتطلب فرز النتائج.
+**الحالة:** قبول M0a النهائي ما زال بيد المالك بصورة مستقلة. قُبلت M1 في 2026-12-22 على أدلة Run #285. اكتمل M2-B1 وM2-C1 ونواة M2-C2 وM2-C3 من ناحية التنفيذ، والتحقق الشامل الأحدث هو [Run #368]( + runUrl + ) على `2e1269362191cb6ad7cf6f67badb1d287895dd5f`: 187 Python، و30 PostgreSQL 18، و15 Node، وجميع وظائف CI الأربع ناجحة. M2-C3 يضيف دفعات قياس اصطناعية دائمة وAPI وWorker handler صريحاً `synthetic.generate` مع حواجز مصدر ونطاق. لا توجد بعد واجهات استقبال CSV/XLSX أو جداول تغطية، ولا يبدأ M2-D قبل حسم ADR-0018 وسياسة تخزين الملفات وتجربة XLSX. استهلاك المعاملات داخل KPIs يبقى M3، والمحاكاة M4. M0a acceptance remains pending. Grype تقرير فرز وليس شهادة خلو من الثغرات.
 
 ---
 
@@ -37,6 +37,7 @@
 - **`worker`:** من قاعدة الكود نفسها، ينفذ الاستيراد والمحاكاة والحسابات الثقيلة.
 - **`db`:** PostgreSQL.
 - لا Redis ولا خدمة سحابية في الوظائف الأساسية (ADR-0001، ADR-0002).
+- **حالة تخزين الملفات:** لا يوجد حالياً volume خاص للملفات المرفوعة. `api` و`worker` يعملان بنظام ملفات read-only مع `/tmp` مؤقت، و`proxy` يقدم `/web` فقط؛ لا تفتح رفع ملفات قبل تصميم مخزن خاص مشترك ومحدود الصلاحيات.
 - لا CDN عند التشغيل، والخطوط والموارد اللازمة تُجمَّع محلياً. القرار المعتمد هو **Offline-capable** (DEC-DEP-01): الوظائف الأساسية تعمل دون اتصال مستمر، وصور الحاويات والاعتماديات متاحة محلياً، والتثبيت والترقية ممكنان بحزم موثوقة منقولة دون اتصال.
 - لا يُشترط Air-gapped كامل في MVP. لا اتصالات تلقائية غير موثقة ولا telemetry/phone-home. أي تكامل خارجي اختياري مستقبلي موثق ومعطل افتراضياً وقابل للتعطيل. يمكن للعميل فرض العزل الشبكي الكامل ببنيته التحتية، لكنه ليس شرطاً على المنتج في الإصدار الأول.
 
@@ -124,8 +125,8 @@ validate(snapshot, profile) -> list[Violation(node_ids, path, code, message_key)
 | النسخ | `factory_model_version` | Migration 0005 وجدول النسخ غير القابلة للتعديل. Snapshot schema v2 يضيف `is_line_entry` إلى محتوى SHA-256 القياسي؛ النسخ v1 المنشورة تبقى كما هي. Capability Profile v2 يقيّم الدورات والحلقات الذاتية وسياسة الآلات المتوازية والوصول إلى عقد الخط. مشغلات SQLite/PostgreSQL تمنع UPDATE/DELETE، وصلاحيات `app_runtime` هي SELECT/INSERT و`app_backup` SELECT فقط. Migration 0006 متحقق في Run #220. قارئ النسخ في Run #283 يتحقق من schema/factory/digest قبل القراءة؛ يدعم `current` و`stored` ويحوّل v1 إلى v2 عبر deep copy دون تحديث JSONB أو بصمة المصدر. Fixture v1 وبصمة SHA-256 ثابتة؛ اختُبر PostgreSQL JSONB. ربط كل simulation run بنسخة محددة مؤجل إلى M4 عند إنشاء run aggregate. |
 | التقويم | `ProductionLineCalendar`، `ProductionLineCalendarRow` | Migration 0007؛ تقويم revisioned واحد لكل خط. صفوف typed من الأنواع `shift`/`exception`/`planned_stop`. واجهة API GET/PUT/evaluate مع ETag وصلاحيات المصنع؛ المجال يستخدم IANA timezone وUTC half-open intervals لـ `T_sched` و`T_plan`. تحقق PostgreSQL وSQLite في Run #272. استهلاك النتائج داخل KPIs ومحرك المحاكاة مؤجل إلى M3/M4. |
 | المنتجات | `product`، `machine_product_parameter` | زمن الدورة المثالي لكل آلة ومنتج بتاريخ سريان؛ وجود الصف يعني الأهلية |
-| الاستيراد | `data_source`، `import_batch`، `coverage` | بصمة الملف، الحالة (بما فيها Void)، وضع الدفعة، أعداد المقبول والمرفوض، الأخطاء. **`coverage`: `data_type` (`production` أو `downtime`)، النطاق، الفترة، `state` (`valid` أو `invalid_rejected_rows` أو `confirmed_after_review` أو `voided`)، `import_batch_id`، `confirmed_by`/`confirmed_at`.** لا يُعاد حساب تغطية نوع من دفعات نوع آخر (ADR-0018) |
-| القياسات | `production_record`، `downtime_event` | `source_kind` بقيد CHECK يسمح بـ `imported_historical` و`synthetic` فقط في الـ MVP (المحجوزتان تُضافان بهجرة)، `import_batch_id`، `received_at`، مفتاح طبيعي ضد التكرار |
+| الاستيراد | `import_batch` (Migration 0012)؛ `data_source` و`coverage` لم تُنفذا بعد | `ImportBatch` يدعم حالياً دفعات التوليد الاصطناعي ونوع الاستيراد التاريخي المحجوب ببوابة M0b. بصمة ملف/تخزين خاص ومسار تحليل CSV/XLSX غير منفذ. تفاصيل التغطية في ADR-0018 المقترح ولم يُنشأ جدول coverage بعد. |
+| القياسات | `production_record`، `downtime_event` (Migration 0012) | `source_kind` بقيد CHECK يسمح فقط بـ `imported_historical` و`synthetic`، و`import_batch_id` و`received_at` ومفاتيح نطاق مركبة. حواجز PostgreSQL/SQLite تمنع `synthetic` في مصنع غير تجريبي وتمنع خلط المصدر؛ `imported_historical` ما زال محجوباً بـ M0b. |
 | المؤشرات | `kpi_definition` | رمز، إصدار، معاملات. النتائج تُحسب عند القراءة |
 | المحاكاة | `scenario`، `simulation_run`، `simulation_result` | **منفصلة تماماً** عن القياسات. `result_kind = simulated` على النتائج، ولا `source_kind` عليها (ADR-0006) |
 | التدقيق | `audit_log` | إلحاق فقط |
@@ -133,7 +134,7 @@ validate(snapshot, profile) -> list[Violation(node_ids, path, code, message_key)
 
 قرارات: أعمدة مكتوبة النوع لما تقرؤه المحركات + JSONB لامتدادات القطاع (ADR-0004). النسخ بلقطات غير قابلة للتعديل (ADR-0003). لا حذف صلب لكيان تشير إليه نسخة منشورة.
 
-**حد التنفيذ:** الجداول المذكورة في صفوف الاستيراد والقياسات والمهام أعلاه مستهدفة ضمن M2 ولم تُضف بعد إلى ORM أو الهجرات. راجع `roadmap/M2-IMPLEMENTATION-BREAKDOWN.md` للتقسيم والبوابات. ADR-0002 وADR-0018 يظلان Proposed حتى قرار المالك واجتياز اختبارات الكفاية.
+**حد التنفيذ:** Migration 0012 أضافت `import_batches` و`production_records` و`downtime_events`، وM2-C3 أضاف API/Worker للتوليد الاصطناعي فقط. لا توجد بعد جداول `data_sources` أو `coverage` أو مسارات استقبال الملفات. ADR-0002 Accepted ومتحقق في Run #293؛ ADR-0018 ما زال Proposed ويحتاج مراجعة/قبول المالك. راجع `roadmap/M2-IMPLEMENTATION-BREAKDOWN.md` و`reviews/M2-D-preflight-review-2026-12-23.md` للبوابات المتبقية.
 
 **حالة التنفيذ (سجل تاريخي حتى Run #204):** تحقق ORM/Migrations 0002 و0003 وواجهات Backend للمسودات في Run #204 (75 اختبار تطبيق و4 اختبارات PostgreSQL، مع تدقيق الاعتماديات وRuff وCompose/Offline/SBOM/Grype). لا يمثل هذا السجل التاريخي حالة التنفيذ الحالية للقوالب أو النسخ المنشورة أو لوحة المخطط أو التقويم؛ راجع الحالة الحالية في أعلى الوثيقة.
 
@@ -166,7 +167,7 @@ validate(snapshot, profile) -> list[Violation(node_ids, path, code, message_key)
 | تخمين كلمات المرور | Argon2id، تقييد المحاولات | لا SSO في الـ MVP |
 | سرقة الجلسة | HttpOnly وSecure وSameSite=Strict، تدوير المعرّف، تخزين بصمة الرمز، انتهاء، إبطال، CSRF | |
 | وصول مستخدم إلى مصنع آخر | نطاق إلزامي في طبقة الوصول + اختبارات سلبية | RLS قيد التقييم |
-| ملفات مرفوعة خبيثة | حدود حجم ونوع، معالجة في Worker | |
+| ملفات مرفوعة خبيثة | غير منفذة حالياً؛ لا توجد نقطة رفع أو مساحة تخزين خاصة. قبل M2-D يلزم حد حجم/نوع، وفحص ZIP/XML قبل parser، ومعالجة في Worker معزولة |
 | حقن الصيغ في Excel | تعطيل الخلايا الخطرة عند التصدير | |
 | حقن SQL | استعلامات مُعلَّمة عبر ORM | |
 | تسرب أسرار في السجلات | ترشيح وفحص آلي | |
@@ -183,7 +184,7 @@ validate(snapshot, profile) -> list[Violation(node_ids, path, code, message_key)
 
 ---
 
-## 9. المهام الخلفية (ADR-0002؛ M2-B1 implemented)
+## 9. المهام الخلفية (ADR-0002؛ M2-B1 وM2-C3 implemented + CI-verified)
 
 Migration `0010_m2_job_queue` تضيف جدول `jobs` على PostgreSQL. النموذج يفرض نطاق المنظمة والمصنع، task allowlist، حالات `queued/running/succeeded/failed/cancelled`، حدود المحاولات والـ payload والـ result، واتساق lease fields. الفهارس تغطي الالتقاط حسب الحالة/الوقت، انتهاء lease، ونطاق المصنع. هجرة الترقية تتحقق من البنية إذا كان الجدول موجوداً مسبقاً في التثبيت الجديد.
 
@@ -195,9 +196,9 @@ Migration `0010_m2_job_queue` تضيف جدول `jobs` على PostgreSQL. الن
 
 **Fencing:** يُصدر رمز عشوائي جديد عند كل claim. heartbeat/complete/fail تتطلب الرمز الحالي وlease غير منتهية. وقبل كتابة handler لبيانات مجال الأعمال، يجب أن يستدعي `lock_current_job_lease()` في معاملة الكتابة نفسها ويحتفظ بقفل صف المهمة حتى commit/rollback. هذا يمنع العامل القديم من حفظ نتائج أو تغييرات أعمال بعد takeover.
 
-**Worker:** حلقة تشغيل graceful shutdown مع heartbeat thread، وregistry صريح في `app.job_handlers.JOB_HANDLERS`. Registry فارغ حالياً؛ لا handlers أعمال للاستيراد أو التوليد مفعلة بعد. لا تُستقرأ callable أو import path من payload. كل من API وWorker يستخدمان `app_runtime`; امتيازات جدول `jobs` تمنح التطبيق SELECT/INSERT/UPDATE فقط، و`app_backup` SELECT فقط، ولا صلاحيات لـ PUBLIC أو `app_maintenance`.
+**Worker:** حلقة تشغيل graceful shutdown مع heartbeat thread، وregistry صريح في `app.job_handlers.JOB_HANDLERS`. الـ allowlist الحالية تضم `synthetic.generate` فقط؛ لا يوجد handler لاستيراد الملفات. لا تُستقرأ callable أو import path أو مسار ملف حر من payload. كل من API وWorker يستخدمان `app_runtime`; امتيازات جدول `jobs` تمنح التطبيق SELECT/INSERT/UPDATE فقط، و`app_backup` SELECT فقط، ولا صلاحيات لـ PUBLIC أو `app_maintenance`.
 
-**التحقق:** Run #293 على PostgreSQL 18 اختبر عاملين على مهمة واحدة، 24 مهمة و6 عمال دون تكرار، تفرّد enqueue المتزامن، انتهاء lease وFencing، قفل lease داخل معاملة كتابة المجال، إعادة المحاولة/final failure، scope بين المصانع، handler مسجل، وامتيازات DB. 170 Python tests تشمل اختبار إيقاف Worker عند SIGTERM/SIGINT. لم يُنفذ بعد اختبار حمل مستدام أو قياس throughput/SLO؛ تبقى تلك الأعمال ضمن قياس الأداء اللاحق.
+**التحقق:** Run #293 على PostgreSQL 18 اختبر أساس الطابور وFencing والتزامن وامتيازات DB (دليل تاريخي لـ M2-B1). Run #368 تحقق من مسار `synthetic.generate` مع 187 اختبار Python و30 PostgreSQL 18 و15 Node؛ جميع وظائف CI الأربع نجحت، ومنها Ruff وتدقيقات PyPA/OSV وCompose/HTTPS/SBOM/Grype. لم يُنفذ بعد اختبار حمل مستدام أو قياس throughput/SLO؛ تبقى تلك الأعمال ضمن قياس الأداء اللاحق.
 
 ---
 
