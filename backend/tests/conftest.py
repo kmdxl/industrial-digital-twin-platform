@@ -153,7 +153,12 @@ def create_factory(system: TestSystem, token: str, *, name: str = "Packaging Fac
     response = system.client.post(
         "/api/v1/admin/factories",
         headers=csrf_headers(token),
-        json={"name": name, "timezone": "Europe/Istanbul"},
+        json={
+            "name": name,
+            "timezone": "Europe/Istanbul",
+            "language": "ar",
+            "unit_system": "metric",
+        },
     )
     assert response.status_code == 201, response.text
     return response.json()["id"]
