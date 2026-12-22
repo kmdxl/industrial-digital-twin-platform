@@ -2,7 +2,7 @@
 
 **Status:** Updated 2026-12-23. The owner accepted ADR-0018 v0.4 / DEC-ING-01 and ADR-0024 retention lifecycle / DEC-OPS-04, including the 12-calendar-month default retention duration / DEC-OPS-05. No authorization for historical customer-data ingestion is implied.
 **Branch:** `feature/mvp-demo-slice`
-**Latest CI baseline:** [Run #387](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51192721605) on `2cc3291ef97cb8885975afe982d82ebb90bc6420`, all four jobs successful: 212 Python, 31 PostgreSQL 18, 15 Node. Ruff, FastAPI security floor, and all four PyPA/OSV audits passed.
+**Latest CI baseline:** [Run #391](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51196246074) on `fa8ee3a99b69d73a78d9ef56c9f0aec49bf2df47`, all four jobs successful: 237 Python, 31 PostgreSQL 18, 15 Node. Ruff, FastAPI security floor, and all four PyPA/OSV audits passed.
 
 ## 1. Current implementation boundary
 
@@ -67,13 +67,13 @@ The implemented `PrivateFileStorage` accepts a binary stream and an explicit pos
 
 **Recommendation:** retain `openpyxl` + `defusedxml` as the leading reader candidate because formula-cell detection is a hard acceptance criterion. Keep both libraries in the development-only spike for now; do not add either to the production runtime image until the remaining ZIP/XML/resource-limit tests pass and the dependency/license review is completed.
 
-## 5. XLSX ZIP/XML security spike (development-only; awaiting CI)
+## 5. XLSX ZIP/XML security spike (development-only; CI-verified)
 
-A standard-library-only archive preflight prototype and tests have been added under `backend/tests/xlsx_archive_security_spike.py` and `test_xlsx_archive_security_spike.py`. The provisional budgets are 8 MiB compressed input, 512 archive entries, 16 MiB per expanded member, 64 MiB total expanded content, and 100:1 maximum compression ratio. These are test budgets only, not owner-approved production limits; they must be calibrated against representative workbooks.
+A standard-library-only archive preflight prototype and tests have been added under `backend/tests/xlsx_archive_security_spike.py` and `test_xlsx_archive_security_spike.py`; [Run #391](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51196246074) passed all 237 Python tests, including this spike. The provisional budgets are 8 MiB compressed input, 512 archive entries, 16 MiB per expanded member, 64 MiB total expanded content, and 100:1 maximum compression ratio. These are test budgets only, not owner-approved production limits; they must be calibrated against representative workbooks.
 
-The spike checks member path safety, duplicate names, encryption flags, symlink entries, supported compression methods, macro/external/embedded active content, required workbook parts, relationship targets, bounded decompression with CRC/actual-size verification, and XML parsing through `defusedxml`. It deliberately does not extract archive members and is not imported by the production application. CI execution is pending.
+The spike checks member path safety, duplicate names, encryption flags, symlink entries, supported compression methods, macro/external/embedded active content, required workbook parts, safe root-relative OPC relationship targets (including percent-encoded traversal rejection), bounded decompression with CRC/actual-size verification, and XML parsing through `defusedxml`. An openpyxl-generated workbook with a valid root-relative `/xl/...` relationship passes. It deliberately does not extract archive members, parse worksheet rows, or run in the production application. Run #391 verified the suite; production limits and parser-level row/column/cell/time guards remain open.
 
-## 5. Spike acceptance checklist
+## 6. Spike acceptance checklist
 
 - Formula cell is rejected even when its cached result is missing; literal text beginning with `=` remains ordinary text unless the XLSX cell is actually a formula.
 - Formula detection works in read-only mode and with Python 3.13.
@@ -83,6 +83,8 @@ The spike checks member path safety, duplicate names, encryption flags, symlink 
 - Enforce row, column, cell, memory, and processing-time limits independently of worksheet-declared dimensions.
 - Dependency audit, license inventory, clean-wheel install, and offline image build remain green.
 
-## 6. Scope and next gate
+**Run #391 Grype v0.122.1 (report-only):** 6 image SBOMs scanned. Per-image package/advisory match counts: Nginx 0; PostgreSQL 577; API, migrate, storage-init, and Worker 258 each. Unique vulnerability IDs by severity: 5 Critical, 44 High, 102 Medium, 18 Low, 60 Negligible (229 unique IDs total). These are scanner matches for triage, not proof of exploitability or a pass/fail security certification. SBOM artifact `17603489958`; vulnerability reports artifact `17605877996`.
 
-No import endpoint, production parser dependency, coverage table, or historical-data write path is introduced by this slice. The private volume, storage primitive, and immutable metadata schema are infrastructure only; no uploaded customer file can yet enter the system. Run #387 verified the two foundations but did not enable upload or parsing. ADR-0018 semantics are owner-accepted, but coverage implementation and concurrency tests remain open. M0b remains closed. ingestion-batch linkage and upload API integration, retention-aware cleanup with verified backup and Worker-lease coordination, and the remaining XLSX ZIP/XML/resource-limit tests must be completed before production ingestion or the M2-D design is frozen.
+## 7. Scope and next gate
+
+No import endpoint, production parser dependency, coverage table, or historical-data write path is introduced by this slice. The private volume, storage primitive, and immutable metadata schema are infrastructure only; no uploaded customer file can yet enter the system. Run #387 verified the D0/D1 foundations and Run #391 verified the isolated ZIP/XML preflight; neither enabled upload or production parsing. ADR-0018 semantics are owner-accepted, but coverage implementation and concurrency tests remain open. M0b remains closed. ingestion-batch linkage and upload API integration, retention-aware cleanup with verified backup and Worker-lease coordination, and the remaining XLSX ZIP/XML/resource-limit tests must be completed before production ingestion or the M2-D design is frozen.
