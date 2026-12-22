@@ -4,7 +4,7 @@
 **Working branch:** `feature/mvp-demo-slice`  
 **Plan date:** 2026-12-22  
 **Plan status:** **Owner-approved (2026-12-22)**; implementation breakdown is the active M2 reference  
-**Implementation status:** **In progress** — M2-B1, M2-C1 and M2-C2 preview core implemented and CI-verified (Runs #293, #305, #307 and #308). M2-C3 synthetic persistence/API/Worker path is implemented on the active branch but awaits full CI verification; M2-D through M2-F have not started  
+**Implementation status:** **In progress** — M2-B1, M2-C1, M2-C2 and M2-C3 implemented and CI-verified (latest full verification: Run #368, commit `2e126936`). M2-D through M2-F have not started  
 **Entry condition:** M1 accepted by the Project Owner on 2026-12-22. M0a acceptance remains a separate, pending gate.
 
 > هذه الوثيقة خطة تنفيذ تفصيلية وليست تفويضاً تلقائياً لتغيير حالات ADR أو تجاوز بوابات M0a/M0b. لا تُعد أي مرحلة من M2 منفذة لمجرد وجود خطة أو واجهة.
@@ -20,7 +20,7 @@
 ## 2. بوابات وحالة المشروع
 
 - **M1:** Accepted بموافقة المالك بتاريخ 2026-12-22. سجل القبول: `docs/reviews/M1-owner-acceptance-2026-12-22.md`.
-- **M2:** قيد التنفيذ؛ اكتمل M2-B1 وM2-C1 ونواة معاينة M2-C2. اعتمد المالك التفاصيل التنفيذية لـ ADR-0006 في 2026-12-22، ونُفذ M2-C3 (دفعات وقياسات اصطناعية دائمة، API، وWorker handler) في الكود. لا يزال التحقق الكامل من CI معلقاً بسبب فشل تخصيص GitHub-hosted runners، ولا تُعد C3 CI-Verified حتى ينجح التشغيل الكامل. M2-D/M2-E/M2-F لم تبدأ.
+- **M2:** قيد التنفيذ؛ M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. Run #368 نجح 4/4 على commit `2e126936`، ويثبت M2-C3 بما فيها API/Worker والقياسات الاصطناعية الدائمة. M2-D/M2-E/M2-F لم تبدأ. تبقى ADR-0018 وسياسة تخزين/احتفاظ الملفات وتجربة XLSX شروطاً تحضيرية قبل بدء تنفيذ M2-D.
 - **M0a:** ما زالت In Progress وقبولها النهائي مستقل. لا تسجل هذه الخطة قبولاً لها.
 - **M0b:** لم تبدأ/لم تُقبل. يجب أن تبقى بيانات العملاء الحقيقية مغلقة خلف بوابة خادمية حتى تُستوفى متطلبات M0b وتُقبل مرحلتها.
 - **M3:** استهلاك التغطية والتقويم في KPIs واللوحات، وحساب OEE، وجودة البيانات على مستوى المؤشرات.
@@ -65,12 +65,12 @@
 
 | المجال | الحالة المرصودة | نتيجة التخطيط |
 |---|---|---|
-| Worker | `backend/app/worker.py` يستهلك الطابور مع heartbeat وlease fencing، لكن `JOB_HANDLERS` ما زال فارغاً | أساس الطابور منفذ؛ لا يمكن تنفيذ عمل مجال قبل تسجيل handlers صريحة في M2-C/M2-D |
+| Worker | `backend/app/worker.py` يستهلك الطابور مع heartbeat وlease fencing؛ `JOB_HANDLERS` يسمح حالياً بـ `synthetic.generate` فقط | مسار التوليد الاصطناعي يعمل عبر العامل؛ لا يوجد handler للاستيراد، ولا Redis أو خدمة إضافية |
 | Compose | Worker يستخدم صورة Backend وحساب `app_runtime`، مع polling/lease/heartbeat؛ لا Redis ولا خدمة إضافية | لا نضيف خدمة تشغيل دائمة جديدة |
-| ORM | Migration 0010 تضيف جدول `jobs`؛ جداول `data_source` و`import_batch` و`coverage` وقياسات الإنتاج/التوقف والمنتجات/المعاملات ما زالت غير موجودة | تُضاف جداول البيانات في شرائح لاحقة بعد قراراتها الخاصة |
+| ORM | Migrations 0010–0012 تضيف `jobs` و`products` و`machine_product_parameters` و`import_batches` و`production_records` و`downtime_events`؛ لا توجد بعد جداول `data_sources` أو `coverage` | البنية الدائمة للتوليد الاصطناعي موجودة؛ مخطط الاستيراد والتغطية ينتظر قرارات M2-A ثم شرائح M2-D/E |
 | الاستيراد | العقود التفصيلية موجودة في `docs/import-templates.md` فقط | ننفذ parser/domain/persistence على مراحل، لا endpoint يكتب مباشرة |
 | التغطية | ADR-0018 يحدد سلوكها، لكنه Proposed | يلزم اعتماد الدلالات قبل migration |
-| المصدر | المصنع يملك `is_demo`، لكن جداول القياس غير موجودة | يلزم قيد DB يمنع المصدر الخاطئ وخلط نوعي البيانات |
+| المصدر | قيود `source_kind` ودفعات القياس وحواجز PostgreSQL/SQLite منفذة في Migration 0012؛ `imported_historical` مرفوض خادمياً بسبب M0b | فصل synthetic/demo محقق؛ مسار البيانات التاريخية يبقى مغلقاً حتى قبول M0b |
 | الواجهة | واجهة ثابتة HTML/CSS/Vanilla JS وقاموسا العربية والإنجليزية | نضيف مسارات M2 مع الحفاظ على البنية الحالية، دون React أو إطار جديد |
 
 المرجع التنفيذي: `backend/app/models.py`، `backend/app/worker.py`، `compose.yaml`، `docs/architecture.md`، `docs/requirements.md`، و`docs/import-templates.md`.
@@ -92,7 +92,7 @@
 
 ### M2-A: حسم العقود والقرارات
 
-**الحالة:** جزئي. اعتمد المالك ADR-0002 في 2026-12-22 بعد نجاح اختبارات الكفاية الأساسية في PostgreSQL 18 (Run #292). ما زالت تفاصيل ADR-0006 وADR-0018 وتخزين الملفات وتجربة XLSX مفتوحة؛ لا يبدأ تنفيذ جداول الاستيراد قبل حسم القرارات التي تمس مصدر البيانات والتغطية والاحتفاظ بالملفات.
+**الحالة:** جزئي. اعتمد المالك ADR-0002 (Run #292) وتفاصيل ADR-0006 التنفيذية صراحةً في 2026-12-22 (DEC-DATA-01)، واكتمل M2-C3 وتحقق في Run #368. ما زالت ADR-0018 وسياسة تخزين/احتفاظ/تنظيف الملفات وتجربة قارئ XLSX مفتوحة؛ لا يبدأ تنفيذ M2-D قبل حسم هذه المتطلبات.
 
 **الهدف:** إغلاق القرارات التي تؤثر في مخطط بيانات الاستيراد وحدود الأمان قبل أول migration خاص بالاستيراد.
 
@@ -175,7 +175,7 @@
 
 **بوابة الخروج:** اختبارات بذرة ثابتة، وتغطية الملفات التعريفية الأربعة، وغياب أي import من `simulation`، ووسم تجريبي في واجهة المصنع/قوائم القياسات.
 
-### M2-C3: الحفظ الدائم للتوليد الاصطناعي وWorker (Implemented in code; CI verification pending)
+### M2-C3: الحفظ الدائم للتوليد الاصطناعي وWorker (Implemented + CI-Verified; Run #368)
 
 - **المرجع المعماري:** اعتمد المالك ADR-0006 وتفاصيله التنفيذية صراحةً في 2026-12-22 (DEC-DATA-01). لا يفتح القرار M0b أو ADR-0018.
 - **Migration 0012:** تنشئ `import_batches` و`production_records` و`downtime_events` مع `source_kind` و`import_batch_id` و`received_at`، ونطاق المنظمة/المصنع عبر FKs مركبة، وقيود المصدر والفترات والكميات والفهارس.
@@ -184,10 +184,10 @@
 - **سلامة السجلات والصلاحيات:** القياسات append-only بالنسبة إلى `app_runtime` (لا UPDATE/DELETE). تحديث الدفعة محدود بحقول النتيجة والحالة والتعدادات المسموحة. حقول lineage نفسها غير قابلة للتغيير.
 - **API/Worker:** `POST/GET /api/v1/factories/{factory_id}/synthetic-generations`؛ idempotency key؛ handler allowlist يضم `synthetic.generate` فقط. يعيد العامل توليد البيانات من snapshot منشور وبصمات النموذج والكتالوج، ويكتب القياسات والدفعة داخل معاملة تحت lease Fencing. تغير الكتالوج بعد enqueue يؤدي إلى failed batch دون كتابة قياسات.
 - **الاختبارات المضافة:** API enqueue/idempotency ورفض المصنع non-demo؛ PostgreSQL persistence تحت lease، فشل drift، حظر M0b، إغلاق الدفعة بعد اكتمالها، append-only privileges، سبب توقف اختياري، المفتاح الطبيعي، وحد seed ذي 64-bit unsigned.
-- **نتائج التشغيل الفعلية:** Run #351 أظهر 28 اختبار PostgreSQL ناجحاً و187 اختبار Python ناجحاً، لكن Ruff توقف عند `I001` في imports؛ أزيل السطر الفارغ الزائد لاحقاً في commit `713d716622ee`. وبعد ذلك أضيف اختبارا PostgreSQL وتغيرت قيود النماذج في commits `df00707e1006` و`d226de3c8d53`. Runs #352–#356 وRun #357 (المحاولتان 1 و2) وRun #358 لم تبدأ أي خطوة؛ جميع الوظائف سجلت `runner_id=0` و`steps=[]`. لذلك C3 **ليست CI-Verified** بعد. رأس الكود `d226de3c8d533aa8dd9705ca995766d267550098`، وآخر رأس توثيق قبل هذا التحديث `4f578a2e91f79f9695d8f27691901f52063cf69d`. [Run #358](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51140033129).
+- **نتائج التشغيل الفعلية:** [Run #368](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51177787598) على commit `2e1269362191cb6ad7cf6f67badb1d287895dd5f` نجح في الوظائف الأربع: `python-quality-security` و`postgres-integration` و`web-quality` و`compose-smoke`. اجتاز 187 اختبار Python، و30 اختبار PostgreSQL 18، و15 اختبار Node؛ كما نجح Ruff وفحص FastAPI security floor وتدقيقات PyPA/OSV الأربعة. اجتازت Compose جميع فحوص البناء والتشغيل والعزل وHTTPS والحزمة غير المتصلة وSBOM/Grype والرفع والتنظيف. Artifacts: SBOM `17597227181` وتقارير Grype `17597362116`. Grype report-only: 1,351 matches، و229 CVE IDs، و587 package findings، و30 CPE fallback؛ ليست هذه الأرقام إثباتاً لقابلية الاستغلال.
 - **الحدود:** لا UI لتشغيل التوليد أو عرض القياسات بعد، ولا data coverage، ولا CSV/XLSX intake، ولا imported historical handler. القياسات الاصطناعية توضيحية وليست KPI أو محاكاة أو قياسات صناعية حقيقية.
 
-**الخطوة التالية:** تشغيل CI على أحدث commit وحل أي فشل اختبارات حقيقي؛ بعدها مراجعة M2-C3 وقبولها كمرحلة تنفيذية. بعد ذلك يبدأ تصميم M2-D وفق ADR-0018 ومتطلبات تخزين الملفات، مع استمرار إغلاق بوابة M0b.
+**الخطوة التالية:** M2-C3 أصبحت CI-Verified في Run #368؛ لا يُسجل قبول M2 كاملاً بعد. قبل تنفيذ M2-D، يجب حسم ADR-0018 (تغطية الإنتاج/التوقف وحالاتها وVoid)، وسياسة تخزين الملفات المحلية الخاصة خارج web root والاحتفاظ/التنظيف/النسخ الاحتياطي، وإثبات XLSX formula-cell detection وحدود ZIP/XML والذاكرة وتوافق Python 3.13 وwheel/الترخيص. تبقى بوابة M0b مغلقة.
 
 ### M2-D: استقبال الملف والتحليل والتحقق
 
@@ -347,15 +347,15 @@
 | القرار | التوصية | وضعه الحالي |
 |---|---|---|
 | ADR-0002: الطابور | طابور داخلي على PostgreSQL مع `SKIP LOCKED` وlease/heartbeat/Fencing، بلا Redis | **Accepted by owner 2026-12-22؛ Run #292 verified**. لا اختبار حمل مستدام أو SLO مقاس |
-| ADR-0006: مصدر البيانات | اعتماد الفصل بين `source_kind` للقياسات و`result_kind` للنتائج المستقبلية، وقيد DB يسمح فقط بـ `imported_historical` و`synthetic` في MVP، ومنع خلط المصنع | DEC-MVP-01 اعتمد المبدأ؛ التفاصيل التنفيذية Proposed |
+| ADR-0006: مصدر البيانات | اعتماد الفصل بين `source_kind` للقياسات و`result_kind` للنتائج المستقبلية، وقيد DB يسمح فقط بـ `imported_historical` و`synthetic` في MVP، ومنع خلط المصنع | **Accepted by owner 2026-12-22 (DEC-DATA-01)**؛ نُفذت الحواجز في M2-C3 ونجحت في Run #368 |
 | ADR-0018: التغطية | اعتماد التغطية المستقلة للإنتاج/التوقف وحالاتها والتأكيد بعد المراجعة وVoid على مستوى الدفعة | Proposed |
 | تخزين الملفات | Volume محلي خاص خارج web root، مفتاح تخزين opaque، checksum، وعدم تخزين الملف داخل job payload؛ قرار الاحتفاظ/التنظيف النهائي قبل migration | يلزم قرار |
 | XLSX | عدم قفل dependency قبل تجربة formula detection والأمان وتوافق Python 3.13 وoffline packaging | يلزم تجربة ثم قرار |
 | بوابة بيانات حقيقية | إبقاء `imported_historical` مغلقاً خادمياً حتى شروط M0b وقبول المالك | متطلب مرحّل قائم |
 
-### الخطوة التالية بعد اكتمال نواة M2-C2 للمعاينة
+### الخطوة التالية بعد اكتمال M2-C3 والتحقق منه
 
-وافق المالك على خطة M2 في 2026-12-22. **M2-B1 وM2-C1 ونواة M2-C2 preview-only مكتملة ومتحقق منها** في Runs #293 و#305 و#307، واجتاز إصلاح اختيار محطة الاختناق Run #308. لا يزال المولد في الذاكرة فقط دون API أو UI أو persistence أو Worker handler. الخطوة التالية قبل ربطه بالحفظ أو العامل هي مراجعة واعتماد التفاصيل التنفيذية لـ ADR-0006، ثم تصميم حواجز الفصل بين مصانع demo وغير demo واختبارها على مستوى الخدمة وقاعدة البيانات. وقبل M2-D/E يجب حسم ADR-0018، وسياسة تخزين/احتفاظ الملفات، وتجربة قارئ XLSX. لا تُفتح بيانات العملاء الحقيقية قبل استيفاء M0b وقبولها من المالك.
+وافق المالك على خطة M2 في 2026-12-22، وقُبلت تفاصيل ADR-0006. **M2-B1 وM2-C1 وM2-C2 وM2-C3 مكتملة من ناحية التنفيذ ومتحققة عبر CI**؛ الدليل الأحدث Run #368 على commit `2e1269362191cb6ad7cf6f67badb1d287895dd5f`. يبدأ العمل التالي بإغلاق بوابات M2-A المتبقية: اعتماد ADR-0018، وتثبيت سياسة تخزين/احتفاظ/تنظيف/نسخ احتياطي الملفات، وتنفيذ تجربة قارئ XLSX آمنة. بعد حسمها يبدأ M2-D: استقبال الملف وتخزينه الخاص والتحليل الأولي وإرجاع تقرير تحقق دون كتابة قياسات. لا تُفتح بيانات العملاء الحقيقية قبل استيفاء M0b وقبولها من المالك.
 
 ## 10. حدود صريحة
 
@@ -368,4 +368,4 @@
 
 ---
 
-**M2 implementation status: In Progress. M2-B1, M2-C1, and the M2-C2 preview-only generator core are implemented and CI-verified (Runs #293, #305, #307, and #308). Run #308 adds regression coverage for eligible bottleneck-station selection. Synthetic persistence/Worker integration and M2-D through M2-F remain Not Started. ADR-0006 execution details remain Proposed and require Project Owner review before persistence.**
+**M2 implementation status: In Progress. M2-B1, M2-C1, M2-C2, and M2-C3 are implemented and CI-verified (latest full verification: [Run #368](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51177787598) on `2e1269362191cb6ad7cf6f67badb1d287895dd5f`, 4/4 jobs successful). M2-D through M2-F have not started. ADR-0006 is Accepted and implemented; ADR-0018, private file-storage/retention policy, and the XLSX parser security/compatibility spike remain prerequisites for M2-D. M0b remains closed.**
