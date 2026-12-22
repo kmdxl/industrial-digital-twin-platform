@@ -85,8 +85,46 @@
             <label><span data-i18n="factoryName">اسم المصنع</span><input name="name" minlength="2" maxlength="160" required></label>
             <label><span data-i18n="factoryTimezone">منطقة المصنع الزمنية (IANA)</span><input name="timezone" minlength="1" maxlength="80" placeholder="Asia/Damascus" data-i18n-placeholder="timezoneExample" required></label>
           </div>
+          <div class="two-col">
+            <label><span data-i18n="factoryLanguage">لغة المصنع الافتراضية</span>
+              <select name="language" required>
+                <option value="ar" data-i18n="languageArabic">العربية</option>
+                <option value="en" data-i18n="languageEnglish">English</option>
+              </select>
+            </label>
+            <label><span data-i18n="factoryUnitSystem">نظام الوحدات</span>
+              <select name="unit_system" required>
+                <option value="metric" data-i18n="unitMetric">متري</option>
+                <option value="imperial" data-i18n="unitImperial">إمبراطوري</option>
+              </select>
+            </label>
+          </div>
           <button class="primary" type="submit" data-i18n="createFactoryAssign">إنشاء المصنع وتعيين نفسي مديراً</button>
         </form>
+        <div id="admin-factory-settings" class="admin-factory-settings">
+          <div class="subpanel">
+            <h4 data-i18n="factorySettingsTitle">إعدادات عرض المصنع</h4>
+            <p class="muted" data-i18n="factorySettingsHelp">تفضيلات المصنع الافتراضية للغة والعرض بوحدات القياس. تغييرها لا يحوّل القيم المخزنة.</p>
+            <form id="factory-settings-form">
+              <label><span data-i18n="chooseFactorySettings">المصنع</span><select id="admin-factory-select" name="factory_id" required></select></label>
+              <div class="two-col">
+                <label><span data-i18n="factoryLanguage">لغة المصنع الافتراضية</span>
+                  <select name="language" required>
+                    <option value="ar" data-i18n="languageArabic">العربية</option>
+                    <option value="en" data-i18n="languageEnglish">English</option>
+                  </select>
+                </label>
+                <label><span data-i18n="factoryUnitSystem">نظام الوحدات</span>
+                  <select name="unit_system" required>
+                    <option value="metric" data-i18n="unitMetric">متري</option>
+                    <option value="imperial" data-i18n="unitImperial">إمبراطوري</option>
+                  </select>
+                </label>
+              </div>
+              <button class="secondary" type="submit" data-i18n="saveFactorySettings">حفظ إعدادات المصنع</button>
+            </form>
+          </div>
+        </div>
       </section>
 
       <section id="workspace-empty" class="empty-state panel" hidden>
@@ -100,6 +138,7 @@
             <p class="eyebrow" data-i18n="diagramBoard">2D MODEL BOARD</p>
             <h3 id="board-factory-name">...</h3>
             <p id="factory-demo-notice" class="demo-notice" hidden data-i18n="demoNotice">بيانات توضيحية فقط، وليست تمثيلاً معتمداً لمصنع حقيقي.</p>
+            <p id="factory-config-summary" class="muted" aria-live="polite"></p>
             <p id="board-state" class="board-state" role="status" aria-live="polite"></p>
           </div>
           <div class="board-toolbar-controls">
