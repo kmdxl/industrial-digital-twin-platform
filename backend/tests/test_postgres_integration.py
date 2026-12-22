@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import os
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from uuid import uuid4
@@ -26,11 +28,12 @@ from app.models import (
     Membership,
     Organization,
     User,
+    utc_now,
 )
 from app.security import hash_password
 from app.services.auth import issue_initial_setup_token
 from app.services.factory_model import read_factory_model_draft
-from app.services.factory_model_publication import publish_factory_model_version
+from app.services.factory_model_publication import publish_factory_model_version, read_factory_model_version, snapshot_sha256
 from app.services.factory_template import apply_packaging_template
 
 RUNTIME_URL = os.getenv("IDTP_POSTGRES_TEST_URL")
@@ -844,3 +847,86 @@ def test_postgres_published_model_versions_are_immutable_and_sequential_under_co
     finally:
         runtime_engine.dispose()
         migrator_engine.dispose()
+
+
+
+def test_postgres_reads_immutable_v1_snapshot_as_current_without_rewriting_source():
+    assert RUNTIME_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    fixture_path = Path(__file__).parent / "fixtures" / "snapshots" / "schema_v1_minimal.json"
+    try:
+        with Session(runtime_engine) as db:
+            organization = Organization(
+                name="Snapshot Upcaster Integration",
+                slug=f"snapshot-upcast-{uuid4().hex[:10]}",
+            )
+            db.add(organization)
+            db.flush()
+            factory = Factory(
+                organization_id=organization.id,
+                name="Legacy Snapshot Factory",
+                timezone="Europe/Istanbul",
+                language="en",
+                unit_system="metric",
+            )
+            publisher = User(
+                organization_id=organization.id,
+                email=f"snapshot-publisher-{uuid4().hex[:10]}@example.test",
+                full_name="Snapshot Publisher",
+                password_hash=hash_password("Snapshot-Upcaster-PostgreSQL-2026!"),
+                must_change_password=False,
+            )
+            db.add_all([factory, publisher])
+            db.flush()
+
+            source = json.loads(fixture_path.read_text(encoding="utf-8"))
+            source["factory_id"] = factory.id
+            source_digest = snapshot_sha256(source)
+            version = FactoryModelVersion(
+                organization_id=organization.id,
+                factory_id=factory.id,
+                version_number=1,
+                source_draft_revision=1,
+                snapshot_schema_version=1,
+                snapshot_digest=source_digest,
+                snapshot=source,
+                capability_report={},
+                published_by_user_id=publisher.id,
+                published_at=utc_now(),
+            )
+            db.add(version)
+            db.commit()
+            factory_id = factory.id
+            organization_id = organization.id
+            version_id = version.id
+
+        with Session(runtime_engine) as db:
+            current = read_factory_model_version(
+                db,
+                organization_id=organization_id,
+                factory_id=factory_id,
+                version_number=1,
+            )
+            stored = read_factory_model_version(
+                db,
+                organization_id=organization_id,
+                factory_id=factory_id,
+                version_number=1,
+                representation="stored",
+            )
+            stored_row = db.get(FactoryModelVersion, version_id)
+            assert stored_row is not None
+            assert current["snapshot_schema_version"] == 1
+            assert current["snapshot_digest"] == source_digest
+            assert current["snapshot"]["schema_version"] == 2
+            assert all(asset["is_line_entry"] is False for asset in current["snapshot"]["assets"])
+            assert current["snapshot_representation_schema_version"] == 2
+            assert current["snapshot_representation_digest"] == snapshot_sha256(current["snapshot"])
+            assert stored["snapshot"]["schema_version"] == 1
+            assert all("is_line_entry" not in asset for asset in stored["snapshot"]["assets"])
+            assert stored["snapshot_representation_digest"] == source_digest
+            assert stored_row.snapshot == source
+            assert stored_row.snapshot_schema_version == 1
+            assert stored_row.snapshot_digest == source_digest
+    finally:
+        runtime_engine.dispose()

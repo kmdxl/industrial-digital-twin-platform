@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "factory_id": "fixture-factory-v1",
+  "is_demo": false,
+  "assets": [
+    {
+      "id": "asset-department-001",
+      "kind": "department",
+      "code": "DEP-01",
+      "name": "Packaging",
+      "parent_id": null,
+      "status": "active",
+      "attributes": {},
+      "sequence": null,
+      "parallel_policy": null,
+      "buffer_capacity": null
+    },
+    {
+      "id": "asset-line-001",
+      "kind": "production_line",
+      "code": "LINE-01",
+      "name": "Packaging Line",
+      "parent_id": "asset-department-001",
+      "status": "active",
+      "attributes": {
+        "product_family": "Cartons"
+      },
+      "sequence": null,
+      "parallel_policy": null,
+      "buffer_capacity": null
+    },
+    {
+      "id": "asset-station-001",
+      "kind": "station",
+      "code": "ST-01",
+      "name": "Filling",
+      "parent_id": "asset-line-001",
+      "status": "active",
+      "attributes": {
+        "process_label": "Filling"
+      },
+      "sequence": null,
+      "parallel_policy": "shared_queue",
+      "buffer_capacity": null
+    }
+  ],
+  "flow_links": []
+}

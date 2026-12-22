@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 from collections import Counter, deque
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import ValidationError
 from sqlalchemy import func, select
@@ -21,6 +22,13 @@ from app.models import (
 )
 from app.services.asset_attributes import AssetAttributesValidationError, validate_asset_attributes
 from app.services.audit import record_event
+from app.services.snapshot_upcasting import (
+    SNAPSHOT_SCHEMA_VERSION,
+    SnapshotReadError,
+    copy_stored_snapshot,
+    upcast_snapshot,
+    validate_snapshot_payload,
+)
 from app.services.factory_model import (
     DraftStateMissing,
     DraftValidationError,
@@ -28,7 +36,6 @@ from app.services.factory_model import (
     _validate_graph,
 )
 
-SNAPSHOT_SCHEMA_VERSION = 2
 CAPABILITY_PROFILE_VERSION = "production-line.v2"
 _SUPPORTED_PARALLEL_POLICY = "shared_queue"
 _SNAPSHOT_ASSET_FIELDS = (
@@ -61,29 +68,37 @@ class ModelVersionNotFound(Exception):
     pass
 
 
-def _assert_canonical_json_types(value: Any, path: str = "$") -> None:
+def _assert_canonical_json_types(
+    value: Any,
+    path: str = "$",
+    schema_version: int = SNAPSHOT_SCHEMA_VERSION,
+) -> None:
     if value is None or type(value) in (str, int, bool):
         return
     if isinstance(value, list):
         for index, item in enumerate(value):
-            _assert_canonical_json_types(item, f"{path}[{index}]")
+            _assert_canonical_json_types(item, f"{path}[{index}]", schema_version)
         return
     if isinstance(value, dict):
         for key, item in value.items():
             if not isinstance(key, str):
                 raise TypeError(f"Canonical JSON object keys must be strings at {path}.")
-            _assert_canonical_json_types(item, f"{path}.{key}")
+            _assert_canonical_json_types(item, f"{path}.{key}", schema_version)
         return
     raise TypeError(
         f"Unsupported canonical JSON value at {path}: {type(value).__name__}. "
-        f"Snapshot schema v{SNAPSHOT_SCHEMA_VERSION} accepts strings, integers, booleans, "
-        "arrays, objects, and null only."
+        f"Snapshot schema v{schema_version} accepts strings, integers, booleans, arrays, objects, and null only."
     )
 
 
 def canonical_snapshot_bytes(snapshot: dict[str, Any]) -> bytes:
-    """Serialize the active snapshot schema to deterministic UTF-8 JSON bytes."""
-    _assert_canonical_json_types(snapshot)
+    """Serialize a stored or current snapshot to deterministic UTF-8 JSON bytes."""
+    schema_version = (
+        snapshot.get("schema_version", SNAPSHOT_SCHEMA_VERSION)
+        if type(snapshot) is dict
+        else SNAPSHOT_SCHEMA_VERSION
+    )
+    _assert_canonical_json_types(snapshot, schema_version=schema_version)
     return json.dumps(
         snapshot,
         ensure_ascii=False,
@@ -579,11 +594,17 @@ def publish_factory_model_version(
     return _version_response(version, include_snapshot=True)
 
 
-def _version_response(version: FactoryModelVersion, *, include_snapshot: bool) -> dict[str, Any]:
+def _version_response(
+    version: FactoryModelVersion,
+    *,
+    include_snapshot: bool,
+    snapshot_representation: Literal["current", "stored"] = "current",
+) -> dict[str, Any]:
     response = {
         "id": version.id,
         "version_number": version.version_number,
         "source_draft_revision": version.source_draft_revision,
+        # This is the immutable version marker and digest of the persisted payload.
         "snapshot_schema_version": version.snapshot_schema_version,
         "snapshot_digest": version.snapshot_digest,
         "published_by_user_id": version.published_by_user_id,
@@ -591,7 +612,36 @@ def _version_response(version: FactoryModelVersion, *, include_snapshot: bool) -
         "capability_report": version.capability_report,
     }
     if include_snapshot:
-        response["snapshot"] = version.snapshot
+        source_snapshot = version.snapshot
+        validate_snapshot_payload(source_snapshot, version.snapshot_schema_version)
+        if source_snapshot["factory_id"] != version.factory_id:
+            raise SnapshotReadError(
+                "SNAPSHOT_FACTORY_SCOPE_MISMATCH",
+                "The stored snapshot factory identifier does not match its version record.",
+            )
+        calculated_source_digest = snapshot_sha256(source_snapshot)
+        if not hmac.compare_digest(calculated_source_digest, version.snapshot_digest):
+            raise SnapshotReadError(
+                "SNAPSHOT_DIGEST_MISMATCH",
+                "The stored snapshot no longer matches its immutable digest.",
+            )
+
+        if snapshot_representation == "current":
+            readable_snapshot = upcast_snapshot(source_snapshot, version.snapshot_schema_version)
+            representation_version = SNAPSHOT_SCHEMA_VERSION
+        elif snapshot_representation == "stored":
+            readable_snapshot = copy_stored_snapshot(source_snapshot, version.snapshot_schema_version)
+            representation_version = version.snapshot_schema_version
+        else:
+            raise SnapshotReadError(
+                "SNAPSHOT_REPRESENTATION_UNSUPPORTED",
+                "The requested snapshot representation is not supported.",
+            )
+
+        response["snapshot"] = readable_snapshot
+        response["snapshot_representation"] = snapshot_representation
+        response["snapshot_representation_schema_version"] = representation_version
+        response["snapshot_representation_digest"] = snapshot_sha256(readable_snapshot)
     return response
 
 
@@ -620,6 +670,7 @@ def read_factory_model_version(
     organization_id: str,
     factory_id: str,
     version_number: int,
+    representation: Literal["current", "stored"] = "current",
 ) -> dict[str, Any]:
     version = db.scalar(
         select(FactoryModelVersion).where(
@@ -630,4 +681,8 @@ def read_factory_model_version(
     )
     if version is None:
         raise ModelVersionNotFound
-    return _version_response(version, include_snapshot=True)
+    return _version_response(
+        version,
+        include_snapshot=True,
+        snapshot_representation=representation,
+    )

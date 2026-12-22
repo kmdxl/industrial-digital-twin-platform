@@ -1,7 +1,9 @@
 """M1-B publication, deterministic snapshots, capability profile, and access tests."""
 from __future__ import annotations
 
+import json
 from copy import deepcopy
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -10,13 +12,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 
 from app.api.factory_model_schemas import AssetDraftInput
-from app.models import Asset, AuditEvent, FactoryModelVersion
+from app.models import Asset, AuditEvent, FactoryModelVersion, utc_now
 from app.services.asset_attributes import AssetAttributesValidationError, validate_asset_attributes
 from app.services.factory_model_publication import (
     canonical_snapshot_bytes,
     evaluate_capability_profile,
     snapshot_sha256,
 )
+from app.services.snapshot_upcasting import SnapshotReadError, upcast_snapshot
 
 
 def _factory_with_role(system, role: str = "Factory Manager") -> tuple[str, str]:
@@ -564,3 +567,148 @@ def test_publish_revalidates_attributes_even_if_database_was_changed_outside_the
     history = system.client.get(f"/api/v1/factories/{factory_id}/model-versions")
     assert history.status_code == 200
     assert history.json()["count"] == 0
+
+
+def _legacy_v1_fixture(factory_id: str | None = None) -> dict:
+    fixture_path = Path(__file__).parent / "fixtures" / "snapshots" / "schema_v1_minimal.json"
+    snapshot = json.loads(fixture_path.read_text(encoding="utf-8"))
+    if factory_id is not None:
+        snapshot["factory_id"] = factory_id
+    return snapshot
+
+
+def test_snapshot_v1_fixture_has_a_golden_digest_and_upcasts_without_mutation():
+    stored = _legacy_v1_fixture()
+    original = deepcopy(stored)
+    assert snapshot_sha256(stored) == "89a34ec5950d9f6d77dbff4127de5a38c03e25e8549949725eee8ef2d652bb9b"
+
+    current = upcast_snapshot(stored, source_schema_version=1)
+
+    assert current["schema_version"] == 2
+    assert current["factory_id"] == stored["factory_id"]
+    assert len(current["assets"]) == len(stored["assets"])
+    assert all(asset["is_line_entry"] is False for asset in current["assets"])
+    assert all("is_line_entry" not in asset for asset in stored["assets"])
+    assert stored == original
+    assert snapshot_sha256(stored) == "89a34ec5950d9f6d77dbff4127de5a38c03e25e8549949725eee8ef2d652bb9b"
+    assert snapshot_sha256(current) != snapshot_sha256(stored)
+
+
+def test_snapshot_v2_read_is_a_copy_and_preserves_current_fields():
+    source = _legacy_v1_fixture()
+    current = upcast_snapshot(source, source_schema_version=1)
+    read_again = upcast_snapshot(current, source_schema_version=2)
+    assert read_again == current
+    assert read_again is not current
+    assert source["schema_version"] == 1
+
+
+@pytest.mark.parametrize(
+    ("snapshot", "source_version", "error_code"),
+    [
+        (_legacy_v1_fixture(), 3, "UNSUPPORTED_SNAPSHOT_SCHEMA_VERSION"),
+        ({**_legacy_v1_fixture(), "schema_version": 2}, 1, "SNAPSHOT_SCHEMA_VERSION_MISMATCH"),
+    ],
+)
+def test_snapshot_upcaster_fails_closed_for_unknown_or_mismatched_schema(
+    snapshot, source_version, error_code
+):
+    with pytest.raises(SnapshotReadError) as error:
+        upcast_snapshot(snapshot, source_schema_version=source_version)
+    assert error.value.code == error_code
+
+
+def test_snapshot_upcaster_rejects_unknown_asset_fields_and_noncanonical_numbers():
+    unknown_field = _legacy_v1_fixture()
+    unknown_field["assets"][0]["unexpected"] = True
+    with pytest.raises(SnapshotReadError) as error:
+        upcast_snapshot(unknown_field, source_schema_version=1)
+    assert error.value.code == "SNAPSHOT_ASSET_SHAPE_INVALID"
+
+    noncanonical_number = _legacy_v1_fixture()
+    noncanonical_number["assets"][0]["attributes"] = {"unsupported_float": 1.25}
+    with pytest.raises(SnapshotReadError) as error:
+        upcast_snapshot(noncanonical_number, source_schema_version=1)
+    assert error.value.code == "SNAPSHOT_JSON_VALUE_INVALID"
+
+
+def test_legacy_v1_version_reads_as_current_or_stored_without_rewriting_database_row(system):
+    factory_id, _csrf = _factory_with_role(system)
+    source = _legacy_v1_fixture(factory_id)
+    source_digest = snapshot_sha256(source)
+    version_id = str(uuid4())
+    with system.session_factory() as db:
+        db.add(
+            FactoryModelVersion(
+                id=version_id,
+                organization_id=system.organization_id,
+                factory_id=factory_id,
+                version_number=1,
+                source_draft_revision=1,
+                snapshot_schema_version=1,
+                snapshot_digest=source_digest,
+                snapshot=source,
+                capability_report={},
+                published_by_user_id=system.admin_id,
+                published_at=utc_now(),
+            )
+        )
+        db.commit()
+
+    current_response = system.client.get(
+        f"/api/v1/factories/{factory_id}/model-versions/1"
+    )
+    assert current_response.status_code == 200, current_response.text
+    current_body = current_response.json()
+    assert current_body["snapshot_schema_version"] == 1
+    assert current_body["snapshot_digest"] == source_digest
+    assert current_body["snapshot_representation"] == "current"
+    assert current_body["snapshot_representation_schema_version"] == 2
+    assert current_body["snapshot"]["schema_version"] == 2
+    assert all(asset["is_line_entry"] is False for asset in current_body["snapshot"]["assets"])
+    assert current_body["snapshot_representation_digest"] == snapshot_sha256(current_body["snapshot"])
+
+    stored_response = system.client.get(
+        f"/api/v1/factories/{factory_id}/model-versions/1?representation=stored"
+    )
+    assert stored_response.status_code == 200, stored_response.text
+    stored_body = stored_response.json()
+    assert stored_body["snapshot_schema_version"] == 1
+    assert stored_body["snapshot_representation"] == "stored"
+    assert stored_body["snapshot_representation_schema_version"] == 1
+    assert stored_body["snapshot"] == source
+    assert stored_body["snapshot_representation_digest"] == source_digest
+
+    with system.session_factory() as db:
+        stored_row = db.get(FactoryModelVersion, version_id)
+        assert stored_row is not None
+        assert stored_row.snapshot_schema_version == 1
+        assert stored_row.snapshot == source
+        assert stored_row.snapshot_digest == source_digest
+
+
+def test_legacy_snapshot_reader_rejects_digest_mismatch(system):
+    factory_id, _csrf = _factory_with_role(system)
+    source = _legacy_v1_fixture(factory_id)
+    version_id = str(uuid4())
+    with system.session_factory() as db:
+        db.add(
+            FactoryModelVersion(
+                id=version_id,
+                organization_id=system.organization_id,
+                factory_id=factory_id,
+                version_number=1,
+                source_draft_revision=1,
+                snapshot_schema_version=1,
+                snapshot_digest="0" * 64,
+                snapshot=source,
+                capability_report={},
+                published_by_user_id=system.admin_id,
+                published_at=utc_now(),
+            )
+        )
+        db.commit()
+
+    rejected = system.client.get(f"/api/v1/factories/{factory_id}/model-versions/1")
+    assert rejected.status_code == 500
+    assert rejected.json()["detail"]["code"] == "MODEL_VERSION_SNAPSHOT_INVALID"

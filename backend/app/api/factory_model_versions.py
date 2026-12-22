@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
 from sqlalchemy.exc import IntegrityError
@@ -12,6 +12,7 @@ from app.api.dependencies import get_context, get_db
 from app.services.auth import AuthContext, source_ip
 from app.services.authorization import require_factory_access
 from app.services.factory_model import DraftStateMissing
+from app.services.snapshot_upcasting import SnapshotReadError
 from app.services.factory_model_publication import (
     ModelPublicationConflict,
     ModelPublicationValidationError,
@@ -82,6 +83,15 @@ def post_model_version(
                 "message": "The model version conflicted with a database constraint.",
             },
         ) from exc
+    except SnapshotReadError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "code": "MODEL_VERSION_SNAPSHOT_INVALID",
+                "message": "The stored immutable snapshot failed integrity or schema validation.",
+            },
+        ) from exc
 
 
 @router.get("/factories/{factory_id}/model-versions")
@@ -107,6 +117,7 @@ def get_model_version(
     version_number: Annotated[int, Path(ge=1)],
     context: Annotated[AuthContext, Depends(get_context)],
     db: Annotated[Session, Depends(get_db)],
+    representation: Annotated[Literal["current", "stored"], Query()] = "current",
 ) -> dict:
     require_factory_access(db, context, factory_id, "view_analytics")
     try:
@@ -115,7 +126,16 @@ def get_model_version(
             organization_id=context.organization.id,
             factory_id=factory_id,
             version_number=version_number,
+            representation=representation,
         )
+    except SnapshotReadError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "code": "MODEL_VERSION_SNAPSHOT_INVALID",
+                "message": "The stored immutable snapshot failed integrity or schema validation.",
+            },
+        ) from exc
     except ModelVersionNotFound as exc:
         raise HTTPException(
             status_code=404,
