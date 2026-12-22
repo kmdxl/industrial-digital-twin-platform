@@ -480,6 +480,117 @@ def _enqueue_in_session(db: Session, scope: dict[str, str]) -> None:
     )
 
 
+def test_postgres_downtime_reason_is_optional_and_category_participates_in_natural_key():
+    assert RUNTIME_URL
+    engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        scope = _create_scope(engine, is_demo=True)
+        batch_id = _enqueue(engine, scope)["id"]
+        event_start = PERIOD_END + timedelta(hours=1)
+        event_end = event_start + timedelta(minutes=15)
+
+        with Session(engine) as db:
+            with db.begin():
+                db.add_all(
+                    [
+                        DowntimeEvent(
+                            organization_id=scope["organization_id"],
+                            factory_id=scope["factory_id"],
+                            import_batch_id=batch_id,
+                            source_kind="synthetic",
+                            received_at=utc_now(),
+                            machine_asset_id=scope["machine_id"],
+                            start_time=event_start,
+                            end_time=event_end,
+                            category="planned",
+                            reason_code=None,
+                            reason_text=None,
+                        ),
+                        DowntimeEvent(
+                            organization_id=scope["organization_id"],
+                            factory_id=scope["factory_id"],
+                            import_batch_id=batch_id,
+                            source_kind="synthetic",
+                            received_at=utc_now(),
+                            machine_asset_id=scope["machine_id"],
+                            start_time=event_start,
+                            end_time=event_end,
+                            category="unplanned",
+                            reason_code=None,
+                            reason_text=None,
+                        ),
+                    ]
+                )
+
+        with Session(engine) as db:
+            rows = db.scalars(
+                select(DowntimeEvent).where(DowntimeEvent.import_batch_id == batch_id)
+            ).all()
+            assert {(row.category, row.reason_code, row.reason_text) for row in rows} == {
+                ("planned", None, None),
+                ("unplanned", None, None),
+            }
+
+        with Session(engine) as db:
+            with pytest.raises(IntegrityError) as error:
+                with db.begin():
+                    db.add(
+                        DowntimeEvent(
+                            organization_id=scope["organization_id"],
+                            factory_id=scope["factory_id"],
+                            import_batch_id=batch_id,
+                            source_kind="synthetic",
+                            received_at=utc_now(),
+                            machine_asset_id=scope["machine_id"],
+                            start_time=event_start,
+                            end_time=event_end,
+                            category="planned",
+                            reason_code=None,
+                            reason_text=None,
+                        )
+                    )
+                    db.flush()
+            assert "uq_downtime_events_natural_period" in str(error.value.orig)
+    finally:
+        engine.dispose()
+
+
+def test_postgres_rejects_seed_above_unsigned_64_bit_range():
+    assert RUNTIME_URL
+    engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        scope = _create_scope(engine, is_demo=True)
+        with Session(engine) as db:
+            with pytest.raises(IntegrityError) as error:
+                with db.begin():
+                    db.add(
+                        ImportBatch(
+                            organization_id=scope["organization_id"],
+                            factory_id=scope["factory_id"],
+                            batch_type="synthetic_generation",
+                            source_kind="synthetic",
+                            status="queued",
+                            request_key=f"seed-overflow-{uuid4().hex[:12]}",
+                            request_digest="1" * 64,
+                            profile="steady",
+                            seed=1 << 64,
+                            period_start=PERIOD_START,
+                            period_end=PERIOD_END,
+                            slot_minutes=60,
+                            model_version_number=1,
+                            model_snapshot_digest="2" * 64,
+                            catalog_digest="3" * 64,
+                            generator_name="idtp.synthetic-data",
+                            generator_version="1.0.0",
+                            created_by_user_id=scope["user_id"],
+                        )
+                    )
+                    db.flush()
+            assert "ck_import_batches_seed_range" in str(error.value.orig)
+    finally:
+        engine.dispose()
+
+
 def test_postgres_runtime_measurement_privileges_are_append_only_and_batch_updates_are_column_scoped():
     assert RUNTIME_URL
     engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
