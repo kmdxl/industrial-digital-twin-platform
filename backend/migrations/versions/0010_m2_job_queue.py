@@ -123,7 +123,7 @@ def upgrade() -> None:
         op.execute(sa.text("REVOKE ALL ON TABLE jobs FROM app_runtime"))
         op.execute(sa.text("REVOKE ALL ON TABLE jobs FROM app_backup"))
         op.execute(sa.text("REVOKE ALL ON TABLE jobs FROM app_maintenance"))
-        op.execute(sa.text("GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE jobs TO app_runtime"))
+        op.execute(sa.text("GRANT SELECT, INSERT, UPDATE ON TABLE jobs TO app_runtime"))
         op.execute(sa.text("GRANT SELECT ON TABLE jobs TO app_backup"))
     elif bind.dialect.name != "sqlite":
         raise RuntimeError(f"Unsupported database dialect for job queue: {bind.dialect.name}")
