@@ -13,6 +13,7 @@ import tempfile
 import zipfile
 from dataclasses import dataclass
 from typing import BinaryIO
+from urllib.parse import unquote, urlsplit
 from xml.etree.ElementTree import ParseError
 
 from defusedxml import ElementTree as SafeElementTree
@@ -158,16 +159,30 @@ def _validate_xml_part(name: str, payload: bytes, member_names: set[str]) -> Non
                 raise XlsxArchiveError("XLSX_EXTERNAL_RELATIONSHIP_UNSUPPORTED")
             if target is None:
                 continue
+            if not target or re.search(r"%(?![0-9a-fA-F]{2})", target):
+                raise XlsxArchiveError("XLSX_RELATIONSHIP_TARGET_INVALID")
+            try:
+                parsed_target = urlsplit(target)
+                decoded_path = unquote(parsed_target.path, errors="strict")
+            except (UnicodeDecodeError, ValueError) as exc:
+                raise XlsxArchiveError("XLSX_RELATIONSHIP_TARGET_INVALID") from exc
             if (
-                not target
-                or "\\" in target
-                or "\x00" in target
-                or target.startswith("/")
-                or target.startswith("//")
-                or _SCHEME_PATTERN.match(target)
+                parsed_target.scheme
+                or parsed_target.netloc
+                or parsed_target.query
+                or parsed_target.fragment
+                or not decoded_path
+                or "\\" in decoded_path
+                or "\x00" in decoded_path
+                or any(ord(character) < 32 or ord(character) == 127 for character in decoded_path)
+                or _SCHEME_PATTERN.match(decoded_path.lstrip("/"))
+                or decoded_path.startswith("//")
             ):
                 raise XlsxArchiveError("XLSX_RELATIONSHIP_TARGET_INVALID")
-            resolved = posixpath.normpath(posixpath.join(owner_directory, target)).casefold()
+            if decoded_path.startswith("/"):
+                resolved = posixpath.normpath(decoded_path.lstrip("/")).casefold()
+            else:
+                resolved = posixpath.normpath(posixpath.join(owner_directory, decoded_path)).casefold()
             if resolved in {"", ".", ".."} or resolved.startswith("../") or resolved not in member_names:
                 raise XlsxArchiveError("XLSX_RELATIONSHIP_TARGET_INVALID")
 

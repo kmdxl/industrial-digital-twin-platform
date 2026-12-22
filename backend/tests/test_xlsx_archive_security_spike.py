@@ -186,6 +186,33 @@ def test_macro_external_link_and_embedded_active_content_are_rejected(member: st
         preflight_xlsx_archive(io.BytesIO(archive))
 
 
+@pytest.mark.parametrize(
+    "target",
+    [
+        "../../../../../outside.xml",
+        "%2e%2e/%2e%2e/outside.xml",
+        "https://example.invalid/book.xlsx",
+        "//example.invalid/book.xlsx",
+        r"..\\..\\outside.xml",
+    ],
+)
+def test_unsafe_internal_relationship_targets_are_rejected(target: str) -> None:
+    source = _valid_xlsx_bytes()
+    with zipfile.ZipFile(io.BytesIO(source), "r") as original:
+        rels = original.read("xl/_rels/workbook.xml.rels")
+    relationship = (
+        b'<Relationship Id="rIdUnsafe" '
+        b'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+        + f'Target="{target}"'.encode()
+        + b"/>"
+    )
+    root = rels.replace(b"</Relationships>", relationship + b"</Relationships>")
+    archive = _rewrite_zip(source, replacements={"xl/_rels/workbook.xml.rels": root})
+
+    with pytest.raises(XlsxArchiveError, match="XLSX_RELATIONSHIP_TARGET_INVALID"):
+        preflight_xlsx_archive(io.BytesIO(archive))
+
+
 def test_relationship_target_mode_external_is_rejected() -> None:
     source = _valid_xlsx_bytes()
     with zipfile.ZipFile(io.BytesIO(source), "r") as original:
