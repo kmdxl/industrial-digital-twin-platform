@@ -1090,6 +1090,70 @@ def test_postgres_job_queue_distributes_many_jobs_across_concurrent_workers():
         runtime_engine.dispose()
 
 
+def test_postgres_scoped_claim_does_not_mutate_another_factory_queue():
+    assert RUNTIME_URL and MIGRATOR_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        organization_a, factory_a = _create_job_queue_factory(runtime_engine)
+        organization_b, factory_b = _create_job_queue_factory(runtime_engine)
+        now = utc_now() + timedelta(seconds=10)
+
+        with Session(runtime_engine) as db:
+            with db.begin():
+                other_factory_job = enqueue_job(
+                    db,
+                    organization_id=organization_a,
+                    factory_id=factory_a,
+                    task_type="ingestion.validate",
+                    payload={"source_id": f"stale-{uuid4()}"},
+                    max_attempts=1,
+                )
+                other_job_id = other_factory_job.id
+                db.execute(
+                    update(Job)
+                    .where(Job.id == other_job_id)
+                    .values(
+                        status="running",
+                        attempts=1,
+                        locked_by="expired-other-factory-worker",
+                        locked_at=now - timedelta(seconds=120),
+                        heartbeat_at=now - timedelta(seconds=120),
+                        lease_token="expired-other-factory-lease",
+                    )
+                )
+                scoped_job = enqueue_job(
+                    db,
+                    organization_id=organization_b,
+                    factory_id=factory_b,
+                    task_type="ingestion.validate",
+                    payload={"source_id": f"scoped-{uuid4()}"},
+                )
+                scoped_job_id = scoped_job.id
+
+        with Session(runtime_engine) as db:
+            with db.begin():
+                lease = claim_next_job(
+                    db,
+                    worker_id="factory-scoped-worker",
+                    lease_timeout_seconds=60,
+                    organization_id=organization_b,
+                    factory_id=factory_b,
+                    now=now,
+                )
+        assert lease is not None
+        assert lease.id == scoped_job_id
+        assert lease.organization_id == organization_b
+        assert lease.factory_id == factory_b
+
+        with Session(runtime_engine) as db:
+            other = db.get(Job, other_job_id)
+            assert other is not None
+            assert other.status == "running"
+            assert other.lease_token == "expired-other-factory-lease"
+    finally:
+        runtime_engine.dispose()
+
+
 def test_postgres_job_queue_unique_key_is_atomic_across_concurrent_enqueues():
     assert RUNTIME_URL and MIGRATOR_URL
     runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
