@@ -73,6 +73,7 @@ def system() -> TestSystem:
                 ),
             ]
         )
+        seed_db.flush()
         asset_type_ids = {
             "department": "831450d2-a648-5366-a578-2935321d8b78",
             "production_line": "df227e97-3b04-5c3b-b023-72b70e84d9f9",
