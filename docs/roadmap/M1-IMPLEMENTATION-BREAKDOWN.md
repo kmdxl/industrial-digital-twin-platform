@@ -2,8 +2,8 @@
 
 **Project:** Industrial Digital Twin Platform  
 **Updated:** 2026-12-22  
-**Status:** M1-A1/A2/A3, M1-B, M1-C, M1-D, and FR-ORG-01 factory language/unit profile are implemented and CI-verified. Latest code/test checkpoint: `bb1c063cf3c355ed12ebaea358d119ac75ab7116` (Run #275, all four jobs passed). M1 remains In Progress for FR-MOD-03 template-specific typed extension schemas and FR-MOD-06 snapshot-upcaster acceptance; KPI and simulation calendar consumers remain in M3/M4.
-**Working branch:** `feature/mvp-demo-slice`; latest verified code/test checkpoint is `bb1c063cf3c355ed12ebaea358d119ac75ab7116`.
+**Status:** M1-A1/A2/A3, M1-B, M1-C, M1-D, FR-ORG-01 factory language/unit profile, and FR-MOD-03 template-scoped typed attributes are implemented and CI-verified. Latest code/test checkpoint: `4d066b18d335e5fe47ce1f2616f3d20b5bf861b1` (Run #281, all four jobs passed). M1 remains In Progress for FR-MOD-06 historical snapshot-upcaster acceptance; KPI and simulation calendar consumers remain in M3/M4.
+**Working branch:** `feature/mvp-demo-slice`; latest verified code/test checkpoint is `4d066b18d335e5fe47ce1f2616f3d20b5bf861b1`.
 **Continuity parent:** `a35d468212341e61cbc17eb3464a36d337dd6a8a`
 
 This document translates the existing requirements and architecture into reviewable M1 implementation increments. It does not replace the approved requirements, permission matrix, ADRs, or simulation semantics. An implementation is not considered complete until its acceptance tests and CI checks pass.
@@ -238,7 +238,7 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
 
 ---
 
-## 7. Current state (verified 2026-12-22; CI Run #272)
+## 7. Current state (verified 2026-12-22; CI Run #281)
 
 - M0a backend image hardening remains CI-validated by Run #159; final M0a owner acceptance is still pending.
 - M1-A1 core schema/Migration 0002 is implemented: generic asset catalogue, tenant/factory-scoped assets, material-flow links, dual fresh/upgrade path, SQLite constraints, PostgreSQL role/FK/index checks.
@@ -257,9 +257,10 @@ M1-A1 and M1-A2 were implemented directly through GitHub by ChatGPT. No Claude b
 - Run #220: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/50889558596
 - Grype is report-only, not a blocking vulnerability gate. Run #220's five image reports contained 230 unique vulnerability identifiers (5 critical, 45 high, 93 medium, 18 low, 60 negligible, 9 unknown; 1,352 package/advisory matches). These are scanner matches requiring triage, not proof that each issue is exploitable; reports and SBOMs are available as run artifacts.
 - Migration 0004 and the Packaging sample remain unchanged. M2 must still enforce source-kind/data-boundary rules so real historical data cannot be mixed into a demo factory.
-- M1-D calendar core is implemented and CI-verified in Run #272. FR-ORG-01 factory language/unit profile is implemented and CI-verified in Run #275. Remaining M1 acceptance gaps are FR-MOD-03 typed template extensions and FR-MOD-06 historical snapshot upcasters. Runtime refusal for affected simulation periods remains M4; KPI calendar integration remains M3.
-- FR-ORG-01 language/units and visible demo badges in the full UI remain outstanding. FR-SYN-02 screen-level labels and ingestion-time no-mixing guards remain required in M2/M3.
-- M1 overall remains In Progress; M0a owner acceptance remains pending. ADR-0003 and ADR-0008 remain Proposed. This backend increment is not full M1 acceptance and is not an industrially validated Digital Twin.
+- M1-D calendar core is implemented and CI-verified in Run #272. FR-ORG-01 factory language/unit profile is implemented and CI-verified in Run #275. FR-MOD-03 template-scoped typed attributes are implemented and CI-verified in Run #281; details and constraints are recorded in ADR-0023.
+- **Remaining M1 acceptance gate:** FR-MOD-06 historical snapshot-upcaster acceptance. The existing v1/v2 immutable snapshots remain unchanged; a general versioned read/upcast contract and its compatibility tests still require completion. Runtime refusal for affected simulation periods remains M4; KPI calendar integration remains M3.
+- FR-SYN-02 screen-level labels and ingestion-time no-mixing guards remain required in M2/M3. M2 does not start until M1 closure and owner approval.
+- M1 overall remains In Progress; M0a owner acceptance remains pending. ADR-0003 and ADR-0008 remain Proposed. This implementation does not represent full M1 acceptance or an industrially validated Digital Twin.
 
 ## 8. M1-A2 implementation contract (Implemented and CI-verified at backend level)
 
@@ -334,3 +335,14 @@ This section records the implemented M1-A3 contract and acceptance boundary. The
 - Tests: 2 migration/schema tests; 4 API authorization/scoping/audit tests; 1 additional PostgreSQL constraint test; browser translation contract coverage. Run #275 totals: 137 Python tests, 9 PostgreSQL tests, 14 Node tests; all four CI jobs passed.
 - Run #275: https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51050689075. Verified code/test commit: `bb1c063cf3c355ed12ebaea358d119ac75ab7116`.
 - ADR-0022 records the implementation detail as Proposed pending owner confirmation. Currency remains deferred until the first monetary KPI/report. FR-ORG-01 is implemented at the configuration boundary; M1 overall is not declared complete because FR-MOD-03 and FR-MOD-06 acceptance gaps remain.
+
+## 12. FR-MOD-03 template-scoped typed asset attributes (implemented and CI-verified 2026-12-22)
+
+- Migration `0009_m1_asset_attrs` creates the system-owned `asset_type_template_schemas` registry and seeds the five Packaging `1.1.0` asset-kind schemas. It supports both metadata-precreated fresh installs and upgrades from `0008_m1_factory_locale_units`; the revision ID intentionally remains within Alembic's 32-character `version_num` column limit.
+- Schema selection is driven by the factory's immutable template-application marker (`template_key` + `template_version`). The client cannot select or upload a schema. Factories without an applied template use the closed base asset-kind schemas; an incomplete or ambiguous registry fails closed.
+- Draft PUT validates every asset's `attributes` before persistence. Publication independently revalidates persisted data before generating the immutable snapshot, so invalid data inserted outside the API is not published.
+- The JSON Schema definitions are versioned in `app/templates/packaging_schema_v1_1_0.py`; unknown fields are rejected. `rated_power.value` uses canonical decimal strings (for example `"3.5"`) rather than JSON floating-point numbers, preserving ADR-0003 snapshot canonicalization rules.
+- The bilingual model inspector exposes a JSON-object editor. The server remains authoritative for schema validation; the browser only checks that the submitted value parses to an object.
+- The registry is immutable: SQLite triggers reject UPDATE/DELETE; PostgreSQL trigger and role grants give `app_runtime` and `app_backup` SELECT only. Migration 0009 is forward-only.
+- Run #281 verified the increment on commit `4d066b18d335e5fe47ce1f2616f3d20b5bf861b1`: 146 Python tests, 9 PostgreSQL integration tests, 14 Node tests, Ruff, four dependency audits, Compose/offline install, Syft SBOM, Grype report upload, and cleanup. All four CI jobs passed.
+- Verification boundary: the Packaging schema is a first-release template contract, not an industrially certified data dictionary. A future incompatible schema requires a new template version and new immutable schema records.
