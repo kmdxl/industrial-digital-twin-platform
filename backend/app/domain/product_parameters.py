@@ -95,7 +95,6 @@ def parse_factory_effective_time(value: str, timezone_name: str) -> datetime:
         parsed_date = date.fromisoformat(date_part)
         if time_part is None:
             local_value = datetime.combine(parsed_date, time.min)
-            parsed = None
         else:
             suffix = "Z" if offset_part == "Z" else (offset_part or "")
             parsed = datetime.fromisoformat(f"{date_part}T{time_part}{suffix}")

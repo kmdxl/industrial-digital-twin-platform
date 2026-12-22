@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from uuid import uuid4
 
 import pytest
@@ -14,11 +13,9 @@ from app.domain.product_parameters import (
 )
 from app.models import (
     Asset,
-    AssetType,
     AuditEvent,
+    Factory,
     Membership,
-    MachineProductParameter,
-    Product,
     User,
 )
 
@@ -119,7 +116,7 @@ def _create_machine(system, factory_id: str) -> str:
 def test_cycle_time_conversion_is_exact_and_never_rounds():
     assert ideal_cycle_time_to_milliseconds("0.001", "s") == 1
     assert ideal_cycle_time_to_milliseconds("1.25", "s") == 1250
-    assert ideal_cycle_time_to_milliseconds("0.5", "ms") == 500  # 0.5 ms expressed in seconds below is rejected.
+    assert ideal_cycle_time_to_milliseconds("500", "ms") == 500
 
     with pytest.raises(ProductParameterError) as error:
         ideal_cycle_time_to_milliseconds("0.0005", "s")
@@ -291,7 +288,17 @@ def test_parameter_api_rejects_station_ids_and_factory_cross_scope(system):
     assert invalid.status_code == 404
     assert invalid.json()["detail"]["code"] == "MACHINE_NOT_FOUND"
 
-    other_factory_id = create_factory(system, sign_in(system), name="Other Factory")
+    with system.session_factory() as db:
+        other_factory = Factory(
+            organization_id=system.organization_id,
+            name="Other Factory",
+            timezone="Europe/Istanbul",
+            language="ar",
+            unit_system="metric",
+        )
+        db.add(other_factory)
+        db.commit()
+        other_factory_id = other_factory.id
     wrong_factory = system.client.post(
         f"/api/v1/factories/{other_factory_id}/machine-product-parameters",
         headers=csrf_headers(csrf),

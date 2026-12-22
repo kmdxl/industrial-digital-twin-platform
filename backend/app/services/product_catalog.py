@@ -1,7 +1,7 @@
 """Factory-scoped product catalogue and time-effective machine parameters."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -36,6 +36,11 @@ def _factory(db: Session, organization_id: str, factory_id: str) -> Factory:
     return factory
 
 
+def _utc_iso(value: datetime) -> str:
+    normalized = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+    return normalized.isoformat()
+
+
 def _product_output(product: Product) -> dict:
     return {
         "id": product.id,
@@ -55,8 +60,8 @@ def _parameter_output(parameter: MachineProductParameter) -> dict:
         "machine_asset_id": parameter.machine_asset_id,
         "product_id": parameter.product_id,
         "ideal_cycle_time_ms": parameter.ideal_cycle_time_ms,
-        "effective_from": parameter.effective_from.isoformat(),
-        "effective_to": parameter.effective_to.isoformat() if parameter.effective_to else None,
+        "effective_from": _utc_iso(parameter.effective_from),
+        "effective_to": _utc_iso(parameter.effective_to) if parameter.effective_to else None,
         "created_at": parameter.created_at.isoformat(),
     }
 
