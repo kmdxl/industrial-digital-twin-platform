@@ -42,6 +42,12 @@ Run #292 على commit `6e1dfa353e8ea38a136dfd2f1d3e51a35ad765ce` نجح في ا
 - [Run #292](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51086156326)
 - [Implementation commit](https://github.com/kmdxl/industrial-digital-twin-platform/commit/6e1dfa353e8ea38a136dfd2f1d3e51a35ad765ce)
 
+## إعادة تحقق لاحقة (Run #293)
+
+[Run #293](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51089644463) على commit `1ae77d1035a611050b99eed9cea0a5e9135bb8b3` أعاد التحقق من الوظائف الأربع بعد توسيع الاختبارات: 170 Python، و21 PostgreSQL، و15 Node. أضاف الاختبار إثباتاً لكتابة بيانات handler داخل معاملة تقفل lease الحالية، واختبارات إيقاف Worker عند `SIGTERM` و`SIGINT`. نجحت Ruff وPyPA/OSV وCompose وoffline image install وSBOM/Grype أيضاً.
+
+Artifacts Run #293: SBOM `17560945402`، وتقارير Grype `17560423044`. ظلت نتائج Grype report-only ولم تُعامل كإثبات لقابلية الاستغلال أو انعدام الثغرات.
+
 ## النتائج والحدود المتبقية
 
 - لا حاجة إلى Redis أو خدمة إضافية؛ يبقى Worker ضمن Compose الحالي.
