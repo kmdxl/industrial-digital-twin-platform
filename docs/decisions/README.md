@@ -39,6 +39,7 @@
 | [0022](ADR-0022-factory-language-and-unit-profile.md) | لغة المصنع ونظام وحدات العرض | Proposed (تفصيل تنفيذي لـ FR-ORG-01؛ بانتظار اعتماد المالك) | دعم ar/en وmetric/imperial؛ فصل تفضيل المصنع عن لغة واجهة المستخدم الخاصة بكل مستخدم | لا تحويل للقيم المخزنة؛ مسؤول المؤسسة يدير إعدادات العرض؛ تعريف التحويلات ووحدات كل كمية في M2/M3 |
 | [0023](ADR-0023-template-scoped-asset-attribute-schemas.md) | مخططات خصائص الأصول حسب القالب وإصداره | Proposed (تنفيذ CI-verified؛ بانتظار اعتماد المالك) | لا تغيير على مبدأ الأعمدة المكتوبة النوع وامتدادات القالب في ADR-0004 | مخططات نظامية ثابتة لكل template/version/kind؛ تحقق Draft PUT والنشر؛ decimal-string canonical؛ سجل غير قابل للتعديل؛ Migration 0009 |
 | [0024](ADR-0024-import-source-file-retention.md) | الاحتفاظ بملف الاستيراد الأصلي وتنظيفه المشروط بنسخة احتياطية متحققة | **Accepted by owner 2026-12-23 (DEC-OPS-04/05)** | الاحتفاظ 12 شهراً تقويمياً من terminal state؛ لا حذف عند success/failure/Void؛ تنظيف بعد المدة ونسخة احتياطية متحققة متطابقة البصمة | تنفيذ volume والـ metadata والتنظيف واختبارات الاستعادة ضمن M2-D لم يبدأ |
+| [0025](ADR-0025-ingestion-batch-lifecycle-and-source-binding.md) | دورة حياة دفعة الاستيراد وربطها بملف المصدر | **Proposed — بانتظار اعتماد المالك** | لا شيء بعد | فصل DataSource عن IngestionBatch وعن ImportBatch الخاص بالقياسات؛ حالات تحقق/مراجعة/التزام؛ لا commit قبل M0b |
 
 ---
 

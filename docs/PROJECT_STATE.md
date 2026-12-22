@@ -3,8 +3,8 @@
 **المشروع:** Industrial Digital Twin Platform  
 **آخر تحديث:** 2026-12-23  
 **المصدر المرجعي:** حزمة الوثائق v0.5 بعد مراجعة الاستلام بتاريخ 2026-11-23، مع تحديثات M1 اللاحقة.    
-**حالة المشروع:** M1 Accepted؛ M2 In Progress. M2-B1 وM2-C1 وM2-C2 وM2-C3 وشرائح M2-D0/D1 وXLSX ZIP/XML security spike متحققة عبر CI. أحدث تحقق شامل [Run #391](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51196246074) على `fa8ee3a99b69d73a78d9ef56c9f0aec49bf2df47`: 237 Python، و31 PostgreSQL 18، و15 Node؛ نجحت وظائف CI الأربع. فاحص ZIP/XML تطويري فقط ولم يُربط بالإنتاج. لم يبدأ بعد upload API أو ingestion-batch lifecycle أو parser الإنتاجي أو جداول coverage أو إدخال القياسات. M0a acceptance remains pending.
-**المرحلة الحالية:** أساس M2-D0/D1 للتخزين والmetadata منفذ ومتحقق، وفاحص XLSX ZIP/XML التطويري متحقق في CI. المتبقي: ingestion-batch lifecycle والربط بالmetadata، upload API، قارئ CSV/XLSX مع كشف الصيغ وحدود الصفوف/الأعمدة/الخلايا والوقت، cleanup متصل بـ backup/leases، وتنفيذ coverage.
+**حالة المشروع:** M1 Accepted؛ M2 In Progress. M2-B1 وM2-C1 وM2-C2 وM2-C3 وشرائح M2-D0/D1 وXLSX ZIP/XML security spike متحققة عبر CI. أحدث تحقق شامل [Run #392](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51197265914) على `c27ab4e0d5762fed3dfe7c2fdbd713e81b255494`: 237 Python، و31 PostgreSQL 18، و15 Node؛ نجحت وظائف CI الأربع. ADR-0025 يقترح دورة ingestion-batch مستقلة ولا يزال بانتظار اعتماد المالك؛ لا توجد migration أو API أو handler لها. M0a acceptance remains pending.
+**المرحلة الحالية:** أساس M2-D0/D1 للتخزين والmetadata منفذ ومتحقق، وفاحص XLSX ZIP/XML التطويري متحقق في CI. ADR-0025 يوثق مقترح دورة دفعة مستقلة عن دفعة القياسات؛ لا تنفيذ له قبل اعتماد المالك. المتبقي بعد القبول: schema/lifecycle، upload orchestration/API، قارئ الإنتاج وحدود الصفوف/الأعمدة/الخلايا/الوقت، cleanup متصل بـ backup/leases، وتنفيذ coverage.
 **حالة M0a:** In Progress؛ قبول M0a النهائي ما زال بيد المالك.
 
 ## 0. سجل تحقق M1 واللقطات التنفيذية اللاحقة (2026-12-22)
@@ -27,7 +27,7 @@
 ## M2 Execution Snapshot (2026-12-23; D0/D1 + XLSX ZIP/XML spike CI-Verified in Run #391)
 
 - **الخطة:** `docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md`، اعتمدها المالك في 2026-12-22.
-- **الحالة:** M2 In Progress؛ M2-B1 وM2-C1 وM2-C2 وM2-C3 وM2-D0/D1 CI-Verified. Run #391 يثبت 237 اختبار Python بما فيها ZIP/XML preflight التطويري، و31 PostgreSQL، و15 Node. upload API/parser الإنتاجي وingestion-batch linkage وM2-E/M2-F لم تبدأ.
+- **الحالة:** M2 In Progress؛ M2-B1 وM2-C1 وM2-C2 وM2-C3 وM2-D0/D1 CI-Verified. Run #391 يثبت 237 اختبار Python بما فيها ZIP/XML preflight التطويري، و31 PostgreSQL، و15 Node؛ Run #392 تحقق من تحديث الوثائق 4/4. ADR-0025 لدورة ingestion-batch مقترح فقط؛ لا migration أو API أو handler حتى اعتماد المالك. M2-E/M2-F لم تبدأ.
 - **Run #293:** [GitHub Actions](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51089644463) على commit `1ae77d1035a611050b99eed9cea0a5e9135bb8b3`; الوظائف الأربع نجحت.
 - **التحقق:** 170 Python tests، و21 PostgreSQL integration tests على PostgreSQL 18، و15 Node tests؛ Ruff وFastAPI security floor وتدقيقات PyPA/OSV نجحت. اختبارات جديدة تثبت إيقاف Worker عند SIGTERM/SIGINT وقفل lease الحالي داخل معاملة كتابة بيانات الأعمال. Compose/HTTPS والعزل وإعادة تثبيت الصور Offline وSyft/Grype والتقارير/التنظيف نجحت.
 - **Migration 0010:** جدول `jobs`، scope مركب للمنظمة/المصنع، task/status/lease constraints، وفهارس الطابور. التطبيق `app_runtime` SELECT/INSERT/UPDATE فقط، النسخ `app_backup` SELECT فقط، وPUBLIC/maintenance بلا صلاحيات.
