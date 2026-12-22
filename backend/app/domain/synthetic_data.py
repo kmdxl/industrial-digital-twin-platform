@@ -413,13 +413,6 @@ def generate_synthetic_preview(
     for item in normalized_parameters:
         machine_product_rows.setdefault((item["machine_asset_id"], item["product_id"]), []).append(item)
 
-    stations_with_machines = sorted({item["station_code"] for item in machines})
-    bottleneck_station = None
-    if config.profile == "bottleneck_station":
-        bottleneck_station = stations_with_machines[
-            _draw(config.seed, "bottleneck-station", factory_id) % len(stations_with_machines)
-        ]
-
     slots: list[tuple[int, datetime, datetime]] = []
     cursor = start
     slot_index = 0
@@ -448,6 +441,14 @@ def generate_synthetic_preview(
             "NO_ELIGIBLE_MACHINE_PRODUCTS",
             "No machine/product pair has an effective ideal cycle-time parameter in the requested period.",
         )
+
+    eligible_stations = sorted({machine["station_code"] for machine, _, _ in active_pairs})
+    bottleneck_station = None
+    if config.profile == "bottleneck_station":
+        bottleneck_station = eligible_stations[
+            _draw(config.seed, "bottleneck-station", factory_id) % len(eligible_stations)
+        ]
+
     if candidates > MAX_PRODUCTION_CANDIDATES:
         _fail(
             "PREVIEW_TOO_LARGE",
