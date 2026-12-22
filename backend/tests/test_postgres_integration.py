@@ -301,7 +301,7 @@ def test_postgres_m1_catalogue_privileges_and_physical_schema():
         with migrator_engine.connect() as connection:
             connection.exec_driver_sql("SET ROLE app_owner")
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0007_m1_factory_line_calendars"
+                "0008_m1_factory_locale_units"
             )
             assert connection.scalar(text(
                 "SELECT EXISTS (SELECT 1 FROM pg_constraint "
@@ -333,6 +333,56 @@ def test_postgres_m1_catalogue_privileges_and_physical_schema():
     finally:
         runtime_engine.dispose()
         migrator_engine.dispose()
+
+
+def test_postgres_factory_language_and_unit_profile_constraints():
+    assert RUNTIME_URL
+    runtime_engine = create_engine(RUNTIME_URL, pool_pre_ping=True)
+    try:
+        with runtime_engine.connect() as connection:
+            assert connection.scalar(text("SELECT current_user")) == "app_runtime"
+            constraints = {
+                row[0]
+                for row in connection.execute(
+                    text(
+                        "SELECT conname FROM pg_constraint "
+                        "WHERE conrelid = 'factories'::regclass AND contype = 'c'"
+                    )
+                )
+            }
+            assert {"ck_factories_language", "ck_factories_unit_system"} <= constraints
+        with Session(runtime_engine) as db:
+            organization = Organization(
+                name="Factory Locale Integration",
+                slug=f"factory-locale-{uuid4().hex[:10]}",
+            )
+            db.add(organization)
+            db.flush()
+            factory = Factory(
+                organization_id=organization.id,
+                name="Locale Unit Factory",
+                timezone="Europe/Berlin",
+                language="ar",
+                unit_system="metric",
+            )
+            db.add(factory)
+            db.commit()
+            factory_id = factory.id
+
+        with pytest.raises(DBAPIError):
+            with runtime_engine.begin() as connection:
+                connection.execute(
+                    text("UPDATE factories SET language='fr' WHERE id=:factory_id"),
+                    {"factory_id": factory_id},
+                )
+        with pytest.raises(DBAPIError):
+            with runtime_engine.begin() as connection:
+                connection.execute(
+                    text("UPDATE factories SET unit_system='si' WHERE id=:factory_id"),
+                    {"factory_id": factory_id},
+                )
+    finally:
+        runtime_engine.dispose()
 
 
 def test_postgres_m1_tenant_scope_and_cyclic_draft_graph():
