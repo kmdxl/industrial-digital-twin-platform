@@ -569,6 +569,10 @@ class ImportBatch(Base):
             name="ck_import_batches_type",
         ),
         CheckConstraint(
+            "profile IN ('steady', 'frequent_downtime', 'high_waste', 'bottleneck_station')",
+            name="ck_import_batches_profile",
+        ),
+        CheckConstraint(
             "(batch_type = 'synthetic_generation' AND source_kind = 'synthetic') OR "
             "(batch_type = 'historical_import' AND source_kind = 'imported_historical')",
             name="ck_import_batches_type_source",
