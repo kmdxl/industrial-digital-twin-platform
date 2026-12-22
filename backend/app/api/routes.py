@@ -34,9 +34,9 @@ from app.services.governance import (
     create_factory,
     deactivate_user,
     grant_admin_role,
+    list_factory_settings,
     remove_admin_role,
     remove_factory_role,
-    list_factory_settings,
     update_factory_settings,
 )
 
