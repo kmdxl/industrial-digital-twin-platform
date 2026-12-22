@@ -994,6 +994,8 @@ def test_postgres_job_queue_competing_workers_claim_one_job_once():
                         db,
                         worker_id=worker_id,
                         lease_timeout_seconds=60,
+                        organization_id=organization_id,
+                        factory_id=factory_id,
                         now=claim_time,
                     )
 
@@ -1049,6 +1051,8 @@ def test_postgres_job_queue_distributes_many_jobs_across_concurrent_workers():
                             worker_id=worker_id,
                             lease_timeout_seconds=60,
                             allowed_task_types=("synthetic.generate",),
+                            organization_id=organization_id,
+                            factory_id=factory_id,
                             now=worker_start,
                         )
                 if lease is None:
@@ -1149,6 +1153,8 @@ def test_postgres_job_queue_reclaims_expired_lease_and_fences_old_worker():
                     db,
                     worker_id="worker-old",
                     lease_timeout_seconds=60,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
                     now=first_time,
                 )
         assert first_lease is not None
@@ -1176,6 +1182,8 @@ def test_postgres_job_queue_reclaims_expired_lease_and_fences_old_worker():
                     db,
                     worker_id="worker-new",
                     lease_timeout_seconds=60,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
                     now=takeover_time,
                 )
         assert second_lease is not None
@@ -1249,6 +1257,8 @@ def test_postgres_job_queue_retries_then_marks_an_orphaned_exhausted_job_failed(
                     db,
                     worker_id="worker-first-attempt",
                     lease_timeout_seconds=60,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
                     now=start + timedelta(seconds=1),
                 )
         assert first is not None
@@ -1277,6 +1287,8 @@ def test_postgres_job_queue_retries_then_marks_an_orphaned_exhausted_job_failed(
                     db,
                     worker_id="worker-second-attempt",
                     lease_timeout_seconds=60,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
                     now=retry_time,
                 )
         assert second is not None
@@ -1289,6 +1301,8 @@ def test_postgres_job_queue_retries_then_marks_an_orphaned_exhausted_job_failed(
                     db,
                     worker_id="worker-third-attempt",
                     lease_timeout_seconds=60,
+                    organization_id=organization_id,
+                    factory_id=factory_id,
                     now=expiry_time,
                 )
                 assert third is None
@@ -1332,6 +1346,8 @@ def test_postgres_worker_executes_only_registered_task_handlers():
             handlers={"synthetic.generate": handler},
             lease_timeout_seconds=60,
             heartbeat_seconds=15,
+            organization_id=organization_id,
+            factory_id=factory_id,
         )
         assert worked is True
         assert handled == [(job_id, organization_id)]
