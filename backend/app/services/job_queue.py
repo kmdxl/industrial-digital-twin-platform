@@ -258,6 +258,7 @@ def lock_current_job_lease(
     lease_timeout_seconds: int = 60,
     now: datetime | None = None,
 ) -> Job:
+    _require_postgresql(db)
     """Lock and verify the current lease inside the caller's business-write transaction.
 
     A handler must call this before writing domain rows and keep the transaction open
@@ -290,6 +291,7 @@ def heartbeat_job(
     lease_timeout_seconds: int = 60,
     now: datetime | None = None,
 ) -> bool:
+    _require_postgresql(db)
     current = _aware_utc(now)
     result = db.execute(
         update(Job)
@@ -314,6 +316,7 @@ def complete_job(
     lease_timeout_seconds: int = 60,
     now: datetime | None = None,
 ) -> bool:
+    _require_postgresql(db)
     current = _aware_utc(now)
     safe_result = _validate_json_object(result_json or {}, label="Job result")
     result = db.execute(
@@ -349,6 +352,7 @@ def fail_job(
     lease_timeout_seconds: int = 60,
     now: datetime | None = None,
 ) -> bool:
+    _require_postgresql(db)
     current = _aware_utc(now)
     if not _ERROR_CODE.fullmatch(error_code):
         raise JobQueueError("error_code must be a stable uppercase identifier.")
