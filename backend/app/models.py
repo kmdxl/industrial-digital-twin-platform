@@ -584,6 +584,7 @@ class ImportBatch(Base):
         CheckConstraint("length(request_key) BETWEEN 1 AND 128", name="ck_import_batches_request_key"),
         CheckConstraint("length(request_digest) = 64", name="ck_import_batches_request_digest"),
         CheckConstraint("length(model_snapshot_digest) = 64", name="ck_import_batches_snapshot_digest"),
+        CheckConstraint("length(catalog_digest) = 64", name="ck_import_batches_catalog_digest"),
         CheckConstraint("model_version_number >= 1", name="ck_import_batches_model_version"),
         CheckConstraint("seed >= 0", name="ck_import_batches_seed"),
         CheckConstraint("slot_minutes BETWEEN 5 AND 1440", name="ck_import_batches_slot_minutes"),
@@ -615,6 +616,7 @@ class ImportBatch(Base):
     slot_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     model_version_number: Mapped[int] = mapped_column(Integer, nullable=False)
     model_snapshot_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    catalog_digest: Mapped[str] = mapped_column(String(64), nullable=False)
     generator_name: Mapped[str] = mapped_column(String(100), nullable=False)
     generator_version: Mapped[str] = mapped_column(String(40), nullable=False)
     configuration_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
