@@ -11,7 +11,7 @@ from alembic import op
 
 from app.models import IngestionBatch, IngestionRowIssue
 
-revision = "0014_m2_ingestion_batch_lifecycle"
+revision = "0014_m2_ingestion"
 down_revision = "0013_m2_data_source_metadata"
 branch_labels = None
 depends_on = None
