@@ -180,6 +180,19 @@ def test_ingestion_batch_state_machine_review_gate_and_terminal_timestamp(system
         source_id=source.id,
         validation_mode="accept_valid_rows",
     )
+    issue = IngestionRowIssue(
+        organization_id=system.organization_id,
+        factory_id=factory_id,
+        ingestion_batch_id=batch.id,
+        row_number=22,
+        column_key="total_count",
+        issue_code="INVALID_COUNT",
+        severity="error",
+        message_key="imports.errors.invalid_count",
+    )
+    with system.session_factory() as db:
+        db.add(issue)
+        db.commit()
 
     _apply_migration_0014(system)
     now = utc_now()
@@ -266,9 +279,11 @@ def test_ingestion_batch_state_machine_review_gate_and_terminal_timestamp(system
             db.commit()
         db.rollback()
 
+        issue_id = db.scalar(
+            select(IngestionRowIssue.id).where(IngestionRowIssue.ingestion_batch_id == batch.id)
+        )
+        assert issue_id is not None
         with pytest.raises(IntegrityError):
-            db.delete(db.get(IngestionRowIssue, db.scalar(
-                select(IngestionRowIssue.id).where(IngestionRowIssue.ingestion_batch_id == batch.id)
-            )))
+            db.delete(db.get(IngestionRowIssue, issue_id))
             db.commit()
         db.rollback()
