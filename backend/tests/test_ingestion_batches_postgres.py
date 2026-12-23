@@ -128,7 +128,7 @@ def test_postgres_ingestion_batch_scope_state_machine_and_privileges() -> None:
                     has_table_privilege('app_maintenance', 'public.ingestion_batches', 'SELECT')
             """)).one()
             assert tuple(privileges) == (
-                True, True, True, False, False,
+                True, True, False, False, False,
                 True, True, False, False,
                 True, True, False,
             )
