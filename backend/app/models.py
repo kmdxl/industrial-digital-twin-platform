@@ -694,6 +694,294 @@ class DataSource(Base):
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 
+INGESTION_TEMPLATE_KEYS = (
+    "production_records",
+    "downtime_events",
+    "machine_parameters",
+    "shift_calendar",
+)
+INGESTION_VALIDATION_MODES = ("strict", "accept_valid_rows")
+INGESTION_BATCH_STATUSES = (
+    "queued",
+    "validating",
+    "review_pending",
+    "ready_to_commit",
+    "rejected",
+    "failed",
+    "cancelled",
+    "committed",
+    "voided",
+)
+INGESTION_TERMINAL_STATUSES = ("rejected", "failed", "cancelled", "committed", "voided")
+
+
+class IngestionBatch(Base):
+    """One immutable, reproducible attempt to validate a private DataSource."""
+
+    __tablename__ = "ingestion_batches"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id"],
+            ["factories.id", "factories.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_ingestion_batches_factory_org",
+        ),
+        ForeignKeyConstraint(
+            ["data_source_id", "factory_id", "organization_id"],
+            ["data_sources.id", "data_sources.factory_id", "data_sources.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_ingestion_batches_source_scope",
+        ),
+        ForeignKeyConstraint(
+            ["created_by_user_id", "organization_id"],
+            ["users.id", "users.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_ingestion_batches_creator_org",
+        ),
+        ForeignKeyConstraint(
+            ["reviewed_by_user_id", "organization_id"],
+            ["users.id", "users.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_ingestion_batches_reviewer_org",
+        ),
+        ForeignKeyConstraint(
+            ["factory_id", "organization_id", "model_version_number"],
+            [
+                "factory_model_versions.factory_id",
+                "factory_model_versions.organization_id",
+                "factory_model_versions.version_number",
+            ],
+            ondelete="RESTRICT",
+            name="fk_ingestion_batches_model_version_scope",
+        ),
+        UniqueConstraint(
+            "id",
+            "factory_id",
+            "organization_id",
+            name="uq_ingestion_batches_scope",
+        ),
+        UniqueConstraint(
+            "factory_id",
+            "organization_id",
+            "request_key",
+            name="uq_ingestion_batches_request_key",
+        ),
+        CheckConstraint(
+            _sql_in("template_key", INGESTION_TEMPLATE_KEYS),
+            name="ck_ingestion_batches_template_key",
+        ),
+        CheckConstraint(
+            _sql_in("validation_mode", INGESTION_VALIDATION_MODES),
+            name="ck_ingestion_batches_validation_mode",
+        ),
+        CheckConstraint(
+            _sql_in("status", INGESTION_BATCH_STATUSES),
+            name="ck_ingestion_batches_status",
+        ),
+        CheckConstraint(
+            "length(trim(template_version)) BETWEEN 1 AND 40",
+            name="ck_ingestion_batches_template_version",
+        ),
+        CheckConstraint(
+            "length(trim(parser_version)) BETWEEN 1 AND 40",
+            name="ck_ingestion_batches_parser_version",
+        ),
+        CheckConstraint(
+            "length(request_key) BETWEEN 1 AND 128",
+            name="ck_ingestion_batches_request_key",
+        ),
+        CheckConstraint(
+            "length(request_digest) = 64 AND request_digest = lower(request_digest)",
+            name="ck_ingestion_batches_request_digest",
+        ),
+        CheckConstraint(
+            "source_row_count >= 0 AND accepted_row_count >= 0 AND rejected_row_count >= 0 "
+            "AND warning_count >= 0 AND error_count >= 0 "
+            "AND accepted_row_count + rejected_row_count <= source_row_count",
+            name="ck_ingestion_batches_counts",
+        ),
+        CheckConstraint(
+            "status <> 'validating' OR started_at IS NOT NULL",
+            name="ck_ingestion_batches_started_at",
+        ),
+        CheckConstraint(
+            "status NOT IN ('review_pending', 'ready_to_commit') OR "
+            "(validated_at IS NOT NULL AND report_digest IS NOT NULL AND normalized_rows_digest IS NOT NULL)",
+            name="ck_ingestion_batches_validation_complete",
+        ),
+        CheckConstraint(
+            "status <> 'review_pending' OR "
+            "(validation_mode = 'accept_valid_rows' AND accepted_row_count > 0 AND rejected_row_count > 0)",
+            name="ck_ingestion_batches_review_pending_rows",
+        ),
+        CheckConstraint(
+            "status <> 'ready_to_commit' OR rejected_row_count = 0 OR "
+            "(reviewed_by_user_id IS NOT NULL AND reviewed_at IS NOT NULL AND review_reason IS NOT NULL)",
+            name="ck_ingestion_batches_ready_reviewed",
+        ),
+        CheckConstraint(
+            "report_digest IS NULL OR (length(report_digest) = 64 AND report_digest = lower(report_digest))",
+            name="ck_ingestion_batches_report_digest",
+        ),
+        CheckConstraint(
+            "normalized_rows_digest IS NULL OR "
+            "(length(normalized_rows_digest) = 64 AND normalized_rows_digest = lower(normalized_rows_digest))",
+            name="ck_ingestion_batches_normalized_digest",
+        ),
+        CheckConstraint(
+            "(model_version_number IS NULL AND model_snapshot_digest IS NULL) OR "
+            "(model_version_number >= 1 AND length(model_snapshot_digest) = 64 "
+            "AND model_snapshot_digest = lower(model_snapshot_digest))",
+            name="ck_ingestion_batches_model_snapshot",
+        ),
+        CheckConstraint(
+            "(context_snapshot_json IS NULL AND context_snapshot_digest IS NULL) OR "
+            "(context_snapshot_json IS NOT NULL AND length(context_snapshot_digest) = 64 "
+            "AND context_snapshot_digest = lower(context_snapshot_digest))",
+            name="ck_ingestion_batches_context_snapshot",
+        ),
+        CheckConstraint(
+            "last_error_code IS NULL OR length(trim(last_error_code)) BETWEEN 1 AND 80",
+            name="ck_ingestion_batches_error_code",
+        ),
+        CheckConstraint(
+            "(reviewed_by_user_id IS NULL AND reviewed_at IS NULL AND review_reason IS NULL) OR "
+            "(reviewed_by_user_id IS NOT NULL AND reviewed_at IS NOT NULL "
+            "AND review_reason IS NOT NULL AND length(trim(review_reason)) BETWEEN 1 AND 500)",
+            name="ck_ingestion_batches_review_fields",
+        ),
+        CheckConstraint(
+            "(status IN ('rejected', 'failed', 'cancelled', 'committed', 'voided') AND terminal_at IS NOT NULL) OR "
+            "(status IN ('queued', 'validating', 'review_pending', 'ready_to_commit') AND terminal_at IS NULL)",
+            name="ck_ingestion_batches_terminal_timestamp",
+        ),
+        Index(
+            "ix_ingestion_batches_factory_created",
+            "organization_id",
+            "factory_id",
+            "created_at",
+        ),
+        Index(
+            "ix_ingestion_batches_status_created",
+            "organization_id",
+            "factory_id",
+            "status",
+            "created_at",
+        ),
+        Index(
+            "ix_ingestion_batches_source",
+            "organization_id",
+            "factory_id",
+            "data_source_id",
+            "created_at",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    data_source_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    template_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    template_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    parser_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    validation_mode: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="strict", server_default=text("'strict'")
+    )
+    header_mapping_json: Mapped[dict] = mapped_column(
+        _JSON_DOCUMENT, nullable=False, default=dict, server_default=text("'{}'")
+    )
+    template_config_json: Mapped[dict] = mapped_column(
+        _JSON_DOCUMENT, nullable=False, default=dict, server_default=text("'{}'")
+    )
+    coverage_declarations_json: Mapped[list] = mapped_column(
+        _JSON_DOCUMENT, nullable=False, default=list, server_default=text("'[]'")
+    )
+    context_snapshot_json: Mapped[dict | None] = mapped_column(_JSON_DOCUMENT, nullable=True)
+    context_snapshot_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    model_version_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    model_snapshot_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    request_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="queued", server_default=text("'queued'")
+    )
+    source_row_count: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default=text("0"))
+    accepted_row_count: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default=text("0"))
+    rejected_row_count: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default=text("0"))
+    warning_count: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default=text("0"))
+    error_count: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default=text("0"))
+    report_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    normalized_rows_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reviewed_by_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    terminal_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class IngestionRowIssue(Base):
+    """Structured, paginatable validation issue without source-cell values."""
+
+    __tablename__ = "ingestion_row_issues"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["ingestion_batch_id", "factory_id", "organization_id"],
+            ["ingestion_batches.id", "ingestion_batches.factory_id", "ingestion_batches.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_ingestion_row_issues_batch_scope",
+        ),
+        CheckConstraint(
+            "row_number IS NULL OR row_number >= 1",
+            name="ck_ingestion_row_issues_row_number",
+        ),
+        CheckConstraint(
+            "column_key IS NULL OR length(trim(column_key)) BETWEEN 1 AND 128",
+            name="ck_ingestion_row_issues_column_key",
+        ),
+        CheckConstraint(
+            "length(trim(issue_code)) BETWEEN 1 AND 80 AND issue_code = upper(issue_code)",
+            name="ck_ingestion_row_issues_issue_code",
+        ),
+        CheckConstraint(
+            "length(trim(message_key)) BETWEEN 1 AND 160",
+            name="ck_ingestion_row_issues_message_key",
+        ),
+        CheckConstraint(
+            "severity IN ('warning', 'error')",
+            name="ck_ingestion_row_issues_severity",
+        ),
+        Index(
+            "ix_ingestion_row_issues_batch_page",
+            "organization_id",
+            "factory_id",
+            "ingestion_batch_id",
+            "id",
+        ),
+        Index(
+            "ix_ingestion_row_issues_batch_severity",
+            "ingestion_batch_id",
+            "severity",
+            "id",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    factory_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    ingestion_batch_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    row_number: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    column_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    issue_code: Mapped[str] = mapped_column(String(80), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    message_key: Mapped[str] = mapped_column(String(160), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
 class ProductionRecord(Base):
     """Append-only production measurement with factory-scoped source provenance."""
 
