@@ -1,6 +1,6 @@
 # ADR-0025: دورة حياة دفعة الاستيراد وربطها بملف المصدر
 
-**الحالة:** **Proposed — بانتظار اعتماد Project Owner**  
+**الحالة:** **Accepted by Project Owner — 2026-12-23 (DEC-ING-02)**  
 **التاريخ:** 2026-12-23  
 **النطاق:** M2-D ingestion lifecycle؛ لا يفتح M0b ولا يجيز إدخال بيانات العملاء الحقيقية.  
 **المراجع:** ADR-0002، ADR-0006، ADR-0018، ADR-0024، docs/import-templates.md، docs/security-and-permissions.md.
@@ -118,7 +118,7 @@
 ## ما لا يغيّره هذا القرار
 
 - لا يغيّر ImportBatch الحالي أو قيود Migration 0012 في هذه الخطوة.
-- لا يضيف migration أو API أو handler أو parser أو upload endpoint.
+- لا يضيف API أو handler أو parser أو upload endpoint؛ تم تنفيذ schema/lifecycle في Migration 0014 بعد اعتماد القرار.
 - لا يفتح M0b ولا يجيز بيانات عملاء حقيقية.
 - لا يعتمد تفاصيل التغطية الجديدة؛ ADR-0018 يبقى المرجع.
 - لا يقرر بعد تفاصيل commit الخاصة بتحديث machine_parameters وshift_calendar؛ يجب أن تمر عبر revisions/optimistic concurrency القائمة، دون overwrite صامت.
@@ -130,9 +130,9 @@
 3. **إدخال القياسات مباشرة من API:** مرفوض؛ يتجاوز Worker lease والفحص وإعادة الإنتاج وحدود المعاملات.
 4. **تمرير storage key أو مسار/محتوى الملف في Job payload:** مرفوض؛ Worker يحل المصدر من سجل موثوق scoped.
 
-## بوابات التنفيذ بعد اعتماد المالك
+## بوابات التنفيذ المتبقية بعد اعتماد القرار
 
-1. Migration تضيف ingestion_batches وسجلات أخطاء الصفوف والقيود المركبة/الحالات/الفهارس، مع اختبارات SQLite وPostgreSQL.
+1. **مكتملة:** Migration 0014 تضيف `ingestion_batches` و`ingestion_row_issues`، مع قيود النطاق والحالات والفهارس وحواجز PostgreSQL/SQLite؛ اختبارات المحركين متحققة في Run #513766.
 2. مراجعة schema لدفعات القياس الحالية قبل أي historical commit، وفصل حقول التوليد الاصطناعي عن provenance المشترك دون قيم بديلة مصطنعة.
 3. خدمات الإنشاء/idempotency والتحقق/المراجعة/الإلغاء والتدقيق، ثم handler ingestion.validate واختبارات fencing/retry.
 4. تصميم تكامل رفع الملف مع DB والـ orphan reconciliation قبل فتح upload API.
@@ -140,4 +140,4 @@
 6. coverage schema وخدماتها واختبارات Void/confirmation والتزامن وفق ADR-0018.
 7. لا ingestion.commit handler ولا historical writes قبل قبول M0b من المالك.
 
-**حد الحالة:** هذا ADR مقترح للتصميم فقط. لا يبدأ تنفيذ schema أو handlers أو APIs قبل اعتماد المالك، ولا يغيّر أي بوابة M0a/M0b.
+**حد الحالة:** اعتمد Project Owner هذا القرار في 2026-12-23. نُفذت طبقة schema/lifecycle في Migration 0014 واختباراتها ناجحة عبر CI. لا يشمل ذلك خدمات الإنشاء/idempotency أو API أو handler أو parser أو upload endpoint أو coverage؛ ولا يفتح M0b أو يجيز بيانات عملاء حقيقية.
