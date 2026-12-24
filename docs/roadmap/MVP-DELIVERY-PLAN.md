@@ -48,7 +48,7 @@ As of 2026-12-24 (live GitHub checkpoint):
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Latest application-source checkpoint | `3ef7196eba668bca8fed32c2855302eda72ddb96` ([Run #513781](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51378150164), all four jobs passed); Python 240, PostgreSQL 18 integration 32, Node 15; latest documentation-only branch HEAD: `d899267de9c218f60b96a3d92ac5241e53316e45` |
+| Latest application-source checkpoint | `3ef7196eba668bca8fed32c2855302eda72ddb96` ([Run #513781](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51378150164), all four jobs passed); Python 240, PostgreSQL 18 integration 32, Node 15; the subsequent commits update documentation only and do not alter the verified application source |
 | M1-D calendar | Migration 0007, authenticated calendar API, DST-aware evaluator, and bilingual calendar editor implemented and CI-verified |
 | M1-ORG factory profile | Migration 0008, factory language (`ar/en`) and display units (`metric/imperial`), Admin-only scoped settings API and bilingual UI, CI-verified |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |

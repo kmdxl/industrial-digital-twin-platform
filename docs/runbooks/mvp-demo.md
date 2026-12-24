@@ -41,7 +41,7 @@ Test-NetConnection 127.0.0.1 -Port 8001
 {"status":"ready"}
 ```
 
-**ملاحظة تشغيل خاصة ببيئة التطوير الحالية:** الملف المؤقت `%TEMP%\\idtp-local-dev\\idtp_local_dev.py` يعرّف تطبيق ASGI ويضيف ملفات الواجهة، لكنه لا يشغّل Uvicorn عند تنفيذه كملف Python. في هذه البيئة يجب تشغيله من مجلد `backend` عبر Uvicorn بالصيغة `python -m uvicorn idtp_local_dev:app --host 127.0.0.1 --port 8001 --log-level info` مع متغيرات البيئة المضبوطة مسبقاً (`IDTP_DATABASE_URL` و`IDTP_SECURITY_PEPPER` و`IDTP_WEB_ROOT` و`PYTHONPATH`). لا تضع كلمات المرور أو قيم الأسرار في الأوامر أو التسجيلات. هذا مسار تطوير محلي خاص بالجهاز، وليس بديلاً عن نشر Docker Compose الموثق في README.
+**ملاحظة تشغيل خاصة ببيئة التطوير الحالية:** الملف المؤقت `%TEMP%\idtp-local-dev\idtp_local_dev.py` يعرّف تطبيق ASGI ويضيف ملفات الواجهة، لكنه لا يشغّل Uvicorn عند تنفيذه كملف Python. في هذه البيئة يجب تشغيله من مجلد `backend` عبر Uvicorn بالصيغة `python -m uvicorn idtp_local_dev:app --host 127.0.0.1 --port 8001 --log-level info` مع متغيرات البيئة المضبوطة مسبقاً (`IDTP_DATABASE_URL` و`IDTP_SECURITY_PEPPER` و`IDTP_WEB_ROOT` و`PYTHONPATH`). لا تضع كلمات المرور أو قيم الأسرار في الأوامر أو التسجيلات. هذا مسار تطوير محلي خاص بالجهاز، وليس بديلاً عن نشر Docker Compose الموثق في README.
 
 اترك نافذة PowerShell التي تستضيف Uvicorn مفتوحة طوال العرض. إغلاقها يوقف API.
 
