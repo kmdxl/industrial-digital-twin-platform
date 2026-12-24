@@ -1,11 +1,28 @@
 # PROJECT_STATE.md
 
 **المشروع:** Industrial Digital Twin Platform  
-**آخر تحديث:** 2026-12-23  
-**المصدر المرجعي:** حزمة الوثائق v0.5 بعد مراجعة الاستلام بتاريخ 2026-11-23، مع تحديثات M1 اللاحقة.    
-**حالة المشروع:** M1 Accepted؛ M2 In Progress. M2-B1 وM2-C1 وM2-C2 وM2-C3 وM2-D0/D1 وفاحص XLSX ZIP/XML التطويري وschema دورة ingestion منفذة ومتحققة عبر CI. أحدث تحقق شامل [Run #513766](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51376629669) على `c1b9d08f28e47ad3d931d7f6919db17e7146a7b7`: 240 اختبار Python، و32 PostgreSQL 18، و15 Node؛ نجحت وظائف CI الأربع. ADR-0025 معتمد من المالك (DEC-ING-02) وMigration 0014 منفذة؛ لا توجد بعد خدمات/API/handler للاستيراد. M0a acceptance remains pending.
-**المرحلة الحالية:** أساس M2-D0/D1 للتخزين والmetadata منفذ، وفاحص XLSX ZIP/XML التطويري متحقق، وأضيفت Migration 0014 لربط `DataSource` بمحاولات `IngestionBatch` وسجلات أخطاء الصفوف مع حواجز الحالة والنطاق. المتبقي: خدمات الإنشاء/idempotency والتحقق/المراجعة/الإلغاء والتدقيق، handler `ingestion.validate`، ثم تصميم upload orchestration/API، قارئ CSV/XLSX الإنتاجي وحدوده، cleanup المتصل بنسخ backup/leases، وتنفيذ coverage. M0b ما زالت مغلقة.
+**آخر تحديث:** 2026-12-24  
+**المصدر المرجعي:** حزمة الوثائق v0.5 بعد مراجعة الاستلام بتاريخ 2026-11-23، مع تحديثات M1 وM2 اللاحقة.    
+**حالة المشروع:** M1 Accepted؛ M2 In Progress. M2-B1 وM2-C1 وM2-C2 وM2-C3 وM2-D0/D1 وMigration 0014 وفاحص XLSX ZIP/XML التطويري متحققة عبر CI. أحدث تشغيل على HEAD الحالي `3ef7196eba668bca8fed32c2855302eda72ddb96` هو [Run #513781](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51378150164): أربع وظائف ناجحة، 240 اختبار Python، و32 PostgreSQL 18، و15 Node. نجحت أيضاً Ruff وFastAPI security floor وتدقيقات PyPA/OSV الأربعة وCompose/HTTPS/offline-install smoke. ADR-0025 معتمد وMigration 0014 منفذة؛ خدمات/API/handler/parser/coverage للاستيراد لم تكتمل. قبول M0a النهائي ما زال pending.
+**المرحلة الحالية:** أساس M2-D0/D1 للتخزين والmetadata منفذ، وفاحص XLSX ZIP/XML التطويري متحقق، وأضيفت Migration 0014 لربط `DataSource` بمحاولات `IngestionBatch` وسجلات أخطاء الصفوف مع حواجز الحالة والنطاق. المتبقي: خدمات دورة ingestion، handler `ingestion.validate`، upload orchestration/API، قارئ CSV/XLSX الإنتاجي وحدوده، cleanup المتصل بنسخ backup/leases، وتنفيذ coverage. M0b ما زالت مغلقة.
 **حالة M0a:** In Progress؛ قبول M0a النهائي ما زال بيد المالك.
+
+
+## تحقق قبول PostgreSQL المحلي (2026-12-24)
+
+- **البيئة:** Windows 10 development host، خدمة PostgreSQL 18، قاعدة `idtp_mvp`، التطبيق متصل عبر `app_runtime` على `127.0.0.1:8001`. هذا تحقق تشغيل محلي، وليس قبول نشر Production/Compose.
+- **جاهزية الخدمة والمصادقة:** `/health/ready` أعاد `{"status":"ready"}`، وتسجيل دخول مدير المؤسسة نجح.
+- **الواجهة:** ظهرت لوحة المصنع `IDTP Demo Factory` ومخطط `Standard Packaging Line` وروابط المواد. عُرضت `Version 1` المنشورة بوضع القراءة فقط.
+- **مصنع:** `GET /api/v1/admin/factories` أعاد 200 ومصنعاً واحداً بمعرّف `188fe20e-cc16-40a6-b438-b11fcca993c7`.
+- **المسودة:** `GET /api/v1/factories/{factory_id}/model-draft` أعاد 200، `revision=2`، 29 أصلاً، و14 وصلة تدفق.
+- **المنتج:** `GET /api/v1/factories/{factory_id}/products` أعاد 200 وعنصراً واحداً: `PKG-UNIT-001` / `Standard Packaging Unit` / `pcs`.
+- **معاملات الآلات:** `GET /api/v1/factories/{factory_id}/machine-product-parameters` أعاد 200 و12 سجلاً، جميعها مرتبطة بالمنتج نفسه وقيمة `ideal_cycle_time_ms=1250`.
+- **حدود الاختبار:** طلبات القراءة أعلاه لا تثبت وجود upload/import UI أو عمليات KPI/OEE أو محاكاة. لا تُفتح بيانات `imported_historical`؛ M0b مغلقة.
+- **اختبارات Windows المحلية:** `229 passed, 14 failed, 32 skipped`. الإخفاقات الأربعة عشر محصورة في `tests/test_private_file_storage.py`: 13 بسبب عدم توفر `os.geteuid()` على Windows، وواحد بسبب `WinError 1314` عند إنشاء Symbolic Link. اختبارات Linux المقابلة اجتازت CI في Run #513781. لا تُخفف فحوص ملكية الملفات أو صلاحياتها لمعالجة اختلاف المنصة.
+
+التفاصيل وخطوات العرض في [دليل عرض MVP](runbooks/mvp-demo.md). سجّل الاختبار حدود البيئة المحلية كما جرى استخدامها، ولا يرفع حالة M0a أو M0b إلى Accepted.
+
+---
 
 ## 0. سجل تحقق M1 واللقطات التنفيذية اللاحقة (2026-12-22)
 
@@ -18,7 +35,7 @@
 - **واجهة القراءة:** `representation=current` يعيد التمثيل الحالي، و`representation=stored` يعيد الشكل المخزن. يحتفظ الرد بإصدار وبصمة المصدر، ويعرض إصدار وبصمة مستقلين للتمثيل المعاد.
 - **Grype (تفاصيل Run #283 التاريخية):** تقرير فقط لا بوابة فشل. سجّل آنذاك عبر الصور الخمس 1,351 مطابقة حزم/تنبيه، و229 معرّف CVE فريداً، و587 نتيجة فريدة على مستوى الحزمة والإصدار؛ التوزيع 5 Critical و44 High و102 Medium و18 Low و60 Negligible، مع 30 مطابقة CPE fallback. هذه مطابقات للفحص والتقصّي وليست إثباتاً مستقلاً لقابلية الاستغلال. تقارير Run #285 مرفوعة كـartifact مستقل دون نقل هذه الأرقام إليها.
 - **Artifacts:** Run #285: SBOM `17552265134` وتقارير الثغرات `17550838459`. ويظل دليل FR-MOD-06 التفصيلي في Run #283.
-- **آخر تحقق شامل حالي:** [Run #391](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51196246074) على commit `fa8ee3a99b69d73a78d9ef56c9f0aec49bf2df47`؛ نجحت الوظائف الأربع: 237 اختبار Python، و31 اختبار PostgreSQL 18، و15 اختبار Node. نجحت فحوص FastAPI security floor، وتدقيقات PyPA/OSV الأربعة، وRuff، وCompose/HTTPS والعزل، والحزمة غير المتصلة، وإنشاء SBOM وفحص Grype ورفع التقارير والتنظيف. شمل Python فاحص XLSX ZIP/XML التطويري واختبارات علاقات OPC الآمنة. Artifacts: SBOM `17603489958` وتقارير Grype `17605877996`.
+- **تحقق شامل تاريخي (قبل Migration 0014):** [Run #391](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51196246074) على commit `fa8ee3a99b69d73a78d9ef56c9f0aec49bf2df47`؛ نجحت الوظائف الأربع: 237 اختبار Python، و31 اختبار PostgreSQL 18، و15 اختبار Node. نجحت فحوص FastAPI security floor، وتدقيقات PyPA/OSV الأربعة، وRuff، وCompose/HTTPS والعزل، والحزمة غير المتصلة، وإنشاء SBOM وفحص Grype ورفع التقارير والتنظيف. شمل Python فاحص XLSX ZIP/XML التطويري واختبارات علاقات OPC الآمنة. Artifacts: SBOM `17603489958` وتقارير Grype `17605877996`.
 - **قرار المالك:** قُبلت M1 صراحةً في 2026-12-22؛ سجل القرار `docs/reviews/M1-owner-acceptance-2026-12-22.md`. القبول يغلق بوابة M1 على الأدلة والحدود المسجلة ولا يغيّر حالة ADRs المقترحة تلقائياً.
 - **M2:** الخطة التفصيلية معتمدة. M2-B1 وM2-C1 وM2-C2 وM2-C3 منفذة ومتحققة عبر CI. M2-D0/D1 (volume خاص وstorage primitives و`data_sources` metadata schema) وفاحص XLSX ZIP/XML التطويري وMigration 0014 لدورة ingestion متحققة في Run #513766: 240 Python، و32 PostgreSQL 18، و15 Node؛ نجحت الوظائف الأربع. ADR-0018 وADR-0024 وADR-0025 Accepted؛ خدمات ingestion وupload API وvalidation handler وparser الإنتاجي وcoverage لم تبدأ. بيانات `imported_historical` تبقى محجوبة ببوابة M0b.
 - **الحدود المرحّلة:** ربط كل simulation run بنسخة نموذج ثابتة وبوابة المحاكاة للطوبولوجيا/الفترات تبقيان M4؛ استهلاك تقويم المصنع في KPIs يبقى M3. لا يُنشأ جدول تشغيل مؤقت ضمن M1.
