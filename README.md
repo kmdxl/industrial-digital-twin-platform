@@ -4,18 +4,18 @@ An offline-capable, on-premise platform foundation for modelling configurable fa
 
 > **Product boundary:** the platform does not connect to PLC/SCADA or machine controllers and does not issue equipment commands. M1 factory modelling is accepted. M2 is implementing controlled ingestion and synthetic-data foundations; KPI analytics and simulation remain later phases and are not represented as industrially validated capabilities.
 
-## Current status (2026-12-22)
+## Current status (2026-12-24)
 
-- **Active branch:** `feature/mvp-demo-slice`. The default `main` branch is not the current development baseline.
+- **Active branch:** `feature/mvp-demo-slice`; this is the current development baseline and default branch. The historical `main` branch is not the delivery baseline.
+- **Verified application-source checkpoint:** `3ef7196eba668bca8fed32c2855302eda72ddb96`. The current branch tip contains documentation-only commits based on that verified application source; no application code changed in those follow-up documentation commits.
 - **M0a:** implementation and CI evidence exist, but final Project Owner acceptance remains pending.
-- **M1:** **Accepted by the Project Owner on 2026-12-22**. The accepted scope and limits are recorded in [the M1 acceptance record](docs/reviews/M1-owner-acceptance-2026-12-22.md).
-- **M2:** **In Progress**. M2-B1, M2-C1 and the M2-C2 preview core are CI-verified. M2-C3 (durable synthetic generation, provenance guards, API and Worker integration) is implemented in code but awaits a complete green CI run.
-- **Latest green checkpoint:** [Run #308](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51115980282), with all four jobs successful: 183 Python tests, 24 PostgreSQL 18 integration tests, 15 Node tests, Ruff, FastAPI security-floor check, PyPA/OSV audits, Compose/HTTPS/offline-install smoke checks, SBOM generation and container vulnerability reporting.
-- **Latest verified correction:** Run #308 confirms the bottleneck-station profile selects only from stations with eligible machine/product pairs. A regression test covers the one-eligible-station case.
-- **M2-C2 boundary:** the deterministic domain generator remains pure and preview-only. **M2-C3** wraps it with durable batch/measurement persistence, API enqueue/status endpoints and the `synthetic.generate` Worker handler. The C3 code has not yet received a full green CI verification.
-- **Latest CI attempt:** [Run #358](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51140033129) could not allocate GitHub-hosted runners (`runner_id=0`, no steps). This is not a test result; C3 remains unverified until a run actually executes.
-- **Run #308 security evidence:** SBOM artifact `17571516737`; Grype report artifact `17571027780`. Grype is report-only: 1,351 package/advisory matches across five images; these findings are triage evidence, not proof of exploitability.
-- **M2-D through M2-F:** CSV/XLSX intake, parser validation, declared data coverage, historical import and the bilingual ingestion UI have not started. Real historical customer data remains server-side blocked until M0b requirements are met and M0b is accepted.
+- **M1:** **Accepted by the Project Owner on 2026-12-22**. Scope and limits are recorded in [the M1 acceptance record](docs/reviews/M1-owner-acceptance-2026-12-22.md).
+- **M2:** **In Progress.** M2-B1, M2-C1, M2-C2, M2-C3, M2-D0/D1, Migration 0014 ingestion lifecycle schema, and the XLSX archive preflight spike are CI-verified. This does not mean historical file ingestion is available: the upload API, production parser, `ingestion.validate` handler, and coverage services remain outstanding.
+- **Latest green CI on the verified checkpoint:** [Run #513781](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51378150164), four of four jobs successful: 240 Python tests, 32 PostgreSQL 18 integration tests, 15 Node tests, Ruff, FastAPI security-floor check, four PyPA/OSV dependency audits, Compose/HTTPS/offline-install smoke checks, SBOM generation, and Grype reporting.
+- **Local PostgreSQL acceptance (2026-12-24):** the Windows-hosted PostgreSQL 18 database `idtp_mvp` was verified through the local API and browser. Login, readiness, the factory, draft model, published Version 1, product catalog, and all 12 machine/product parameters passed their read-only checks. See [the local acceptance record](docs/reviews/MVP-POSTGRES-LOCAL-ACCEPTANCE-2026-12-24.md).
+- **Native Windows test note:** the full local pytest run reported 229 passed, 14 failed, and 32 skipped. All 14 failures were isolated to POSIX-only file-storage checks: 13 calls to `os.geteuid()`, plus one symlink test blocked by Windows `WinError 1314`. The corresponding Linux CI suite passed; do not treat the native Windows run as green.
+- **Product boundary:** this is a demonstrable factory/production-line modelling foundation with synthetic-data infrastructure. It is not yet a fully validated industrial digital twin. No PLC/SCADA or machine-controller integration, KPI/OEE dashboard, simulation runtime, or historical customer-data ingestion is available in this MVP slice. M0b remains closed.
+- **Grype qualification:** container vulnerability reporting is report-only. A successful CI job means the scan/report completed, not that every image is free of vulnerabilities or every finding is exploitable.
 
 ### M2 implementation slices
 
@@ -28,6 +28,8 @@ An offline-capable, on-premise platform foundation for modelling configurable fa
 Use these files for current status and engineering decisions:
 
 - [Project state](docs/PROJECT_STATE.md)
+- [MVP demo runbook](docs/runbooks/mvp-demo.md)
+- [Local PostgreSQL acceptance record](docs/reviews/MVP-POSTGRES-LOCAL-ACCEPTANCE-2026-12-24.md)
 - [M2 implementation roadmap](docs/roadmap/M2-IMPLEMENTATION-BREAKDOWN.md)
 - [Architecture](docs/architecture.md)
 - [Decision and ADR register](docs/decisions/README.md)
@@ -104,14 +106,16 @@ node --check ../web/assets/app.js
 
 Locally, the PostgreSQL integration test is skipped unless both `IDTP_POSTGRES_TEST_URL` and `IDTP_MIGRATION_DATABASE_URL` point to a dedicated disposable test database with the M0a roles and migration already provisioned. CI provisions a disposable PostgreSQL service for this job. Never point concurrency tests at customer data.
 
+On native Windows, the private file-storage tests require POSIX ownership/mode and symlink behavior that is not available in the same form. Use the Linux CI result as the verified execution environment for those tests; do not weaken the storage security checks merely to make the POSIX-specific tests pass on Windows. The 2026-12-24 local Windows result and exact failures are recorded in the local acceptance report.
+
 A GitHub Actions workflow is supplied at `.github/workflows/ci.yml`. Python tests, security checks, and lint run in a job independent of Docker; PostgreSQL integration and Compose smoke tests run in separate container-dependent jobs. The workflow file itself is not evidence of a successful CI run; use the linked run records above.
 
 ## Current implementation boundaries
 
 - PostgreSQL Row-Level Security (RLS) remains deferred. Organization/factory isolation is enforced through application authorization, scoped queries, composite foreign keys, database constraints, and negative tests.
-- The PostgreSQL queue and Worker foundation are implemented, but the business-handler registry is intentionally empty.
+- The PostgreSQL queue and Worker foundation are implemented; `synthetic.generate` is the only registered business handler. Historical-ingestion handlers remain absent while M0b is closed.
 - The domain synthetic generator remains pure and in-memory; M2-C3 adds durable `synthetic` batches and measurement rows through a fenced Worker transaction. It does not activate data coverage or create historical-import records.
-- CSV/XLSX intake, file staging, parser validation, declared coverage, historical-import persistence, batch voiding, and their UI workflows remain pending in M2-D/M2-E/M2-F.
+- The private upload volume, storage primitives, immutable source metadata, and ingestion-batch schema are present. Upload API/orchestration, production CSV/XLSX parsing and validation, coverage services, backup-gated cleanup, and ingestion UI remain pending in M2-D/M2-E/M2-F.
 - `imported_historical` customer data must remain blocked server-side until the M0b gate is satisfied and accepted by the Project Owner.
 - KPI/OEE analytics belong to M3. The simulation runtime and immutable model-version linkage belong to M4.
 - No live equipment connection, telemetry ingestion, PLC/SCADA integration, or controller actuation is part of the current release boundary.

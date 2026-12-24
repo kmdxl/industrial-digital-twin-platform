@@ -1,7 +1,7 @@
 # MVP Delivery Plan and Continuity Record
 
 **Project:** Industrial Digital Twin Platform  
-**Last updated:** 2026-12-23  
+**Last updated:** 2026-12-24  
 **Document status:** Active working plan; owner approval is recorded in the project conversation.  
 **Primary working branch:** `feature/mvp-demo-slice`
 
@@ -13,7 +13,7 @@ This document is the durable continuity checkpoint for the MVP delivery track. I
 
 Build a credible, runnable first product slice that can be demonstrated to a university instructor. Prioritize a working user journey over additional rounds of low-value security investigation, while retaining necessary security controls and documenting unresolved risk honestly.
 
-**Original university delivery window:** the recorded one-week target was 13–19 December 2026. The current date is 22 December 2026, so that original window has elapsed. The same seven-day MVP scope remains our delivery baseline, but it must be placed against a renewed university deadline rather than treated as an active countdown.
+**Original university delivery window:** the recorded one-week target was 13–19 December 2026 and has elapsed. No renewed university deadline is recorded in this plan; do not treat the original window as an active countdown.
 
 The first demonstrable product must be described accurately: it is a **digital production-line model with analysis and simulation foundations**, not yet a fully validated industrial digital twin. It does not integrate with or issue commands to industrial controllers.
 
@@ -42,13 +42,13 @@ Before each code increment, verify the live branch HEAD and exact source files. 
 
 ## 3. Current repository checkpoint
 
-As of 2026-12-23 (live GitHub checkpoint):
+As of 2026-12-24 (live GitHub checkpoint):
 
 | Item | Verified state |
 |---|---|
 | Repository | `kmdxl/industrial-digital-twin-platform` |
 | MVP working branch | `feature/mvp-demo-slice` |
-| Latest M2 code/test checkpoint | `216173ae1a844d20ab341f4c4ed2775eb0934d10` ([Run #373](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51181121653), all four jobs passed); Python 190 (including 3 XLSX spike tests), PostgreSQL 18 integration 30, Node 15; M2-C1 evidence remains Run #305, M2-B1 evidence remains Run #293, and M1 acceptance evidence remains Run #285 |
+| Latest application-source checkpoint | `3ef7196eba668bca8fed32c2855302eda72ddb96` ([Run #513781](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51378150164), all four jobs passed); Python 240, PostgreSQL 18 integration 32, Node 15; the subsequent commits update documentation only and do not alter the verified application source |
 | M1-D calendar | Migration 0007, authenticated calendar API, DST-aware evaluator, and bilingual calendar editor implemented and CI-verified |
 | M1-ORG factory profile | Migration 0008, factory language (`ar/en`) and display units (`metric/imperial`), Admin-only scoped settings API and bilingual UI, CI-verified |
 | M0a baseline branch | `fix/m0a-nginx-alpine-security` (kept separate) |
@@ -57,7 +57,7 @@ As of 2026-12-23 (live GitHub checkpoint):
 | Backend image hardening | Implemented and fully validated by Run #159 |
 | M1-A1 | Core schema and Migration 0002 implemented and CI-verified |
 | M1-A2 | Revisioned draft state, service, authenticated GET/PUT API, and Migration 0003 implemented |
-| M1 | **Accepted by Project Owner (2026-12-22)**. M2 plan is owner-approved; **M2-B1 through M2-C3 implemented and CI-verified**. ADR-0018 / DEC-ING-01 coverage semantics and ADR-0024 / DEC-OPS-04/05 source retention lifecycle are owner-approved; 12-calendar-month retention after terminal state is adopted. M2-D through M2-F not started; remaining gates are private storage/cleanup implementation and ZIP/XML/resource-limit XLSX hardening. KPI/calendar consumption remains M3; simulation gating/run-to-model-version remains M4 |
+| M1 | **Accepted by Project Owner (2026-12-22)**. M2 plan is owner-approved. M2-B1 through M2-C3, M2-D0/D1, Migration 0014 ingestion-batch schema, and the XLSX archive preflight spike are implemented and CI-verified. ADR-0018 / DEC-ING-01 coverage semantics, ADR-0024 / DEC-OPS-04/05 source retention lifecycle, and ADR-0025 / DEC-ING-02 batch lifecycle are owner-approved. Remaining M2-D work includes ingestion lifecycle services, `ingestion.validate` Worker handling, upload API/orchestration, production CSV/XLSX parsing, coverage services, and backup-gated cleanup. M2-E/M2-F have not started. KPI/calendar consumption remains M3; simulation gating/run-to-model-version remains M4 |
 | M0b | Not started / not accepted |
 
 **Branch isolation:** Keep `eval/debian-trixie-base-images` separate. Do not merge its base-image changes or security findings into the MVP branch without a separate evidence-based decision. Do not claim Run #150 validates the MVP branch.
@@ -183,7 +183,7 @@ Implement a complete, demonstrable first workflow rather than a collection of di
 
 ## 6. Immediate status and next action
 
-**Current state (verified 2026-12-23):** M1 remains accepted. M2-B1 through M2-C3 remain implemented and CI-verified. The owner accepted ADR-0018 / DEC-ING-01 coverage semantics and ADR-0024 / DEC-OPS-04/05 original-file retention lifecycle; the adopted duration is 12 calendar months from batch terminal state, configurable per installation. Private upload-storage, retention/cleanup/backup verification and coverage implementation remain outstanding M2-D work. XLSX formula-detection/XML-parser flag spike tests passed; full ZIP/XML/resource-limit hardening remains open. M2-D/E/F remain not started. M0a acceptance remains separate and pending; real customer data is blocked by M0b. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
+**Current state (verified 2026-12-24):** M1 remains accepted. M2-B1 through M2-C3, M2-D0/D1, Migration 0014 ingestion-batch schema, and the XLSX archive preflight spike are implemented and CI-verified on application-source checkpoint `3ef7196eba668bca8fed32c2855302eda72ddb96`; [Run #513781](https://github.com/kmdxl/industrial-digital-twin-platform/actions/runs/51378150164) passed all four jobs (240 Python, 32 PostgreSQL 18, 15 Node). On 2026-12-24 the owner also verified the local PostgreSQL 18 demo database end-to-end for login, readiness, factory, draft (29 assets / 14 flow links / revision 2), published Version 1, product catalog, and 12 machine-product parameters; see `docs/reviews/MVP-POSTGRES-LOCAL-ACCEPTANCE-2026-12-24.md`. M2-D lifecycle services, validation handler, upload API/parser, coverage, and backup-gated cleanup remain outstanding. M0a acceptance remains pending; real customer data remains blocked by M0b. Native Windows pytest has 14 POSIX/symlink-related failures documented in the local acceptance record, while the Linux CI suite passed. KPI/calendar consumption remains M3 and simulation gating/run-to-model-version references remain M4.
 
 **Run #220 completed successfully on the current checkpoint (`67f171b`):**
 - Python Quality/Security: 100 SQLite/application/API tests passed; FastAPI patched-version floor passed; all four PyPA/OSV dependency audits passed with no known dependency vulnerabilities reported; Ruff passed.
@@ -203,7 +203,7 @@ Implement a complete, demonstrable first workflow rather than a collection of di
 
 **Run #226 completed successfully:**
 
-**Next work:** M2-C3 is implemented and CI-verified; proceed toward M2-D only after implementing private file storage/metadata, the accepted 12-calendar-month retention configuration and safe backup-gated cleanup, coverage schema/services/concurrency tests against owner-approved ADR-0018, and XLSX ZIP/XML resource limits. Keep import routes closed until then and do not enable historical customer-data writes while M0b is closed. Do not add KPI or simulation behavior to M2.
+**Next work:** preserve the verified MVP demo slice and complete the university delivery package: demo rehearsal using `docs/runbooks/mvp-demo.md`, final user-facing setup instructions, and academic report/presentation material. Keep the remaining M2-D ingestion services, upload API/parser, coverage, and backup-gated cleanup as explicitly tracked follow-on work. Keep import routes closed until those gates and M0b are accepted. Do not add KPI or simulation behavior to M2.
 
 When resuming,
 
