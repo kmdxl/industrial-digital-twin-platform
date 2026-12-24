@@ -1,7 +1,7 @@
 # فهرس حزمة الوثائق: Industrial Digital Twin Platform
 
 **الإصدار:** 0.5 · **آخر تحديث:** 2026-12-24
-**الحالة:** خط الأساس الوثائقي v0.5 معتمد؛ M1 Accepted وM2 In Progress، بينما قبول M0a النهائي ما زال معلقاً. أحدث دليل CI على HEAD الحالي هو Run #513781، كما سُجل اختبار قبول PostgreSQL محلي في 2026-12-24. هذه الحزمة مرجع هندسي للمشروع وليست بحد ذاتها التقرير الجامعي النهائي.
+**الحالة:** خط الأساس الوثائقي v0.5 معتمد؛ M1 Accepted وM2 In Progress، بينما قبول M0a النهائي ما زال معلقاً. أحدث دليل CI هو Run #406 على `e8df87d`، وسجل قبول PostgreSQL المحلي ومراجعة جاهزية التسليم في 2026-12-24 موثقان أدناه. هذه الحزمة مرجع هندسي للمشروع وليست بحد ذاتها التقرير الجامعي النهائي.
 
 ## حالة المشروع ومراجعة الاستلام
 
@@ -10,6 +10,7 @@
 | [PROJECT_STATE.md](PROJECT_STATE.md) | الحالة المرجعية الحالية والقرارات والبوابات والخطوة التالية |
 | [runbooks/mvp-demo.md](runbooks/mvp-demo.md) | خطوات تشغيل وعرض شريحة MVP وحدود ما يمكن عرضه |
 | [reviews/MVP-POSTGRES-LOCAL-ACCEPTANCE-2026-12-24.md](reviews/MVP-POSTGRES-LOCAL-ACCEPTANCE-2026-12-24.md) | نتائج القبول الوظيفي المحلي على PostgreSQL بعد نقل بيانات العرض |
+| [reviews/MVP-DELIVERY-READINESS-2026-12-24.md](reviews/MVP-DELIVERY-READINESS-2026-12-24.md) | مراجعة نطاق MVP، أدلة CI، ميزات العرض، والبوابات المتبقية قبل التسليم |
 | [reviews/industrial-digital-twin-intake-review-2026-11-23.md](reviews/industrial-digital-twin-intake-review-2026-11-23.md) | تقرير استلام الحزمة ومراجعة جاهزية M0a |
 
 ## الوثائق الرئيسية
