@@ -83,6 +83,60 @@ test("multiple entry nodes use bounded rows and the next layer never overlaps th
   assert.ok(new Set(entryPositions.map(function (pos) { return pos.y; })).size <= 6);
 });
 
+test("overlapping stored template coordinates are separated into distinct lanes", function () {
+  const assets = [];
+  const links = [];
+  for (let index = 1; index <= 8; index += 1) {
+    const stationId = "ST-" + String(index).padStart(2, "0");
+    assets.push(asset(stationId, "station", "LINE-01", {
+      is_line_entry: index === 1,
+      layout_x: 160 + (index - 1) * 220,
+      layout_y: 240
+    }));
+    if (index < 8) {
+      const bufferId = "BUF-" + String(index).padStart(2, "0");
+      assets.push(asset(bufferId, "buffer", "LINE-01", {
+        layout_x: 160 + (index - 1) * 220 + 110,
+        layout_y: 240
+      }));
+      links.push(
+        { source_asset_id: stationId, target_asset_id: bufferId },
+        { source_asset_id: bufferId, target_asset_id: "ST-" + String(index + 1).padStart(2, "0") }
+      );
+    }
+  }
+
+  const positions = resolveNodePositions(assets, links);
+  const dimensions = {
+    station: { width: 188, height: 116 },
+    buffer: { width: 150, height: 82 }
+  };
+  const nodes = getFlowNodes(assets);
+
+  for (let leftIndex = 0; leftIndex < nodes.length; leftIndex += 1) {
+    for (let rightIndex = leftIndex + 1; rightIndex < nodes.length; rightIndex += 1) {
+      const left = nodes[leftIndex];
+      const right = nodes[rightIndex];
+      const leftPosition = positions.get(left.id);
+      const rightPosition = positions.get(right.id);
+      const leftSize = dimensions[left.kind];
+      const rightSize = dimensions[right.kind];
+      const overlaps =
+        Math.abs(leftPosition.x - rightPosition.x) <
+          (leftSize.width + rightSize.width) / 2 + 24 &&
+        Math.abs(leftPosition.y - rightPosition.y) <
+          (leftSize.height + rightSize.height) / 2 + 24;
+      assert.equal(overlaps, false, left.code + " overlaps " + right.code);
+    }
+  }
+
+  assert.equal(positions.get("ST-01").y, 240);
+  assert.equal(positions.get("BUF-01").y, 380);
+  assert.equal(positions.get("BUF-01").stored, true);
+  assert.equal(positions.get("BUF-01").layoutAdjusted, true);
+  assert.equal(positions.get("ST-02").y, 240);
+});
+
 test("stored coordinates override fallback coordinates independently for each node", function () {
   const assets = [
     asset("ST-01", "station", "LINE", {
