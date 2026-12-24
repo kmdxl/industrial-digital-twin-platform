@@ -7,7 +7,7 @@ An offline-capable, on-premise platform foundation for modelling configurable fa
 ## Current status (2026-12-24)
 
 - **Active branch:** `feature/mvp-demo-slice`; this is the current development baseline and default branch. The historical `main` branch is not the delivery baseline.
-- **Verified source checkpoint:** `3ef7196eba668bca8fed32c2855302eda72ddb96`.
+- **Verified application-source checkpoint:** `3ef7196eba668bca8fed32c2855302eda72ddb96`. The latest branch HEAD is `d899267de9c218f60b96a3d92ac5241e53316e45`, a documentation-only commit based on that verified application source.
 - **M0a:** implementation and CI evidence exist, but final Project Owner acceptance remains pending.
 - **M1:** **Accepted by the Project Owner on 2026-12-22**. Scope and limits are recorded in [the M1 acceptance record](docs/reviews/M1-owner-acceptance-2026-12-22.md).
 - **M2:** **In Progress.** M2-B1, M2-C1, M2-C2, M2-C3, M2-D0/D1, Migration 0014 ingestion lifecycle schema, and the XLSX archive preflight spike are CI-verified. This does not mean historical file ingestion is available: the upload API, production parser, `ingestion.validate` handler, and coverage services remain outstanding.
