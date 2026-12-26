@@ -205,7 +205,6 @@ export function FactoryFlow() {
           onNodeDragStop={onNodeDragStop}
           nodesDraggable={editable}
           nodesConnectable={false}
-          nodesDeletable={false}
           edgesReconnectable={false}
           deleteKeyCode={null}
           fitView
