@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import type { MouseEvent as ReactMouseEvent } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -98,7 +99,7 @@ export function FactoryFlow() {
     setEdges(current => changes.applyTo(current));
   }, []);
 
-  const onNodeClick = useCallback((_event: MouseEvent | TouchEvent, node: AssetFlowNode) => {
+  const onNodeClick = useCallback((_event: ReactMouseEvent, node: AssetFlowNode) => {
     window.IDTPModelBoard?.selectAsset(node.id);
   }, []);
 
