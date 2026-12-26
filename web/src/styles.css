@@ -1,4 +1,6 @@
+@layer theme, base, xyflow, components, utilities;
 @import "tailwindcss";
+@import "@xyflow/react/style.css";
 
 :root {
   color-scheme: dark;
@@ -155,3 +157,57 @@ button,input,select,textarea { font: inherit; }
   .dashboard-bottom { grid-template-rows:185px 155px; }.idtp-footer { align-items:flex-start; flex-direction:column; padding:7px 10px; }.legacy-footer-anchor footer { flex-wrap:wrap; }
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; } }
+
+
+/* React Flow v13 replaces the visible SVG canvas while the legacy renderer
+   remains mounted as a hidden compatibility adapter for existing model logic. */
+.board-scroll { position: relative; height: 430px; max-height: 430px; overflow: hidden; padding: 0; }
+#model-board { display: none !important; }
+.react-flow-root, .factory-flow-shell { position: relative; width: 100%; height: 100%; min-width: 0; min-height: 430px; }
+.factory-flow-empty {
+  position: absolute; inset: 0; z-index: 5; display: grid; place-items: center;
+  padding: 24px; color: #9bb0a2; font-size: 12px; text-align: center; pointer-events: none;
+}
+.factory-flow-shell:has(.react-flow__node) .factory-flow-empty { display: none; }
+.react-flow {
+  --xy-node-border: rgba(126, 168, 140, .24);
+  --xy-edge-stroke: #789889;
+  --xy-edge-stroke-width: 1.8;
+  background: radial-gradient(circle at 1px 1px, rgba(111,157,126,.18) 1px, transparent 1.2px), rgba(4,14,13,.48);
+  background-size: 22px 22px;
+}
+.react-flow__pane { cursor: grab; }
+.react-flow__pane.dragging { cursor: grabbing; }
+.react-flow__node { padding: 0; border: 0; border-radius: 13px; background: transparent; box-shadow: none; }
+.react-flow__node.selected, .react-flow__node:focus, .react-flow__node:focus-visible { outline: none; box-shadow: none; }
+.asset-flow-node {
+  position: relative; width: 100%; height: 100%; display: grid; grid-template-rows: auto auto 1fr auto;
+  gap: 5px; padding: 12px 13px; overflow: hidden; color: #e8f1e9;
+  border: 1px solid rgba(100, 158, 211, .48); border-radius: 12px;
+  background: linear-gradient(145deg, rgba(21, 44, 59, .96), rgba(9, 24, 32, .98));
+  box-shadow: 0 10px 25px rgba(0,0,0,.24), inset 0 1px rgba(255,255,255,.05);
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.asset-flow-node.is-buffer {
+  border-color: rgba(194, 165, 100, .5);
+  background: linear-gradient(145deg, rgba(55, 47, 30, .95), rgba(28, 27, 22, .98));
+}
+.asset-flow-node.is-selected { border-color: #80f52d; box-shadow: 0 0 0 2px rgba(128,245,45,.15), 0 0 25px rgba(128,245,45,.13); }
+.asset-flow-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.asset-flow-kind { color: #a9c7dc; font-size: 8px; font-weight: 750; letter-spacing: .1em; }
+.is-buffer .asset-flow-kind { color: #e4d09b; }
+.asset-flow-status { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #7df42b; box-shadow: 0 0 10px rgba(125,244,43,.55); }
+.asset-flow-code { color: #83f53a; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.asset-flow-name { min-width: 0; align-self: center; overflow: hidden; color: #f1f5f0; font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.asset-flow-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: #9eb0a5; font-size: 8px; }
+.asset-flow-entry { padding: 3px 5px; color: #b5fb89; border: 1px solid rgba(125,244,43,.24); border-radius: 5px; background: rgba(125,244,43,.08); }
+.asset-flow-node .react-flow__handle, .asset-flow-node .react-flow__handle.connectable { width: 7px; height: 7px; border: 1px solid #9ce879; background: #12281a; opacity: .8; }
+.react-flow__controls { overflow: hidden; border: 1px solid rgba(143,174,153,.2); border-radius: 9px; background: rgba(9,22,19,.94); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.react-flow__controls-button { border-bottom-color: rgba(143,174,153,.13); background: transparent; fill: #dce8df; }
+.react-flow__controls-button:hover { background: rgba(120,245,27,.1); }
+.react-flow__minimap { overflow: hidden; border: 1px solid rgba(143,174,153,.2); border-radius: 9px; background: rgba(7,18,16,.9); }
+.react-flow__attribution { opacity: .6; }
+@media (max-width: 620px) {
+  .board-scroll { height: 370px; max-height: 370px; }
+  .react-flow-root, .factory-flow-shell { min-height: 370px; }
+}

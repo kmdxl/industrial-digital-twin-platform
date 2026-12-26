@@ -9,6 +9,9 @@ const css = readFileSync(new URL("../assets/app.css", import.meta.url), "utf8");
 const nginx = readFileSync(new URL("../../deploy/nginx/default.conf", import.meta.url), "utf8");
 const shell = readFileSync(new URL("../src/DashboardApp.tsx", import.meta.url), "utf8");
 const viteEntry = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
+const flow = readFileSync(new URL("../src/FactoryFlow.tsx", import.meta.url), "utf8");
+const packageJson = readFileSync(new URL("../package.json", import.meta.url), "utf8");
+const appStyles = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 
 function extractTranslationKeys(source) {
   return new Set(
@@ -140,4 +143,21 @@ test("React shell boots while preserving the factory editor and truthful model c
   assert.match(shell, /move\("#board-panel \.inspector"/);
   assert.match(shell, /querySelectorAll<SVGGElement>\("\.board-node"\)/);
   assert.match(shell, /Structural data, not operating telemetry/);
+});
+
+
+test("React Flow renders the saved model snapshot and returns drag positions to the existing draft engine", function () {
+  assert.match(html, /id="react-flow-root"/);
+  assert.match(viteEntry, /createRoot\(flowMount\)\.render\(<FactoryFlow \/>\)/);
+  assert.match(app, /window\.IDTPModelBoard = Object\.freeze/);
+  assert.match(app, /publishModelBoardSnapshot\(model, nodes, links, positions\)/);
+  assert.match(app, /updatePosition: function \(assetId, x, y\)/);
+  assert.match(flow, /changes\.applyTo\(current\)/);
+  assert.match(flow, /onNodeDragStop/);
+  assert.match(flow, /updatePosition\(/);
+  assert.match(flow, /nodesDraggable=\{editable\}/);
+  assert.match(flow, /nodeOrigin=\{\[0\.5, 0\.5\]\}/);
+  assert.match(packageJson, /"@xyflow\/react": "13\.1\.0"/);
+  assert.match(appStyles, /@import "@xyflow\/react\/style\.css"/);
+  assert.match(appStyles, /#model-board \{ display: none !important; \}/);
 });
