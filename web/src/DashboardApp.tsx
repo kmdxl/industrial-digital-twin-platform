@@ -1,21 +1,21 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, Boxes, CalendarDays, ChevronDown, CircleHelp, Factory,
   GitBranch, Globe2, Layers3, LayoutDashboard, ListTree, Network,
-  PanelRight, Settings2, ShieldCheck, Workflow
+  PanelRight, Settings2, ShieldCheck, UserRound, Workflow
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 type Snapshot = {
   factoryName: string; selectedLine: string; view: string; modelState: string;
   lineCount: number; nodeCount: number; stationCount: number; bufferCount: number;
-  connectionCount: number; calendarRows: number; isReady: boolean; language: "ar" | "en";
+  connectionCount: number; calendarRows: number; isReady: boolean; isAuthenticated: boolean; language: "ar" | "en";
 };
 
 const EMPTY: Snapshot = {
   factoryName: "", selectedLine: "", view: "", modelState: "", lineCount: 0,
   nodeCount: 0, stationCount: 0, bufferCount: 0, connectionCount: 0,
-  calendarRows: 0, isReady: false, language: "ar"
+  calendarRows: 0, isReady: false, isAuthenticated: false, language: "ar"
 };
 
 function readSnapshot(): Snapshot {
@@ -25,6 +25,7 @@ function readSnapshot(): Snapshot {
   const lineSelect = byId("line-select") as HTMLSelectElement | null;
   const viewSelect = byId("model-view-select") as HTMLSelectElement | null;
   const workspace = byId("factory-workspace");
+  const accountPanel = byId("account-panel");
   const calendarRows = byId("calendar-row-list");
   return {
     factoryName: byId("board-factory-name")?.textContent?.trim() || "",
@@ -38,6 +39,7 @@ function readSnapshot(): Snapshot {
     connectionCount: board?.querySelectorAll(".flow-edge").length || 0,
     calendarRows: calendarRows?.querySelectorAll(":scope > .calendar-row").length || 0,
     isReady: Boolean(workspace && !workspace.hidden),
+    isAuthenticated: accountPanel?.getAttribute("data-authenticated") === "true",
     language: document.documentElement.lang === "en" ? "en" : "ar"
   };
 }
@@ -95,6 +97,63 @@ function ratioClass(value: number, total: number) {
   return `bar-width-${Math.max(0, Math.min(100, ratio))}`;
 }
 
+type AccountMenuProps = { authenticated: boolean; language: "ar" | "en" };
+
+function AccountMenu({ authenticated, language }: AccountMenuProps) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const panel = document.getElementById("account-panel");
+    if (panel) panel.hidden = !authenticated || !open;
+  }, [authenticated, open]);
+
+  useEffect(() => {
+    if (!authenticated) setOpen(false);
+  }, [authenticated]);
+
+  useEffect(() => {
+    if (!authenticated || !open) return;
+    const anchor = document.querySelector<HTMLElement>(".account-anchor");
+    if (!anchor) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !anchor.contains(event.target)) setOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [authenticated, open]);
+
+  if (!authenticated) return null;
+
+  return (
+    <button
+      ref={triggerRef}
+      className="account-trigger"
+      type="button"
+      aria-label={language === "ar" ? "قائمة الحساب" : "Account menu"}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls="account-panel"
+      title={language === "ar" ? "الحساب" : "Account"}
+      onClick={() => setOpen(value => !value)}
+    >
+      <UserRound size={16} aria-hidden="true" />
+      <ChevronDown size={12} aria-hidden="true" />
+    </button>
+  );
+}
+
 export function DashboardApp() {
   const snapshot = useSnapshot();
   const ar = snapshot.language === "ar";
@@ -134,7 +193,7 @@ export function DashboardApp() {
       <header className="idtp-header">
         <div className="idtp-brand"><div className="brand-anchor" /><div className="brand-caption"><span>INDUSTRIAL DIGITAL TWIN</span><small>{copy.local} · IDTP</small></div></div>
         <div className="header-model-state"><span className="online-indicator" /><div><strong>{snapshot.factoryName || "IDTP"}</strong><small>{snapshot.selectedLine || copy.noLine}</small></div><ChevronDown size={15} aria-hidden="true" /></div>
-        <div className="header-tools"><div className="status-anchor" /><div className="language-anchor" /><div className="account-anchor" /></div>
+        <div className="header-tools"><div className="status-anchor" /><div className="language-anchor" /><div className="account-anchor"><AccountMenu authenticated={snapshot.isAuthenticated} language={snapshot.language} /></div></div>
       </header>
       <div className="model-ruler">
         <div className="ruler-title"><span className="ruler-kicker">FACTORY MODEL</span><strong>{snapshot.view || copy.overview}</strong></div>

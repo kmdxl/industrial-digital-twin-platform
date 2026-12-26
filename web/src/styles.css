@@ -55,7 +55,11 @@ button,input,select,textarea { font: inherit; }
 .online-indicator,.state-dot,.panel-live i { width:7px; height:7px; flex:0 0 auto; border-radius:50%; background:var(--lime); box-shadow:0 0 12px rgba(121,255,22,.6); }
 .header-tools { display:flex; align-items:center; gap:8px; }.header-tools .status-anchor .status { margin:0; padding:5px 9px; border-color:rgba(121,255,22,.24); color:#b7f794; font-size:9px; }
 .header-tools .language-anchor .language { min-height:33px; padding:5px 9px; color:#e1ebe3; background:rgba(255,255,255,.04); border:1px solid var(--edge); border-radius:8px; font-size:10px; cursor:pointer; }
-.header-tools .account-anchor .panel { position:absolute; z-index:20; top:56px; inset-inline-end:18px; width:min(350px,calc(100vw - 32px)); max-height:70vh; overflow:auto; padding:14px; background:#10231d; border-color:var(--edge); }
+.header-tools .account-anchor { position:relative; z-index:60; display:flex; align-items:center; flex:0 0 auto; }
+.header-tools .account-trigger { display:inline-flex; align-items:center; justify-content:center; gap:3px; min-width:36px; min-height:35px; padding:0 7px; border:1px solid var(--edge); border-radius:9px; color:#e7efe9; background:rgba(255,255,255,.045); cursor:pointer; transition:border-color .18s ease,background .18s ease,color .18s ease; }
+.header-tools .account-trigger:hover { border-color:rgba(121,255,22,.5); color:var(--lime-soft); background:rgba(121,255,22,.08); }
+.header-tools .account-trigger:focus-visible { outline:2px solid var(--lime-soft); outline-offset:3px; }
+.header-tools .account-anchor .panel { position:absolute; z-index:61; top:calc(100% + 9px); inset-inline-end:0; width:min(350px,calc(100vw - 28px)); max-height:min(70vh,calc(100dvh - 96px)); overflow:auto; margin:0; padding:14px; background:#10231d; border-color:var(--edge); box-shadow:0 20px 60px rgba(0,0,0,.52); }
 .header-tools .account-anchor .panel-heading h2 { font-size:14px; }.header-tools .account-anchor .muted { font-size:10px; }
 .model-ruler { min-width:0; display:grid; grid-template-columns:minmax(170px,240px) minmax(180px,1fr) minmax(160px,260px); align-items:center; gap:18px; padding:0 20px; border-bottom:1px solid var(--edge); background:linear-gradient(90deg,rgba(22,44,34,.48),rgba(5,16,15,.46)); }
 .ruler-title { display:grid; gap:3px; min-width:0; }.ruler-kicker { color:var(--lime); font-size:8px; font-weight:800; letter-spacing:.15em; }

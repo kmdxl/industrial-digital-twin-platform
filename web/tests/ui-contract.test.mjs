@@ -161,3 +161,17 @@ test("React Flow renders the saved model snapshot and returns drag positions to 
   assert.match(appStyles, /@import "@xyflow\/react\/style\.css"/);
   assert.match(appStyles, /#model-board \{ display: none !important; \}/);
 });
+
+
+test("the authenticated account panel is a dismissible header popover", function () {
+  assert.match(html, /id="account-panel"[^>]*data-authenticated="false"[^>]*role="dialog"/);
+  assert.match(app, /\$\("#account-panel"\)\.dataset\.authenticated = "true";/);
+  assert.equal((app.match(/dataset\.authenticated = "false"/g) || []).length, 3);
+  assert.match(shell, /isAuthenticated: accountPanel\?\.getAttribute\("data-authenticated"\) === "true"/);
+  assert.match(shell, /aria-haspopup="dialog"/);
+  assert.match(shell, /event\.key !== "Escape"/);
+  assert.match(shell, /anchor\.contains\(event\.target\)/);
+  assert.match(appStyles, /\.account-anchor \{ position:relative; z-index:60;/);
+  assert.match(appStyles, /top:calc\(100% \+ 9px\); inset-inline-end:0;/);
+  assert.doesNotMatch(appStyles, /top:56px; inset-inline-end:18px;/);
+});

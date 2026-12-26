@@ -625,7 +625,8 @@ import {
       }).join(", ");
     show("#setup-panel", false);
     show("#login-panel", false);
-    show("#account-panel", true);
+    $("#account-panel").dataset.authenticated = "true";
+    show("#account-panel", false);
     show("#password-change", Boolean(requiresPasswordChange || data.user.must_change_password));
     show("#logout-button", true);
     if (requiresPasswordChange || data.user.must_change_password) {
@@ -677,6 +678,7 @@ import {
     state.draft = null;
     state.published = null;
     state.dirty = false;
+    $("#account-panel").dataset.authenticated = "false";
     show("#account-panel", false);
     show("#factory-workspace", false);
     show("#password-change", false);
@@ -2208,6 +2210,7 @@ import {
           })
         });
         state.csrfToken = null;
+        $("#account-panel").dataset.authenticated = "false";
         show("#account-panel", false);
         show("#factory-workspace", false);
         show("#login-panel", true);
@@ -2224,6 +2227,7 @@ import {
         /* An expired session is already signed out. */
       }
       state.csrfToken = null;
+      $("#account-panel").dataset.authenticated = "false";
       show("#account-panel", false);
       show("#factory-workspace", false);
       show("#login-panel", true);
