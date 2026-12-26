@@ -81,7 +81,9 @@ def test_proxy_is_a_locally_built_nginx_image_with_unchanged_runtime_contract():
     assert '"${IDTP_HTTPS_PORT:-8443}:8443"' in proxy
     assert "./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro" in proxy
     assert "./deploy/tls:/etc/nginx/tls:ro" in proxy
-    assert "./web:/srv/web:ro" in proxy
+    assert "./web:/srv/web:ro" not in proxy
+    dockerfile = (ROOT / "deploy/nginx.Dockerfile").read_text(encoding="utf-8")
+    assert "COPY web/dist /srv/web" in dockerfile
     assert "condition: service_healthy" in proxy
     assert "read_only: true" in proxy
     for tmpfs_path in ("- /tmp", "- /var/cache/nginx", "- /var/run"):
@@ -181,12 +183,14 @@ def test_frontend_has_no_external_runtime_assets_or_cdn_references():
     html = (ROOT / "web/index.html").read_text(encoding="utf-8")
     js = (ROOT / "web/assets/app.js").read_text(encoding="utf-8")
     css = (ROOT / "web/assets/app.css").read_text(encoding="utf-8")
+    entry = (ROOT / "web/src/main.tsx").read_text(encoding="utf-8")
     assert 'dir="rtl"' in html
     assert 'href="https://' not in html and 'src="https://' not in html
     assert "https://" not in js
     assert "https://" not in css
-    assert 'src="/assets/app.js"' in html
-    assert 'href="/assets/app.css"' in html
+    assert 'src="/src/main.tsx"' in html
+    assert 'import "../assets/app.js"' in entry
+    assert 'import "../assets/app.css"' in entry
 
 
 def test_audit_privilege_boundary_is_declared_in_init_sql_and_migration():
