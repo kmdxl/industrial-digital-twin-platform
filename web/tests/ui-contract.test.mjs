@@ -7,6 +7,8 @@ const app = readFileSync(new URL("../assets/app.js", import.meta.url), "utf8");
 const board = readFileSync(new URL("../assets/model-board.mjs", import.meta.url), "utf8");
 const css = readFileSync(new URL("../assets/app.css", import.meta.url), "utf8");
 const nginx = readFileSync(new URL("../../deploy/nginx/default.conf", import.meta.url), "utf8");
+const shell = readFileSync(new URL("../src/DashboardApp.tsx", import.meta.url), "utf8");
+const viteEntry = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
 
 function extractTranslationKeys(source) {
   return new Set(
@@ -40,7 +42,7 @@ test("the model board is part of the static accessible workspace", function () {
   assert.match(html, /id="flow-link-form"/);
   assert.match(html, /id="capability-panel"/);
   assert.match(html, /id="factory-demo-notice"/);
-  assert.match(html, /type="module" src="\/assets\/app\.js"/);
+  assert.match(html, /type="module" src="\/src\/main\.tsx"/);
   assert.match(app, /saveOrReloadBeforeSwitch/);
 });
 
@@ -127,4 +129,15 @@ test("factory creation and organization-admin settings expose locale and unit pr
   assert.match(app, /factorySettingsUpdated/);
   assert.match(app, /unitImperial/);
   assert.match(css, /\.admin-factory-settings/);
+});
+
+
+test("React shell boots while preserving the factory editor and truthful model counts", function () {
+  assert.match(html, /id="app-root"/);
+  assert.match(html, /id="legacy-staging" hidden/);
+  assert.match(viteEntry, /import "\.\.\/assets\/app\.js"/);
+  assert.match(shell, /move\("#factory-workspace"/);
+  assert.match(shell, /move\("#board-panel \.inspector"/);
+  assert.match(shell, /querySelectorAll<SVGGElement>\("\.board-node"\)/);
+  assert.match(shell, /Structural data, not operating telemetry/);
 });

@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <title data-i18n="pageTitle">Industrial Digital Twin Platform</title>
-  <link rel="stylesheet" href="/assets/app.css">
-  <script type="module" src="/assets/app.js"></script>
 </head>
 <body>
+  <div id="app-root"></div>
+  <div id="legacy-staging" hidden>
   <main class="shell">
     <header class="topbar">
       <div class="brand"><span class="brand-mark">ID</span><div><strong>Industrial Digital Twin</strong><small data-i18n="brandSubtitle">Platform · Factory Model</small></div></div>
@@ -300,5 +300,7 @@
     <div id="message" class="message" role="status" aria-live="polite"></div>
     <footer><span data-i18n="footerBoundary">محلي وقابل للعمل دون اتصال · لا توجد أوامر تحكم صناعي</span><span>v0.1.0 · M1-D</span></footer>
   </main>
+  </div>
+  <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
