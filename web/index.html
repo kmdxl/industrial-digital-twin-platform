@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <title data-i18n="pageTitle">Industrial Digital Twin Platform</title>
-  <link rel="stylesheet" href="/assets/app.css">
-  <script type="module" src="/assets/app.js"></script>
 </head>
 <body>
+  <div id="app-root"></div>
+  <div id="legacy-staging" hidden>
   <main class="shell">
     <header class="topbar">
       <div class="brand"><span class="brand-mark">ID</span><div><strong>Industrial Digital Twin</strong><small data-i18n="brandSubtitle">Platform · Factory Model</small></div></div>
@@ -50,7 +50,7 @@
       </form>
     </section>
 
-    <section id="account-panel" class="panel" hidden>
+    <section id="account-panel" class="panel" data-authenticated="false" role="dialog" aria-labelledby="welcome-heading" aria-describedby="account-details" hidden>
       <div class="panel-heading"><div><p class="eyebrow" data-i18n="sessionActive">جلسة فعالة</p><h2 id="welcome-heading">...</h2></div><span class="live-dot"></span></div>
       <p id="account-details" class="muted"></p>
       <div id="password-change" hidden>
@@ -165,6 +165,7 @@
             </div>
             <div class="board-scroll" dir="ltr">
               <svg id="model-board" role="img" aria-label="Production line material flow" viewBox="0 0 920 480"></svg>
+              <div id="react-flow-root" class="react-flow-root" aria-label="Interactive production line flow"></div>
             </div>
             <p class="board-help" data-i18n="boardHelp">اسحب المحطة أو المخزن لتغيير موضعه، ثم احفظ المسودة. اتجاه التدفق يبقى من اليسار إلى اليمين.</p>
             <div id="board-empty" class="board-empty" hidden>
@@ -300,5 +301,7 @@
     <div id="message" class="message" role="status" aria-live="polite"></div>
     <footer><span data-i18n="footerBoundary">محلي وقابل للعمل دون اتصال · لا توجد أوامر تحكم صناعي</span><span>v0.1.0 · M1-D</span></footer>
   </main>
+  </div>
+  <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

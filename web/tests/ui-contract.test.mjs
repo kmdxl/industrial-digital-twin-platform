@@ -7,6 +7,11 @@ const app = readFileSync(new URL("../assets/app.js", import.meta.url), "utf8");
 const board = readFileSync(new URL("../assets/model-board.mjs", import.meta.url), "utf8");
 const css = readFileSync(new URL("../assets/app.css", import.meta.url), "utf8");
 const nginx = readFileSync(new URL("../../deploy/nginx/default.conf", import.meta.url), "utf8");
+const shell = readFileSync(new URL("../src/DashboardApp.tsx", import.meta.url), "utf8");
+const viteEntry = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
+const flow = readFileSync(new URL("../src/FactoryFlow.tsx", import.meta.url), "utf8");
+const packageJson = readFileSync(new URL("../package.json", import.meta.url), "utf8");
+const appStyles = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 
 function extractTranslationKeys(source) {
   return new Set(
@@ -40,7 +45,7 @@ test("the model board is part of the static accessible workspace", function () {
   assert.match(html, /id="flow-link-form"/);
   assert.match(html, /id="capability-panel"/);
   assert.match(html, /id="factory-demo-notice"/);
-  assert.match(html, /type="module" src="\/assets\/app\.js"/);
+  assert.match(html, /type="module" src="\/src\/main\.tsx"/);
   assert.match(app, /saveOrReloadBeforeSwitch/);
 });
 
@@ -127,4 +132,46 @@ test("factory creation and organization-admin settings expose locale and unit pr
   assert.match(app, /factorySettingsUpdated/);
   assert.match(app, /unitImperial/);
   assert.match(css, /\.admin-factory-settings/);
+});
+
+
+test("React shell boots while preserving the factory editor and truthful model counts", function () {
+  assert.match(html, /id="app-root"/);
+  assert.match(html, /id="legacy-staging" hidden/);
+  assert.match(viteEntry, /import "\.\.\/assets\/app\.js"/);
+  assert.match(shell, /move\("#factory-workspace"/);
+  assert.match(shell, /move\("#board-panel \.inspector"/);
+  assert.match(shell, /querySelectorAll<SVGGElement>\("\.board-node"\)/);
+  assert.match(shell, /Structural data, not operating telemetry/);
+});
+
+
+test("React Flow renders the saved model snapshot and returns drag positions to the existing draft engine", function () {
+  assert.match(html, /id="react-flow-root"/);
+  assert.match(viteEntry, /createRoot\(flowMount\)\.render\(<FactoryFlow \/>\)/);
+  assert.match(app, /window\.IDTPModelBoard = Object\.freeze/);
+  assert.match(app, /publishModelBoardSnapshot\(model, nodes, links, positions\)/);
+  assert.match(app, /updatePosition: function \(assetId, x, y\)/);
+  assert.match(flow, /changes\.applyTo\(current\)/);
+  assert.match(flow, /onNodeDragStop/);
+  assert.match(flow, /updatePosition\(/);
+  assert.match(flow, /nodesDraggable=\{editable\}/);
+  assert.match(flow, /nodeOrigin=\{\[0\.5, 0\.5\]\}/);
+  assert.match(packageJson, /"@xyflow\/react": "13\.1\.0"/);
+  assert.match(appStyles, /@import "@xyflow\/react\/style\.css"/);
+  assert.match(appStyles, /#model-board \{ display: none !important; \}/);
+});
+
+
+test("the authenticated account panel is a dismissible header popover", function () {
+  assert.match(html, /id="account-panel"[^>]*data-authenticated="false"[^>]*role="dialog"/);
+  assert.match(app, /\$\("#account-panel"\)\.dataset\.authenticated = "true";/);
+  assert.equal((app.match(/dataset\.authenticated = "false"/g) || []).length, 3);
+  assert.match(shell, /isAuthenticated: accountPanel\?\.getAttribute\("data-authenticated"\) === "true"/);
+  assert.match(shell, /aria-haspopup="dialog"/);
+  assert.match(shell, /event\.key !== "Escape"/);
+  assert.match(shell, /anchor\.contains\(event\.target\)/);
+  assert.match(appStyles, /\.account-anchor \{ position:relative; z-index:60;/);
+  assert.match(appStyles, /top:calc\(100% \+ 9px\); inset-inline-end:0;/);
+  assert.doesNotMatch(appStyles, /top:56px; inset-inline-end:18px;/);
 });

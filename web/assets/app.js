@@ -625,7 +625,8 @@ import {
       }).join(", ");
     show("#setup-panel", false);
     show("#login-panel", false);
-    show("#account-panel", true);
+    $("#account-panel").dataset.authenticated = "true";
+    show("#account-panel", false);
     show("#password-change", Boolean(requiresPasswordChange || data.user.must_change_password));
     show("#logout-button", true);
     if (requiresPasswordChange || data.user.must_change_password) {
@@ -677,6 +678,7 @@ import {
     state.draft = null;
     state.published = null;
     state.dirty = false;
+    $("#account-panel").dataset.authenticated = "false";
     show("#account-panel", false);
     show("#factory-workspace", false);
     show("#password-change", false);
@@ -1039,6 +1041,7 @@ import {
       $("#board-node-count").textContent = "";
       renderInspector();
       renderCapability();
+      publishModelBoardSnapshot(model, [], [], new Map());
       return;
     }
 
@@ -1123,6 +1126,49 @@ import {
     renderInspector();
     renderCapability();
     renderToolbar();
+    publishModelBoardSnapshot(model, nodes, links, positions);
+  }
+
+  function publishModelBoardSnapshot(model, nodes, links, positions) {
+    const machineCounts = new Map();
+    (model && model.assets ? model.assets : []).forEach(function (asset) {
+      if (asset.kind === "machine" && asset.status === "active") {
+        machineCounts.set(asset.parent_id, (machineCounts.get(asset.parent_id) || 0) + 1);
+      }
+    });
+    const snapshot = {
+      lineId: state.selectedLineId || null,
+      nodes: nodes.map(function (node) {
+        const position = positions.get(node.id) || { x: 0, y: 0 };
+        const size = nodeSize(node);
+        return {
+          id: node.id,
+          kind: node.kind,
+          code: node.code,
+          name: node.name,
+          position: { x: position.x, y: position.y },
+          width: size.width,
+          height: size.height,
+          machineCount: machineCounts.get(node.id) || 0,
+          bufferCapacity: node.kind === "buffer" && node.buffer_capacity != null
+            ? node.buffer_capacity
+            : null,
+          isLineEntry: node.is_line_entry === true
+        };
+      }),
+      edges: links.map(function (link) {
+        return {
+          id: link.source_asset_id + "::" + link.target_asset_id,
+          source: link.source_asset_id,
+          target: link.target_asset_id
+        };
+      }),
+      editable: canEdit() === true,
+      selectedAssetId: state.selectedAssetId || null,
+      language: state.language === "en" ? "en" : "ar"
+    };
+    state.lastModelBoardSnapshot = snapshot;
+    window.dispatchEvent(new CustomEvent("idtp:model-board-updated", { detail: snapshot }));
   }
 
   function drawBoardNode(svg, node, position, allAssets) {
@@ -2164,6 +2210,7 @@ import {
           })
         });
         state.csrfToken = null;
+        $("#account-panel").dataset.authenticated = "false";
         show("#account-panel", false);
         show("#factory-workspace", false);
         show("#login-panel", true);
@@ -2180,6 +2227,7 @@ import {
         /* An expired session is already signed out. */
       }
       state.csrfToken = null;
+      $("#account-panel").dataset.authenticated = "false";
       show("#account-panel", false);
       show("#factory-workspace", false);
       show("#login-panel", true);
@@ -2266,6 +2314,31 @@ import {
     updateCalendarFormFields();
     installBoardPointerEvents();
   }
+
+  window.IDTPModelBoard = Object.freeze({
+    getSnapshot: function () {
+      return state.lastModelBoardSnapshot || null;
+    },
+    selectAsset: function (assetId) {
+      if (!state.renderNodes.some(function (node) { return node.id === assetId; })) return false;
+      state.selectedAssetId = assetId;
+      renderBoard();
+      return true;
+    },
+    updatePosition: function (assetId, x, y) {
+      if (!canEdit() || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+      if (!state.renderNodes.some(function (node) { return node.id === assetId; })) return false;
+      const asset = state.draft.assets.find(function (item) { return item.id === assetId; });
+      if (!asset) return false;
+      asset.layout_x = x;
+      asset.layout_y = y;
+      state.selectedAssetId = assetId;
+      state.renderPositions.set(assetId, { x: x, y: y, stored: true });
+      markDirty();
+      renderBoard();
+      return true;
+    }
+  });
 
   async function initialize() {
     setLanguage("ar");

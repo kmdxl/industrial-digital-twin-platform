@@ -39,7 +39,18 @@ Use these files for current status and engineering decisions:
 
 ## Local development (SQLite)
 
-Requirements: Python 3.13 and the pinned backend dependencies.
+Requirements: Python 3.13, Node.js 24.16.0, npm, and the pinned backend/frontend dependencies.
+
+The React/TypeScript frontend is developed from `web/`. Start the Vite server and point its API proxy at the local FastAPI service:
+
+```powershell
+cd web
+npm install
+$env:IDTP_API_PROXY_TARGET = "http://127.0.0.1:8001"
+npm run dev
+```
+
+For a production bundle, run `npm install` and `npm run build` from `web/`. The Vite development server proxies `/api` and `/health`; it does not replace FastAPI.
 
 ```bash
 python -m venv .venv
@@ -55,7 +66,13 @@ The local SQLite mode is for development and unit tests only. It does not valida
 
 ## Local deployment (Docker Compose)
 
-Requires Docker Engine and the Docker Compose plugin.
+Requires Docker Engine and the Docker Compose plugin. Build the static frontend bundle before building the Nginx image:
+
+```bash
+cd web && npm install && npm run build && cd ..
+```
+
+The offline image export script performs this build automatically.
 
 ```bash
 python scripts/init-env.py
@@ -127,7 +144,7 @@ A GitHub Actions workflow is supplied at `.github/workflows/ci.yml`. Python test
 - `backend/migrations/`: Alembic database migration.
 - `backend/tests/`: SQLite tests, deployment-contract checks, and PostgreSQL integration test.
 - `deploy/`: backend image, Nginx proxy and PostgreSQL role bootstrap.
-- `web/`: local Arabic/English RTL-ready frontend, no runtime CDN.
+- `web/`: React 19 / TypeScript / Vite frontend with Tailwind CSS 4, retaining the existing Arabic/English RTL-ready factory editor during the staged migration. No runtime CDN.
 - `scripts/`: environment, local TLS, and offline image bundle helpers.
 - `docs/`: approved product documentation, ADR/DEC records, project state and execution reports.
 

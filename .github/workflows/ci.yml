@@ -71,12 +71,24 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "24.16.0"
-      - name: Check browser JavaScript module syntax
+      - name: Install exact frontend dependencies
+        working-directory: web
+        run: npm install --no-audit --no-fund
+      - name: Type-check and build the React frontend
+        working-directory: web
+        run: npm run build
+      - name: Check legacy browser module syntax
         run: |
           node --input-type=module --check < web/assets/app.js
           node --check web/assets/model-board.mjs
       - name: Run frontend contract and layout tests
         run: node --test web/tests/*.test.mjs
+      - name: Upload generated npm lockfile
+        uses: actions/upload-artifact@v6
+        with:
+          name: web-package-lock
+          path: web/package-lock.json
+          if-no-files-found: error
 
   postgres-integration:
     runs-on: ubuntu-latest
@@ -175,6 +187,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24.16.0"
+      - name: Build frontend assets for the Nginx image
+        working-directory: web
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13.18"
@@ -416,11 +436,21 @@ jobs:
       - name: Verify browser ES module MIME type
         shell: bash
         run: |
-          content_type="$(curl --silent --show-error --insecure --output /dev/null --write-out '%{content_type}' https://127.0.0.1:8443/assets/model-board.mjs)"
-          echo "model-board.mjs content type: $content_type"
+          script_path="$(curl --silent --show-error --insecure --fail https://127.0.0.1:8443/ | grep -Eo 'src="/assets/[^"]+\.js"' | head -n 1 | cut -d '"' -f 2)"
+          test -n "$script_path"
+          content_type="$(curl --silent --show-error --insecure --output /dev/null --write-out '%{content_type}' "https://127.0.0.1:8443$script_path")"
+          echo "Built entry module $script_path content type: $content_type"
           case "$content_type" in
             application/javascript*) ;;
-            *) echo "The browser ES module was not served as JavaScript." >&2; exit 1 ;;
+            *) echo "The bundled browser entry was not served as JavaScript." >&2; exit 1 ;;
+          esac
+          style_path="$(curl --silent --show-error --insecure --fail https://127.0.0.1:8443/ | grep -Eo 'href="/assets/[^"]+\.css"' | head -n 1 | cut -d '"' -f 2)"
+          test -n "$style_path"
+          style_type="$(curl --silent --show-error --insecure --output /dev/null --write-out '%{content_type}' "https://127.0.0.1:8443$style_path")"
+          echo "Built stylesheet $style_path content type: $style_type"
+          case "$style_type" in
+            text/css*) ;;
+            *) echo "The bundled stylesheet was not served as CSS." >&2; exit 1 ;;
           esac
       - name: Export, reload, and install from offline image bundle
         shell: bash
